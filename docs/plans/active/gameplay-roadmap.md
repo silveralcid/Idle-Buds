@@ -98,40 +98,7 @@ Breeding runs one pair at a time at 90 s per egg (`BREEDING_MS`), so a perfect B
 - The Tonic raises parent inheritance from 40% to 45% each, which **cuts the random rolls (20% → 10%) that are the only source of new 10s**. Players who pay for the Tonic to "breed better Buds" get *slower* improvement. Its item text, "increases odds of parent IV inheritance", is accurate but invites the wrong expectation.
 - Perfect IVs add at most +2 attack, +3 health and 20% work speed (`budCombatStats`, `efficiency`). The loop's ceiling is therefore both quick and small, which compounds G3.
 
-<details><summary>Breeding probe (scratch, <code>node breed-probe.mjs &lt;repoRoot&gt;</code>)</summary>
-
-```js
-// Scratch: eggs needed for a greedy breeder to reach target IVs using the shipped rollGenetics.
-const root = process.argv[2]
-const { rollGenetics } = await import(`${root}/src/game/breeding.ts`)
-const { SPECIES } = await import(`${root}/src/data/catalog.ts`)
-const { sourceFor } = await import(`${root}/src/game/random.ts`)
-const sp = SPECIES.spriglet
-const sum = (b) => b.ivs.attack + b.ivs.health + b.ivs.gather + b.ivs.craft
-for (const enhanced of [false, true]) {
-  const res = { all10: [], sum36: [], atk10hp10: [] }
-  for (let run = 0; run < 200; run++) {
-    const r = sourceFor('breed', `${enhanced}-${run}`, 1)
-    let pool = [rollGenetics(sp, r), rollGenetics(sp, r)]
-    const hit = {}
-    for (let egg = 1; egg <= 2000; egg++) {
-      pool.sort((a, b) => sum(b) - sum(a)); const [p, q] = pool
-      const child = rollGenetics(sp, r, { primary: { ivs: p.ivs, trait: p.trait }, secondary: { ivs: q.ivs, trait: q.trait }, enhanced })
-      pool = [p, q, child]
-      const c = child.ivs
-      if (!hit.sum36 && sum(child) >= 36) hit.sum36 = egg
-      if (!hit.atk10hp10 && c.attack === 10 && c.health === 10) hit.atk10hp10 = egg
-      if (!hit.all10 && sum(child) === 40) { hit.all10 = egg; break }
-    }
-    for (const k of Object.keys(res)) res[k].push(hit[k] ?? 2000)
-  }
-  const med = (a) => a.sort((x, y) => x - y)[Math.floor(a.length / 2)]
-  const p90 = (a) => a.sort((x, y) => x - y)[Math.floor(a.length * 0.9)]
-  console.log(enhanced ? 'with Brood Tonic' : 'plain', Object.fromEntries(Object.entries(res).map(([k, v]) => [k, { medianEggs: med(v), p90Eggs: p90(v) }])))
-}
-```
-
-</details>
+The reproducible probe is in the [longevity evidence](../../evidence/content-longevity-probe-2026-11-29.md#breeding-probe).
 
 **G7. Strengths to preserve.**
 - The first catch is fast: 29 s median simulated, inside the 5-minute target.
@@ -255,6 +222,7 @@ Changing upgrade *max levels* or adding store lines is a separate owner decision
   - The battler is not more than 3× the casual policy's coins.
   - The first worker upgrade is still affordable within 15 active minutes.
   - All economy ledgers still reconcile (`npm run experiments:world`).
+- *Caution:* the lab `casual` policy never battles, so removing the gather payout entirely would give it **0 coins**. Prefer a reduction (e.g. 1 coin per 10 Tender cycles) or a modest coin component on NPC buyback, so that idle-only players can still afford upgrades.
 - *Validation:* the lab economy scenario, plus the two-account session question "did I ever want to trade?"
 
 ### P2 — worthwhile after P0/P1 evidence
@@ -342,22 +310,11 @@ Embedded PostgreSQL refuses root. Pure experiments and `npm run lab` run directl
 
 ## Checkpoint log
 
-- C0: branch and draft PR #12 opened.
-- C1: G1–G7 findings and WP0–WP5 recorded from source and existing evidence.
-- C18: breeding measured (G14: Tonic counterproductive; perfect Bud in about 3.7 h); WP9 (P2) added.
-- C17: WP1 prototype built in the real resolver: parity 3,000/3,000, ranked draws 19→0, 4 unit tests to rewrite, style fixtures still one-sided (gear vs fresh Buds; owner question).
-- C16: corrected the WP1 early-PvE check (the clone had wrongly applied commanding to wild teams). Full Tender removal rejected; revised package keeps the Tender in the line at ½ stats (balanced, PvE-safe).
-- C15: full test impact of the combined prototype measured: unit 79/84, integration 19/20, browser 20/22 (LAN env-only).
-- C14: early-PvE check for WP1 (no onboarding risk); WP8 wild-scaling package (P2) added.
-- C13: combined WP2+WP3+WP2b prototype measured (casual day-1 level 99→50; active journey 20.9 h; onboarding identical).
-- C12: G13 measured: a 24 h idle day maxes a skill. WP2b hybrid-curve options tabled; recommend g=1.05.
-- C11: social loop mapped (G12: one-shot 40-Fiber clan goal); WP7 (P2) added.
-- C10: WP3 prototype measured. Negligible pacing effect, so it is demoted to P2 (kit sink/feel only).
-- C9: economy mapped (G11). Coins have 240 lifetime sink vs 17k/day faucet; WP4 promoted to P1 with a concrete package.
-- C8: browser walkthrough (fresh/alpha): G10 added and WP6 specified; environment recipe recorded.
-- C7: WP2 prototype measured: species journey 1.5 h → 11.5 h, onboarding unchanged, 5 threshold tests identified.
-- C6: combat variant sweep measured; WP1 now has a concrete, measured recommended package; G9 added (static PvE).
-- C5: G8 measured (content-longevity probe, 3 seeds). WP2 promoted to highest-value P1.
-- C4: U4 resolved (ranked band). Remaining open: owner questions and the generalist/producer lab variants.
-- C3: battler lab run: 100% PvE wins and 97/100 collection in about a day. NEXT-MILESTONE links this plan.
-- C2: U1 resolved. Lab ran locally on Node 22, reproduced onboarding, and measured idle surplus (U2).
+The commit history of PR #12 holds the detailed trail.
+- C0–C4: initial source audit (G1–G7), lab baselines and the ranked band.
+- C5–C7: content-longevity probe (G8) and the WP2 prototype.
+- C8: browser walkthrough (G10, WP6).
+- C9–C11: economy (G11, WP4), the WP3 negative result and clans (G12, WP7).
+- C12–C15: idle XP curve (G13, WP2b), the combined prototype and its full test impact.
+- C16–C17: corrected PvE check; WP1 revised and prototyped in the real resolver.
+- C18: breeding (G14, WP9).

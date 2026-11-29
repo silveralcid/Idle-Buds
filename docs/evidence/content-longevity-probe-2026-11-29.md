@@ -214,6 +214,41 @@ The combined diff was applied to a separate worktree and run as a non-root user 
 
 So the implementer of WP2/WP2b must update **6 tests** that encode the old thresholds. Every other gameplay, economy, onboarding (`expedition.spec.ts`), market and combat-playback test passes unchanged.
 
+## Breeding probe
+
+This probe measures eggs-to-target IVs with the shipped `rollGenetics`, using a greedy breeder over 200 runs. The results and interpretation are in roadmap G14. Run it with `node breed-probe.mjs <repoRoot>`.
+
+```js
+// Scratch: eggs needed for a greedy breeder to reach target IVs using the shipped rollGenetics.
+const root = process.argv[2]
+const { rollGenetics } = await import(`${root}/src/game/breeding.ts`)
+const { SPECIES } = await import(`${root}/src/data/catalog.ts`)
+const { sourceFor } = await import(`${root}/src/game/random.ts`)
+const sp = SPECIES.spriglet
+const sum = (b) => b.ivs.attack + b.ivs.health + b.ivs.gather + b.ivs.craft
+for (const enhanced of [false, true]) {
+  const res = { all10: [], sum36: [], atk10hp10: [] }
+  for (let run = 0; run < 200; run++) {
+    const r = sourceFor('breed', `${enhanced}-${run}`, 1)
+    let pool = [rollGenetics(sp, r), rollGenetics(sp, r)]
+    const hit = {}
+    for (let egg = 1; egg <= 2000; egg++) {
+      pool.sort((a, b) => sum(b) - sum(a)); const [p, q] = pool
+      const child = rollGenetics(sp, r, { primary: { ivs: p.ivs, trait: p.trait }, secondary: { ivs: q.ivs, trait: q.trait }, enhanced })
+      pool = [p, q, child]
+      const c = child.ivs
+      if (!hit.sum36 && sum(child) >= 36) hit.sum36 = egg
+      if (!hit.atk10hp10 && c.attack === 10 && c.health === 10) hit.atk10hp10 = egg
+      if (!hit.all10 && sum(child) === 40) { hit.all10 = egg; break }
+    }
+    for (const k of Object.keys(res)) res[k].push(hit[k] ?? 2000)
+  }
+  const med = (a) => a.sort((x, y) => x - y)[Math.floor(a.length / 2)]
+  const p90 = (a) => a.sort((x, y) => x - y)[Math.floor(a.length * 0.9)]
+  console.log(enhanced ? 'with Brood Tonic' : 'plain', Object.fromEntries(Object.entries(res).map(([k, v]) => [k, { medianEggs: med(v), p90Eggs: p90(v) }])))
+}
+```
+
 ## Reproduction
 
 Save the script outside the repository and run `node greedy.mjs <repoRoot> <seed> [horizonMs]` from any directory.
