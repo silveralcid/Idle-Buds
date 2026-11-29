@@ -131,28 +131,6 @@ Each work package (WP) is independently executable. Validate every numeric chang
   - The full `npm test` suite is green except for the known environment-blocked LAN cases.
 - *Validation:* the lab production scenarios at 1/7/30 days, plus the owner session.
 
-**WP3. Add capture tension mid/late game (numeric).** This addresses G5. Raise the capture penalties for tier-2/3 and rare species (e.g. Rare 50 → 75) and lower the base from 90 to about 75, while keeping Earth commons at ≥80% with a basic kit so onboarding is unchanged. Higher kits then matter.
-- *Files:* `catalog.ts` species penalties, plus `encounters.ts` base only if needed.
-- *Acceptance:* the first-catch median is unchanged within ±10%. A Rare with a basic kit is ≤40% and with a tide kit ≥80%.
-- *Complexity:* tiny.
-
-**WP6 (P1, pairs with WP2). Evergreen "Next goals" card on the Outpost (UI only).** This addresses G10. When the First expedition completes, replace it with a card listing 3–4 nearest goals computed from existing data:
-- the next portal: `wins x/40` or `best production level y/10` (from `ZONES[].access`);
-- the closest locked node or recipe per skill, e.g. "Quartz — Mining Lv 10 (you: 7)";
-- species owned per unlocked zone ("Glassreach 4/6");
-- the next affordable upgrade.
-
-Each entry gets one "Go to …" button, reusing the expedition card's markup and `href` pattern.
-- *Files:* `src/ui/outpost.tsx` (plus a small pure selector, unit-tested). No server or rules change.
-- *Benefit:* the player always has a next goal, and WP2's added levels become visible motivation rather than hidden numbers.
-- *Complexity:* small (about half a day plus a browser test). *Risk:* minimal.
-- *Acceptance:*
-  - A progressed fixture account sees at least 2 goals.
-  - Completing one goal replaces it with the next.
-  - A browser test covers desktop and narrow viewports.
-  - The fresh-account flow is unchanged.
-- *Validation:* the existing e2e onboarding flow, plus the owner session question "did you always know what to do next?"
-
 ### P2 — worthwhile after P0/P1 evidence
 
 **WP4 (P1, promoted by G11). Give coins a purpose: cut the gather faucet, scale existing sinks (owner decision on option mix).** This addresses G6 and G11. Smallest measurable package, using existing systems only:
@@ -169,6 +147,13 @@ Changing upgrade *max levels* or adding store lines is a separate owner decision
   - The first worker upgrade is still affordable within 15 active minutes.
   - All economy ledgers still reconcile (`npm run experiments:world`).
 - *Validation:* the lab economy scenario, plus the two-account session question "did I ever want to trade?"
+
+**WP3 (demoted to P2 by measurement). Capture tension in the mid/late game (numeric).** This addresses G5.
+- A scratch prototype on top of the WP2 respread raised only tier-2/3 and Rare `capturePenalty`. The changes were Shardram 18→30, Sparkshrew 20→32, Latticelark 24→36, Mirrorgill 25→38, Beaconorb/Roothalo 35/50→62, Breakwater 34→46, Voltrail 38→50, Kelpkeeper 36→48 and Chantfin 42→54. Earth was unchanged.
+- At full mastery (+12), a Rare is 40% with a basic kit, 62% with prism and 80% with tide.
+- The measured species journey barely moved: 11.2–11.8 h, against 11.2–11.7 h for WP2 alone, over 3 seeds. Kits are cheap to craft, and the binding constraint is the 4% Rare encounter weight, not capture odds. First catch is unchanged.
+- **Conclusion:** WP3 adds moment-to-moment uncertainty and kit consumption (a small item sink that pairs with WP4), but it does not extend content. Apply it only if the owner session says catching feels flat.
+- *Files:* `catalog.ts` penalties only. *Complexity:* tiny.
 
 **WP5. Bud specialization depth.** After WP1, check whether aptitude plus IV gather/craft produce visible differences in the production UI ("this Bud is 30% faster"). If they don't, surface the existing efficiency number. This is UI only.
 
@@ -223,6 +208,7 @@ Embedded PostgreSQL refuses root. Pure experiments and `npm run lab` run directl
 
 - C0: branch and draft PR #12 opened.
 - C1: G1–G7 findings and WP0–WP5 recorded from source and existing evidence.
+- C10: WP3 prototype measured. Negligible pacing effect, so it is demoted to P2 (kit sink/feel only).
 - C9: economy mapped (G11). Coins have 240 lifetime sink vs 17k/day faucet; WP4 promoted to P1 with a concrete package.
 - C8: browser walkthrough (fresh/alpha): G10 added and WP6 specified; environment recipe recorded.
 - C7: WP2 prototype measured: species journey 1.5 h → 11.5 h, onboarding unchanged, 5 threshold tests identified.
