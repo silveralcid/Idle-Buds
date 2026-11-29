@@ -140,6 +140,30 @@ Qualification entry: \[Idea\] \| Fit: … \| Smallest version/cost: … \| Prior
 
 PROMOTED \| Hybrid NPC general store (November 25, 2026): owner approved a stock-based fallback store with fixed buy/sell prices, bounded inventory and gradual essential-material restocking; eligible ordinary goods only, with no NPC Bud purchases or sales. Player trade remains primary through the global market. Exact other eligible/excluded categories, prices, stock ceilings, excess inventory removal, restock, gold faucet safeguards and anti-abuse rules remain HOLD. No dynamic market-making system assumed. See Game Design Bible, Section 4, Marketplace. Release unassigned.
 
+Combat counterplay package \| NEW HOLD candidate from the [November 29 gameplay audit](../plans/active/gameplay-roadmap.md), not owner-approved.
+- Fit: shipped battles are seed-independent, and concentration beats width, so Buds are anti-rewarded (G1–G3).
+- Smallest version/cost: first strike, plus the Tender fighting last at ½ stats with a 15% aura when Buds are fielded, plus an affinity cycle at ×1.5. That is about 18 resolver lines and a rules-version bump.
+- Priority/evidence: [measured sweep and prototype](../evidence/combat-variant-sweep-2026-11-29.md): draws 21%→0%, Bud-heavy 10%→51% at equal strength, early PvE safe.
+- Decision: Hold for an owner rules choice (roadmap WP1).
+
+Repeating clan goals \| NEW HOLD candidate, not owner-approved.
+- Fit: the approved shared contribution goal is a single 40-Fiber task, so it ends cooperation almost immediately (G12).
+- Smallest version/cost: escalating repeat goals using existing items, sized by members, keeping the existing tax bonus.
+- Priority/evidence: P2 after core pacing.
+- Decision: Hold (roadmap WP7).
+
+Brood Tonic as a better random roll \| NEW HOLD candidate, not owner-approved.
+- Fit: the shipped Tonic raises parent inheritance and measurably *slows* reaching perfect IVs (230 vs 148 eggs median).
+- Smallest version/cost: random IVs roll twice and keep the higher; update the item text.
+- Priority/evidence: P2 ([probe](../evidence/content-longevity-probe-2026-11-29.md#breeding-probe)).
+- Decision: Hold (roadmap WP9).
+
+Zone-tier wild encounter stats \| NEW HOLD candidate, not owner-approved.
+- Fit: wild units use bare base stats, so a geared Tender cannot lose PvE (lab battler 7,200/7,200).
+- Smallest version/cost: wild units gain zone-tier level/IVs through the existing Bud stat formula.
+- Priority/evidence: P2 after the combat package.
+- Decision: Hold; the owner decides whether PvE should be able to fail (roadmap WP8).
+
 Other inbox ideas remain deliberately unreviewed.
 
 # 3\. Promotion \| Explicit design decision
