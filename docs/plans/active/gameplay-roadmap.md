@@ -112,7 +112,7 @@ The recommended order is WP2 + WP2b → WP6 → WP1 → WP4.
   - Measured on that prototype: first catch 2 min (onboarding experiment unchanged), Glassreach about 12 min, Hollowtide about 125 min, all 15 species 11.2–11.7 h.
   - Follow-up step: respread levels 30–99, for example by adding the existing per-level speed term (U1) so later levels still pay off.
 - *Benefit:* a visible goal ladder, and the content journey grows about 7× without new content.
-- *Complexity:* small. The data diff is 22 lines. Five unit tests encode the old thresholds and must be updated; they are listed in the evidence. Integration, e2e and lab fixtures were not yet run against the prototype. *Risk:* fixtures assuming the old gates, and migrated v1 saves whose zones derive from XP. Keep access permanent per the bible.
+- *Complexity:* small. The data diff is 22 lines. On the combined WP2+WP2b+WP3 prototype, **exactly 6 tests** encode old thresholds: 5 unit and 1 integration, [listed in the evidence](../../evidence/content-longevity-probe-2026-11-29.md#test-impact-of-the-combined-prototype-wp2--wp3--wp2b). Every other suite passes, including 20/20 non-LAN browser cases. *Risk:* fixtures assuming the old gates, and migrated v1 saves whose zones derive from XP. Keep access permanent per the bible.
 - *Acceptance:*
   - The content-longevity probe shows all 15 species at ≥ 10 active hours and Hollowtide at ≥ 2 active hours. The prototype meets both; the owner confirms the targets.
   - Onboarding experiment first-catch p90 ≤ 5 min.
@@ -285,6 +285,7 @@ Embedded PostgreSQL refuses root. Pure experiments and `npm run lab` run directl
 
 - C0: branch and draft PR #12 opened.
 - C1: G1–G7 findings and WP0–WP5 recorded from source and existing evidence.
+- C15: full test impact of the combined prototype measured: unit 79/84, integration 19/20, browser 20/22 (LAN env-only).
 - C14: early-PvE check for WP1 (no onboarding risk); WP8 wild-scaling package (P2) added.
 - C13: combined WP2+WP3+WP2b prototype measured (casual day-1 level 99→50; active journey 20.9 h; onboarding identical).
 - C12: G13 measured: a 24 h idle day maxes a skill. WP2b hybrid-curve options tabled; recommend g=1.05.

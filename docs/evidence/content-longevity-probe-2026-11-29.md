@@ -202,6 +202,18 @@ index 765d8db..f3adc20 100644
  
 ```
 
+### Test impact of the combined prototype (WP2 + WP3 + WP2b)
+
+The combined diff was applied to a separate worktree and run as a non-root user against a real disposable PostgreSQL 18.7, on Node 22. Browser runs used the container's Chromium via `PLAYWRIGHT_EXECUTABLE_PATH`.
+
+| Suite | Result | Failures |
+| --- | --- | --- |
+| Unit and tools (`vitest run tests/unit tests/tools`) | 79/84 pass | The same 5 threshold tests listed above; the curve adds none |
+| Integration (`node tools/test.mjs integration`) | 19/20 pass | `tests/integration/server.test.ts` › "keeps a rejected command receipt immutable after the player becomes eligible". It gathers 6 Scrap (48 XP, old Mining 3) and then expects a Glassreach node to start |
+| Browser (`node tools/test.mjs browser`) | 20/22 pass | Only the two `lan.spec.ts` cases: "A private IPv4 interface is required". This is the known environment limit, unrelated to the change |
+
+So the implementer of WP2/WP2b must update **6 tests** that encode the old thresholds. Every other gameplay, economy, onboarding (`expedition.spec.ts`), market and combat-playback test passes unchanged.
+
 ## Reproduction
 
 Save the script outside the repository and run `node greedy.mjs <repoRoot> <seed> [horizonMs]` from any directory.
