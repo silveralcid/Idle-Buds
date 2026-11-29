@@ -113,7 +113,7 @@ Each work package (WP) is independently executable. Validate every numeric chang
   | Inventory slots used | 4 of 24 |
   | Catches / wins | 0 / 0 |
 
-  For scale, all upgrades cost 15–45 coins, and level 99 needs 77,616 Tender XP or 97,020 Bud XP. **Idle output exceeds every sink by roughly three orders of magnitude within the first simulated days.** That is direct measured support for G4 and G6. Remaining work: confirm the scenario horizon in `tools/lab/policies.ts`, and run the `generalist`, `producer` and `battler` variants.
+  For scale, all upgrades cost 15–45 coins, and level 99 needs 77,616 Tender XP or 97,020 Bud XP. **Idle output exceeds every sink by roughly three orders of magnitude within the first simulated days.** That is direct measured support for G4 and G6. A `battler` run (same command with `--variant battler`: 3 actions, 5 check-ins) had **7,200 battles with 7,200 wins (0 losses)**. At Earth's 12 s battle duration that implies about 24 simulated hours. The same run recorded 97 catches against the 100-Bud collection cap (`MAX_BUDS`), 50,400 coins and 9,130 spare kits. So in one idle day, PvE never fails and the collection fills; combat offers no challenge and catching has no scarcity. WP1–WP3 should use these two runs as the before baseline. Remaining work: confirm the scenario horizon in `tools/lab/policies.ts`, and run the `generalist` and `producer` variants.
 - **U3 (partial):** breeding takes 90 s and incubation 120 s (`breeding.ts:8`). Genetics are cheap and fast, so the breeding loop is limited by the *value* of IVs (G3), not by time. Re-check after WP1.
 - **U4:** the ranked strength-band formula in `server/pvp.ts` is relevant to WP1. Not yet inspected.
 
@@ -126,4 +126,5 @@ Each work package (WP) is independently executable. Validate every numeric chang
 
 - C0: branch and draft PR #12 opened.
 - C1: G1–G7 findings and WP0–WP5 recorded from source and existing evidence.
+- C3: battler lab run: 100% PvE wins and 97/100 collection in about a day. NEXT-MILESTONE links this plan.
 - C2: U1 resolved. Lab ran locally on Node 22, reproduced onboarding, and measured idle surplus (U2).
