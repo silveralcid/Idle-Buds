@@ -90,6 +90,86 @@ Win % for formations of 1–2 Buds; 0 Buds is the solo Tender, unchanged in all 
 - Its only weak case is an *ungeared level-1* Tender taking one Bud into Glassreach (46%). That state is rare under WP2, where Glassreach requires level 10 or 40 wins.
 - Every variant confirms G9: once lightly geared, PvE cannot be lost.
 
+## WP1 prototype in the real resolver
+
+The recommended variant (first strike, Tender in the line at ½ stats with a 15% aura when Buds are fielded, affinity ×1.5) was implemented in a separate scratch worktree: 18 lines in `src/game/battle.ts`, plus `RULES_VERSION` 1 → 2.
+- **Parity:** the prototype's `resolveBattle` matched the clone's recommended variant on **3,000/3,000** random pairs, once the clone used the same rules-version random stream. The sweep and PvE tables above therefore describe the real code.
+- **Shipped experiments** (`node tools/experiments.ts`):
+  - Onboarding is identical: 29 s / 58 s / 87 s, 100/100.
+  - Ranked coverage is 50 / 49 / **0 draws**, against 39 / 41 / 19 shipped; minimum strength ratio is unchanged at 0.652.
+- **The style fixtures stay one-sided.** With effects on, Tender-led beats Bud-led 100/0 and Hybrid 100/0, and Bud-led loses 0/100 to Hybrid. Lowering the reserve scale to 0.35 or 0.25 only moves Tender-led vs Bud-led to 93/7 and 84/16.
+  - These fixtures pit three level-1, low-IV Buds against a Tender with a +5 weapon at "equal" linear strength. The weapon roughly doubles early Tender damage but counts only +10 toward the proxy.
+  - The November retest also left them at 100/0 with the weapon capped at +3.
+  - Treat these fixtures as a **gear-vs-fresh-Buds check, not a style-balance verdict**. Whether a geared veteran *should* beat three fresh Buds is a design question for the owner session.
+- **Test impact:** integration 20/20 pass, and browser 20/22 pass (only the environment-blocked LAN cases fail). **Four unit tests** encode the replaced semantics and must be rewritten with the change:
+  - `tests/unit/battle.test.ts` › "…handles shared defeat" — first strike removes simultaneous defeats;
+  - `tests/unit/battle.test.ts` › "protects the commander behind its Buds…" — reserve stats are halved;
+  - `tests/unit/battle.test.ts` › "terminates stalled fights…" — the expected draw is now decided;
+  - `tests/unit/combat-playback.test.ts` › "…preserving shared attacks".
+
+```diff
+diff --git a/src/game/battle.ts b/src/game/battle.ts
+index cb9efd4..1acaeb1 100644
+--- a/src/game/battle.ts
++++ b/src/game/battle.ts
+@@ -6,6 +6,11 @@ import type { BattleEvent, BattleResult, BattleTeam, BattleUnit, Bud, CombatSkil
+ 
+ export const MAX_BATTLE_ROUNDS = 30
+ const MAX_UNIT_STAT = 100
++/** Provisional WP1 tuning: the Tender fights last at reduced strength and supports Buds when any are fielded. */
++const RESERVE_SCALE = 0.5
++const COMMAND_AURA = 0.15
++const AFFINITY_MULTIPLIER = 1.5
++const STRONG_AGAINST: Readonly<Record<string, string>> = { Core: 'Surge', Surge: 'Bloom', Bloom: 'Echo', Echo: 'Core' }
+ 
+ export function getLoadout(state: PlayerView): { weapon?: Gear; armor?: Gear; discipline: CombatSkill; support: boolean } {
+   const weapon = state.equipment.find((gear) => gear.id === state.loadout.weapon)
+@@ -73,8 +78,14 @@ export function resolveBattle(
+         'Invalid battle stats.',
+       )
+       const tags = effects ? [unit.ability, unit.technique] : []
++      // Only a Tender-led team with Buds uses the reserve/aura rule. Wild teams reuse the commander slot for the target creature.
++      const led = team.commander.id === 'tender' && team.buds.length > 0
++      const reserve = led && unit === team.commander
++      const attack = reserve ? Math.max(1, Math.floor(unit.attack * RESERVE_SCALE))
++        : led ? Math.min(MAX_UNIT_STAT, unit.attack + Math.floor(team.commander.attack * COMMAND_AURA)) : unit.attack
++      const health = reserve ? Math.max(1, Math.floor(unit.health * RESERVE_SCALE)) : unit.health
+       return {
+-        ...unit, id: `${side}:${unit.id}`, hp: unit.health, entered: false,
++        ...unit, attack, health, id: `${side}:${unit.id}`, hp: health, entered: false,
+         shield: tags.filter((tag) => tag === 'Guard').length,
+         strike: tags.filter((tag) => tag === 'Strike').length,
+         mend: tags.filter((tag) => tag === 'Mend').length,
+@@ -96,12 +107,15 @@ export function resolveBattle(
+       if (actor.shield) events.push({ type: 'ability', round, actor: actor.id, effect: 'Guard', amount: actor.shield, text: `${actor.name} braces for the first hit.` })
+     }
+ 
+-    // Both frontliners attack using their pre-hit stats, including on a shared defeat.
+     const first = random.quick() < 0.5 ? 0 : 1
+     for (const index of [first, 1 - first]) {
+       const actor = actors[index]
+       const target = actors[1 - index]
+-      const damage = Math.max(0, actor.attack + actor.strike - target.shield)
++      // First strike: a frontliner defeated by the earlier hit this round does not counter.
++      if (actor.hp <= 0) continue
++      const advantaged = actor.affinity !== undefined && STRONG_AGAINST[actor.affinity] === target.affinity
++      const raw = actor.attack + actor.strike
++      const damage = Math.max(0, (advantaged ? Math.round(raw * AFFINITY_MULTIPLIER) : raw) - target.shield)
+       if (actor.strike) events.push({ type: 'ability', round, actor: actor.id, effect: 'Strike', amount: actor.strike, text: `${actor.name} uses Strike.` })
+       actor.strike = 0
+       target.shield = 0
+diff --git a/src/game/limits.ts b/src/game/limits.ts
+index 77faa8d..1734e85 100644
+--- a/src/game/limits.ts
++++ b/src/game/limits.ts
+@@ -1,4 +1,4 @@
+-export const RULES_VERSION = 1
++export const RULES_VERSION = 2
+ export const SAVE_VERSION = 2
+ export const MAX_COINS = 1_000_000_000
+ export const MAX_BUDS = 100
+```
+
 ## Limits
 
 These are random teams, not real acquisition paths. There is one formation generator, PvE is not covered, and no human has judged readability or fun. Re-measure with the shipped `npm run experiments` combat suite after implementation.

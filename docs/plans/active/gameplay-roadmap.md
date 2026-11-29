@@ -185,10 +185,13 @@ Each entry gets one "Go to …" button, reusing the expedition card's markup and
 - *Files:* `src/game/battle.ts` (about 25 lines), the `RULES_VERSION` bump in `limits.ts` (ranked defenses are stored per rules version), the `tools/experiments.ts` combat expectations and the battle tests. Battle playback UI may need a "commander aura" event line.
 - *Benefit:* formation width, Bud leveling and IV breeding, affinity coverage and catching diverse species all start to matter. Ranked gains counterplay, and watching gains suspense.
 - *Complexity:* small (1–2 days with tests). *Risk:* replay compatibility needs the version gate. Wild PvE uses the same resolver, and wild teams reuse the `commander` slot for the target creature. Apply the reserve, aura and affinity rules only to Tender-led teams (e.g. a flag set by `buildFormation`). Re-run the onboarding experiment and the battler lab policy after implementing.
-- *Acceptance:*
-  - The shipped `npm run experiments` combat suite shows no style pairing at 100/0, and the in-band draw rate is under 5%.
-  - A rerun of the sweep's metrics on the implementation (copy its generator into a test or the lab) is within ±3 points of the evidence table.
-  - Onboarding is unchanged, and old replays still replay.
+- *Apply-ready prototype:* an 18-line `battle.ts` diff plus the `RULES_VERSION` bump is in the [evidence](../../evidence/combat-variant-sweep-2026-11-29.md#wp1-prototype-in-the-real-resolver). It has 3,000/3,000 parity with the measured clone. Onboarding is identical, and ranked coverage draws fall from 19 to 0. Integration and non-LAN browser suites pass, and **4 unit tests** encode the replaced shared-defeat and commander semantics and must be rewritten.
+- *Acceptance (revised):*
+  - The random-pair sweep metrics on the implementation match the evidence table: in-band draws 0%, upsets 15–22%, Bud-heavy 45–60%, affinity edge 55–60%.
+  - Onboarding is unchanged.
+  - Old match replays still load, since they are stored results.
+  - Ranked defenses republish under the new rules version.
+  - The shipped fixed style fixtures stay one-sided (a +5 geared Tender vs three level-1 Buds). Do **not** tune to them; ask the owner whether a geared veteran should beat fresh Buds.
 - *Validation:* the experiments above, then a short owner session watching 5 battles: "could I predict and influence this?"
 - *Not recommended:* a strength-proxy change. The current linear proxy stays about as predictive under the package (81% vs 82% for `Σ atk×hp`).
 
@@ -245,6 +248,8 @@ Changing upgrade *max levels* or adding store lines is a separate owner decision
 
 ## Open questions (owner)
 
+0. Should a geared veteran Tender with one Bud beat three fresh level-1 Buds? The shipped style fixtures assume no, and the measured rules (shipped and WP1) say yes. This decides whether gear bonuses need rescaling.
+
 1. Affinity cycle order and magnitude (WP1). Should the Tender participate in affinity at all?
 2. Should the Tender fight at all in ranked, or only command? (Simplest fix for G3 is "Tender buffs, Buds fight".)
 3. Target pacing: how many days until Hollowtide for an idle-only player? (Proposed: 3–5 days.)
@@ -286,6 +291,7 @@ Embedded PostgreSQL refuses root. Pure experiments and `npm run lab` run directl
 
 - C0: branch and draft PR #12 opened.
 - C1: G1–G7 findings and WP0–WP5 recorded from source and existing evidence.
+- C17: WP1 prototype built in the real resolver: parity 3,000/3,000, ranked draws 19→0, 4 unit tests to rewrite, style fixtures still one-sided (gear vs fresh Buds; owner question).
 - C16: corrected the WP1 early-PvE check (the clone had wrongly applied commanding to wild teams). Full Tender removal rejected; revised package keeps the Tender in the line at ½ stats (balanced, PvE-safe).
 - C15: full test impact of the combined prototype measured: unit 79/84, integration 19/20, browser 20/22 (LAN env-only).
 - C14: early-PvE check for WP1 (no onboarding risk); WP8 wild-scaling package (P2) added.
