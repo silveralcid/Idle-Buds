@@ -43,6 +43,127 @@ At completion every production skill is level 5–8. All gates are passed, and t
 
 This uses one naive policy and three seeds. There is no market, no breeding and no human time. Results bound the content *volume*; they do not measure fun. Rerun after the WP2/WP3 retunes as the before/after comparison.
 
+## WP2 prototype: requirement respread (data only)
+
+This is a scratch worktree only; the repository is unchanged. The probe policy was fixed first: with nothing left to catch, it now battles in the highest unlocked zone so that wins count toward the next portal. The baseline results above were unchanged by that fix (1:30–1:32 on seeds 0–1). Then the requirement levels in `src/data/catalog.ts` were respread. Items, durations, XP values and the OR access rule are unchanged.
+
+| Content | Shipped level | Prototype level |
+| --- | --- | --- |
+| Glassreach nodes | 3 | 10 |
+| Hollowtide nodes | 5 | 22 |
+| Prism kit, Mirror Stew, Prism Compound | 3 | 10 |
+| Tide kit, Tide Stew, Tide Compound | 5 | 22 |
+| Fiber Vest | 1 | 2 |
+| Bolt Slinger | 1 | 3 |
+| Brood Tonic | 2 | 6 |
+| Portal Tuner | 2 | 8 |
+| Prism Vest | 3 | 12 |
+| Tide Resonator | 5 | 25 |
+| Glassreach access | production 3 / 5 wins | production 10 / 40 wins |
+| Hollowtide access | production 5 / 10 wins | production 22 / 250 wins |
+
+| Milestone (active, naive policy) | Shipped | Prototype greedy-0 | greedy-1 | greedy-2 |
+| --- | --- | --- | --- | --- |
+| First catch | 2 min | 2 min | 2 min | 2 min |
+| Glassreach | 2–3 min | 13 min | 12 min | 12 min |
+| Hollowtide | 18–23 min | 124 min | 124 min | 126 min |
+| All 15 species | 1.5–1.7 h | **11.2 h** | **11.7 h** | **11.5 h** |
+| PvE wins / battles | — | 307/307 | 340/340 | 304/304 |
+
+The shipped onboarding experiment (`node tools/experiments.ts`) is **unchanged** on the prototype: 100/100 runs, 29 s median, 58 s p90, 87 s max.
+
+Skill levels at completion are 18–32, so levels about 33–99 still unlock nothing. Make that the next respread step once the owner confirms the target journey length. 100% PvE wins confirms G9 (static PvE).
+
+**Five unit tests encode the old thresholds and must be updated with the retune.** They fail against the prototype; none of them indicates a defect:
+- `tests/unit/experience-rules.test.ts`:
+  - "replaces unfinished work immediately…" expects `Mining level 3`;
+  - "automatically unlocks qualifying areas…";
+  - "lets Tender battle repeatedly…" (fixture XP too low for level 10);
+  - "version one migration … preserves … progress" (the v1 fixture's zones are derived from XP; decide whether migrated saves keep access, and the bible says zone access is permanent).
+- `tests/unit/progression-breeding.test.ts`: "permanently unlocks a portal through either skill mastery or victories".
+
+The other 70 unit tests pass. The integration, e2e and lab fixtures (`tools/fixtures.ts`) were not run against the prototype; progressed fixtures may need more XP to reach the new gates.
+
+```diff
+diff --git a/src/data/catalog.ts b/src/data/catalog.ts
+index c8c2a8d..ef358b1 100644
+--- a/src/data/catalog.ts
++++ b/src/data/catalog.ts
+@@ -62,15 +62,15 @@ export const NODES: Readonly<Record<string, NodeDefinition>> = {
+   'earth-fiber': { name: 'City Brambles', zoneId: 'earth', skill: 'Woodcutting', itemId: 'fiber', level: 1, durationMs: 5_000, xp: 8 },
+   'earth-minnow': { name: 'Copper Creek', zoneId: 'earth', skill: 'Fishing', itemId: 'minnow', level: 1, durationMs: 5_000, xp: 8 },
+   'earth-greens': { name: 'Sun Gardens', zoneId: 'earth', skill: 'Farming', itemId: 'greens', level: 1, durationMs: 5_000, xp: 8 },
+-  'glass-quartz': { name: 'Prism Ledges', zoneId: 'glassreach', skill: 'Mining', itemId: 'quartz', level: 3, durationMs: 6_000, xp: 14 },
+-  'glass-resin': { name: 'Mirror Grove', zoneId: 'glassreach', skill: 'Woodcutting', itemId: 'resin', level: 3, durationMs: 6_000, xp: 14 },
+-  'glass-skater': { name: 'Shallow Mirrors', zoneId: 'glassreach', skill: 'Fishing', itemId: 'skater', level: 3, durationMs: 6_000, xp: 14 },
+-  'glass-bloom': { name: 'Refraction Beds', zoneId: 'glassreach', skill: 'Farming', itemId: 'mirror-bloom', level: 3, durationMs: 6_000, xp: 14 },
++  'glass-quartz': { name: 'Prism Ledges', zoneId: 'glassreach', skill: 'Mining', itemId: 'quartz', level: 10, durationMs: 6_000, xp: 14 },
++  'glass-resin': { name: 'Mirror Grove', zoneId: 'glassreach', skill: 'Woodcutting', itemId: 'resin', level: 10, durationMs: 6_000, xp: 14 },
++  'glass-skater': { name: 'Shallow Mirrors', zoneId: 'glassreach', skill: 'Fishing', itemId: 'skater', level: 10, durationMs: 6_000, xp: 14 },
++  'glass-bloom': { name: 'Refraction Beds', zoneId: 'glassreach', skill: 'Farming', itemId: 'mirror-bloom', level: 10, durationMs: 6_000, xp: 14 },
+   'glass-scrap': { name: 'Broken Transit', zoneId: 'glassreach', skill: 'Mining', itemId: 'scrap', level: 1, durationMs: 5_000, xp: 8 },
+-  'tide-basalt': { name: 'Storm Cliffs', zoneId: 'hollowtide', skill: 'Mining', itemId: 'basalt', level: 5, durationMs: 8_000, xp: 22 },
+-  'tide-wood': { name: 'Drift Banks', zoneId: 'hollowtide', skill: 'Woodcutting', itemId: 'driftwood', level: 5, durationMs: 8_000, xp: 22 },
+-  'tide-eel': { name: 'Lantern Shoal', zoneId: 'hollowtide', skill: 'Fishing', itemId: 'eel', level: 5, durationMs: 8_000, xp: 22 },
+-  'tide-kelp': { name: 'Kelp Gardens', zoneId: 'hollowtide', skill: 'Farming', itemId: 'tide-kelp', level: 5, durationMs: 8_000, xp: 22 },
++  'tide-basalt': { name: 'Storm Cliffs', zoneId: 'hollowtide', skill: 'Mining', itemId: 'basalt', level: 22, durationMs: 8_000, xp: 22 },
++  'tide-wood': { name: 'Drift Banks', zoneId: 'hollowtide', skill: 'Woodcutting', itemId: 'driftwood', level: 22, durationMs: 8_000, xp: 22 },
++  'tide-eel': { name: 'Lantern Shoal', zoneId: 'hollowtide', skill: 'Fishing', itemId: 'eel', level: 22, durationMs: 8_000, xp: 22 },
++  'tide-kelp': { name: 'Kelp Gardens', zoneId: 'hollowtide', skill: 'Farming', itemId: 'tide-kelp', level: 22, durationMs: 8_000, xp: 22 },
+   'tide-greens': { name: 'Ferry Planters', zoneId: 'hollowtide', skill: 'Farming', itemId: 'greens', level: 1, durationMs: 6_000, xp: 8 },
+ }
+ 
+@@ -87,21 +87,21 @@ export interface Recipe {
+ 
+ export const RECIPES: Readonly<Record<string, Recipe>> = {
+   'capture-kit': { name: 'Capture Kit', skill: 'Crafting', level: 1, durationMs: 5_000, xp: 12, inputs: { scrap: 3 }, output: { itemId: 'capture-kit', quantity: 1 } },
+-  'prism-kit': { name: 'Prism Capture Kit', skill: 'Crafting', level: 3, durationMs: 6_000, xp: 17, inputs: { 'capture-kit': 1, quartz: 1, 'portal-compound': 1 }, output: { itemId: 'prism-kit', quantity: 1 } },
+-  'tide-kit': { name: 'Tide Capture Kit', skill: 'Crafting', level: 5, durationMs: 8_000, xp: 26, inputs: { 'prism-kit': 1, basalt: 1, 'tide-compound': 1 }, output: { itemId: 'tide-kit', quantity: 1 } },
++  'prism-kit': { name: 'Prism Capture Kit', skill: 'Crafting', level: 10, durationMs: 6_000, xp: 17, inputs: { 'capture-kit': 1, quartz: 1, 'portal-compound': 1 }, output: { itemId: 'prism-kit', quantity: 1 } },
++  'tide-kit': { name: 'Tide Capture Kit', skill: 'Crafting', level: 22, durationMs: 8_000, xp: 26, inputs: { 'prism-kit': 1, basalt: 1, 'tide-compound': 1 }, output: { itemId: 'tide-kit', quantity: 1 } },
+   'trail-stew': { name: 'Trail Stew', skill: 'Cooking', level: 1, durationMs: 5_000, xp: 12, inputs: { minnow: 1, greens: 1 }, output: { itemId: 'trail-stew', quantity: 1 } },
+-  'mirror-stew': { name: 'Mirror Stew', skill: 'Cooking', level: 3, durationMs: 6_000, xp: 17, inputs: { 'trail-stew': 1, skater: 1, 'mirror-bloom': 1 }, output: { itemId: 'mirror-stew', quantity: 1 } },
+-  'tide-stew': { name: 'Tide Stew', skill: 'Cooking', level: 5, durationMs: 8_000, xp: 26, inputs: { 'mirror-stew': 1, eel: 1, 'tide-kelp': 1 }, output: { itemId: 'tide-stew', quantity: 1 } },
++  'mirror-stew': { name: 'Mirror Stew', skill: 'Cooking', level: 10, durationMs: 6_000, xp: 17, inputs: { 'trail-stew': 1, skater: 1, 'mirror-bloom': 1 }, output: { itemId: 'mirror-stew', quantity: 1 } },
++  'tide-stew': { name: 'Tide Stew', skill: 'Cooking', level: 22, durationMs: 8_000, xp: 26, inputs: { 'mirror-stew': 1, eel: 1, 'tide-kelp': 1 }, output: { itemId: 'tide-stew', quantity: 1 } },
+   'portal-compound': { name: 'Portal Compound', skill: 'Synthesis', level: 1, durationMs: 5_000, xp: 12, inputs: { 'portal-dust': 1, greens: 1 }, output: { itemId: 'portal-compound', quantity: 1 } },
+-  'prism-compound': { name: 'Prism Compound', skill: 'Synthesis', level: 3, durationMs: 6_000, xp: 17, inputs: { 'portal-compound': 1, resin: 1, 'mirror-bloom': 1 }, output: { itemId: 'prism-compound', quantity: 1 } },
+-  'tide-compound': { name: 'Tide Compound', skill: 'Synthesis', level: 5, durationMs: 8_000, xp: 26, inputs: { 'prism-compound': 1, driftwood: 1, eel: 1 }, output: { itemId: 'tide-compound', quantity: 1 } },
+-  'brood-tonic': { name: 'Brood Tonic', skill: 'Synthesis', level: 2, durationMs: 7_000, xp: 15, inputs: { 'portal-compound': 1, greens: 2 }, output: { itemId: 'brood-tonic', quantity: 1 } },
++  'prism-compound': { name: 'Prism Compound', skill: 'Synthesis', level: 10, durationMs: 6_000, xp: 17, inputs: { 'portal-compound': 1, resin: 1, 'mirror-bloom': 1 }, output: { itemId: 'prism-compound', quantity: 1 } },
++  'tide-compound': { name: 'Tide Compound', skill: 'Synthesis', level: 22, durationMs: 8_000, xp: 26, inputs: { 'prism-compound': 1, driftwood: 1, eel: 1 }, output: { itemId: 'tide-compound', quantity: 1 } },
++  'brood-tonic': { name: 'Brood Tonic', skill: 'Synthesis', level: 6, durationMs: 7_000, xp: 15, inputs: { 'portal-compound': 1, greens: 2 }, output: { itemId: 'brood-tonic', quantity: 1 } },
+   'scrap-blade': { name: 'Scrap Blade', skill: 'Crafting', level: 1, durationMs: 7_000, xp: 14, inputs: { scrap: 4, fiber: 1 }, output: { gearId: 'scrap-blade' } },
+-  'bolt-slinger': { name: 'Bolt Slinger', skill: 'Crafting', level: 1, durationMs: 7_000, xp: 14, inputs: { scrap: 3, fiber: 2 }, output: { gearId: 'bolt-slinger' } },
+-  'portal-tuner': { name: 'Portal Tuner', skill: 'Crafting', level: 2, durationMs: 7_000, xp: 15, inputs: { scrap: 2, fiber: 2, 'portal-compound': 1 }, output: { gearId: 'portal-tuner' } },
+-  'fiber-vest': { name: 'Fiber Vest', skill: 'Crafting', level: 1, durationMs: 7_000, xp: 14, inputs: { fiber: 3, scrap: 1 }, output: { gearId: 'fiber-vest' } },
+-  'prism-vest': { name: 'Prism Vest', skill: 'Crafting', level: 3, durationMs: 7_000, xp: 19, inputs: { quartz: 2, fiber: 3, 'portal-compound': 1 }, output: { gearId: 'prism-vest' } },
+-  'tide-resonator': { name: 'Tide Resonator', skill: 'Crafting', level: 5, durationMs: 9_000, xp: 28, inputs: { basalt: 2, driftwood: 2, 'tide-compound': 1, scrap: 3 }, output: { gearId: 'tide-resonator' }, discovery: 'tide-resonator' },
++  'bolt-slinger': { name: 'Bolt Slinger', skill: 'Crafting', level: 3, durationMs: 7_000, xp: 14, inputs: { scrap: 3, fiber: 2 }, output: { gearId: 'bolt-slinger' } },
++  'portal-tuner': { name: 'Portal Tuner', skill: 'Crafting', level: 8, durationMs: 7_000, xp: 15, inputs: { scrap: 2, fiber: 2, 'portal-compound': 1 }, output: { gearId: 'portal-tuner' } },
++  'fiber-vest': { name: 'Fiber Vest', skill: 'Crafting', level: 2, durationMs: 7_000, xp: 14, inputs: { fiber: 3, scrap: 1 }, output: { gearId: 'fiber-vest' } },
++  'prism-vest': { name: 'Prism Vest', skill: 'Crafting', level: 12, durationMs: 7_000, xp: 19, inputs: { quartz: 2, fiber: 3, 'portal-compound': 1 }, output: { gearId: 'prism-vest' } },
++  'tide-resonator': { name: 'Tide Resonator', skill: 'Crafting', level: 25, durationMs: 9_000, xp: 28, inputs: { basalt: 2, driftwood: 2, 'tide-compound': 1, scrap: 3 }, output: { gearId: 'tide-resonator' }, discovery: 'tide-resonator' },
+ }
+ 
+ export interface GearDefinition {
+@@ -168,12 +168,12 @@ export const ZONES: Readonly<Record<ZoneId, Zone>> = {
+   glassreach: {
+     name: 'Glassreach', tier: 2, description: 'Bright pools and crystalline forests beyond the first portal.', durationMs: 16_000,
+     encounters: { coilbit: 10, shardram: 28, sparkshrew: 24, latticelark: 17, mirrorgill: 17, beaconorb: 4 },
+-    access: { previous: 'earth', wins: 5, productionLevel: 3 },
++    access: { previous: 'earth', wins: 40, productionLevel: 10 },
+   },
+   hollowtide: {
+     name: 'Hollowtide', tier: 3, description: 'Shifting coasts lit by the creatures beneath the waves.', durationMs: 20_000,
+     encounters: { mirrorgill: 10, breakwater: 24, voltrail: 18, kelpkeeper: 27, chantfin: 17, roothalo: 4 },
+-    access: { previous: 'glassreach', wins: 10, productionLevel: 5 },
++    access: { previous: 'glassreach', wins: 250, productionLevel: 22 },
+   },
+ }
+ 
+```
+
 ## Reproduction
 
 Save the script outside the repository and run `node greedy.mjs <repoRoot> <seed> [horizonMs]` from any directory.

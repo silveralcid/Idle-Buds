@@ -90,10 +90,16 @@ Each work package (WP) is independently executable. Validate every numeric chang
 - *Not recommended:* a strength-proxy change. The current linear proxy stays about as predictive under the package (81% vs 82% for `Σ atk×hp`).
 
 **WP2 (highest-value P1). Give levels 6–30 something to unlock (retune existing content only).** This addresses G4 and G8. Also tighten zone access: require the zone's *own-tier* production level, or raise the thresholds, so that a portal is a real milestone.
-- *Proposal:* respread the existing requirement levels in `catalog.ts`. Current gates are 1/3/5; spread them across roughly 1–30, e.g. tier 2 at 10–15 and tier 3 at 20–30, with zone access productionLevel at 10/20 and wins at 10/40. Stagger the recipes within each tier, so there is roughly one new node or recipe every 2–4 levels per skill. Also gate the upgrade levels by skill level. Add no new items.
-- *Benefit:* a visible goal ladder, with sessions measured in days instead of one hour.
-- *Complexity:* small (data-only, plus fixture and test updates; fixtures in `tools/fixtures.ts` may assume the old gates). *Risk:* first-session targets must hold. Keep the first catch inside 5 min, and the first portal (Glassreach) reachable within about 30–60 min of active play.
-- *Acceptance:* the content-longevity probe shows all 15 species taking ≥ 10 active hours (owner to confirm the target), and Hollowtide unlock taking ≥ 2 active hours. The onboarding experiment keeps the first-catch p90 ≤ 5 min. The production lab shows a new unlock at least every ~30 min active (or each daily check-in) through day 7. Existing saves keep unlocked access, since zone access is permanent per the bible; verify this with the migration test.
+- *Proposal (measured prototype ready to apply):* use the level table and `git apply`-able diff in the [longevity probe evidence](../../evidence/content-longevity-probe-2026-11-29.md#wp2-prototype-requirement-respread-data-only). Tier-2 content moves to level 10 and tier-3 to 22. Gear is staggered at 2/3/8/12/25. Access becomes production 10 / 40 wins and production 22 / 250 wins. The OR rule and all items stay as they are.
+  - Measured on that prototype: first catch 2 min (onboarding experiment unchanged), Glassreach about 12 min, Hollowtide about 125 min, all 15 species 11.2–11.7 h.
+  - Follow-up step: respread levels 30–99, for example by adding the existing per-level speed term (U1) so later levels still pay off.
+- *Benefit:* a visible goal ladder, and the content journey grows about 7× without new content.
+- *Complexity:* small. The data diff is 22 lines. Five unit tests encode the old thresholds and must be updated; they are listed in the evidence. Integration, e2e and lab fixtures were not yet run against the prototype. *Risk:* fixtures assuming the old gates, and migrated v1 saves whose zones derive from XP. Keep access permanent per the bible.
+- *Acceptance:*
+  - The content-longevity probe shows all 15 species at ≥ 10 active hours and Hollowtide at ≥ 2 active hours. The prototype meets both; the owner confirms the targets.
+  - Onboarding experiment first-catch p90 ≤ 5 min.
+  - Existing saves keep unlocked zones.
+  - The full `npm test` suite is green except for the known environment-blocked LAN cases.
 - *Validation:* the lab production scenarios at 1/7/30 days, plus the owner session.
 
 **WP3. Add capture tension mid/late game (numeric).** This addresses G5. Raise the capture penalties for tier-2/3 and rare species (e.g. Rare 50 → 75) and lower the base from 90 to about 75, while keeping Earth commons at ≥80% with a basic kit so onboarding is unchanged. Higher kits then matter.
@@ -153,6 +159,7 @@ Each work package (WP) is independently executable. Validate every numeric chang
 
 - C0: branch and draft PR #12 opened.
 - C1: G1–G7 findings and WP0–WP5 recorded from source and existing evidence.
+- C7: WP2 prototype measured: species journey 1.5 h → 11.5 h, onboarding unchanged, 5 threshold tests identified.
 - C6: combat variant sweep measured; WP1 now has a concrete, measured recommended package; G9 added (static PvE).
 - C5: G8 measured (content-longevity probe, 3 seeds). WP2 promoted to highest-value P1.
 - C4: U4 resolved (ranked band). Remaining open: owner questions and the generalist/producer lab variants.
