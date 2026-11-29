@@ -71,6 +71,8 @@ Breeding, hatching, zone access and capture are free.
 
 After roughly four minutes of gathering, coins have nothing to buy, and player-to-player prices have no anchor. The approved economy pillars (global market, buy orders, funded orders, tax) exist as plumbing without a reason to use them.
 
+**G12. Cooperation is a one-shot.** The whole clan loop is a single shared goal of **40 Fiber** (`CLAN_GOAL`/`CLAN_ITEM` in `server/social.ts`), which is about one minute of gathering for one player. Completing it permanently lowers market tax from 5% to 3%. After that, clans have no shared objective. Ranked offers Elo rating plus a top-30 leaderboard, which matches the approved "prestige" direction. The approved design ("shared clan progression/bonuses; shared contribution goals") is met only in its minimum form, so multiplayer gives little reason to return together.
+
 **G7. Strengths to preserve.**
 - The first catch is fast: 29 s median simulated, inside the 5-minute target.
 - Offline/online parity is exact.
@@ -176,6 +178,18 @@ Changing upgrade *max levels* or adding store lines is a separate owner decision
 
 **WP5. Bud specialization depth.** After WP1, check whether aptitude plus IV gather/craft produce visible differences in the production UI ("this Bud is 30% faster"). If they don't, surface the existing efficiency number. This is UI only.
 
+**WP7 (P2). Repeating clan goals (data plus a small server change).** This addresses G12.
+- Make the clan goal repeat with escalating tiers, rotating through existing catalog items (tier-1 → tier-2 → tier-3 materials).
+- Size each goal by member count (e.g. 40 × members × tier).
+- Keep the existing tax bonus while the latest goal is complete within its period, or stack small existing-style bonuses.
+- This doubles as a bulk-item sink for WP4. No new items, currencies or live features.
+- *Files:* `server/social.ts`, the clan columns via a new forward migration if a goal index is needed, the community UI, and the integration tests.
+- *Owner decision:* the bonus shape and the period (weekly vs continuous).
+- *Acceptance:*
+  - Two-account fixture clans complete goal 1 and see goal 2 with a different item.
+  - Contributions stay atomic.
+  - The existing tax discount behaviour is unchanged for completed clans.
+
 ### P3 — deliberately deferred (no evidence yet)
 
 - New species, zones, tiers or skills. These are excluded by the release spec, and are not a cure for tuning problems.
@@ -227,6 +241,7 @@ Embedded PostgreSQL refuses root. Pure experiments and `npm run lab` run directl
 
 - C0: branch and draft PR #12 opened.
 - C1: G1–G7 findings and WP0–WP5 recorded from source and existing evidence.
+- C11: social loop mapped (G12: one-shot 40-Fiber clan goal); WP7 (P2) added.
 - C10: WP3 prototype measured. Negligible pacing effect, so it is demoted to P2 (kit sink/feel only).
 - C9: economy mapped (G11). Coins have 240 lifetime sink vs 17k/day faucet; WP4 promoted to P1 with a concrete package.
 - C8: browser walkthrough (fresh/alpha): G10 added and WP6 specified; environment recipe recorded.
