@@ -8,6 +8,8 @@ Current experiment tooling: [API/MCP lab, November 26](experiment-lab-2026-11-26
 
 Current gameplay pacing: [content-longevity probe, November 29](content-longevity-probe-2026-11-29.md). A naive active player sees all three zones and 15 species in about 1.5–1.7 simulated hours.
 
+Combat-rule options for the owner: [combat variant sweep, November 29](combat-variant-sweep-2026-11-29.md). Shipped outcomes are seed-independent, and concentration beats width.
+
 Current repository assessment: [High-ROI audit, November 26](audits/high-roi-audit-2026-11-26.md), including the store storage correction, verified evidence and explicitly deferred work.
 
 - [`tests/`](tests/): unit, integration, end-to-end, regression, and test-suite runs.

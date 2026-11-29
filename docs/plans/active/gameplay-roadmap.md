@@ -11,7 +11,7 @@ The engineering candidate is complete and verified for local/private play. All M
 
 ## Verified findings (repository evidence)
 
-**G1. Combat outcome is fully determined by stats; there is no counterplay.** [`battle.ts`](../../../src/game/battle.ts) resolves a frontline-vs-frontline duel. The damage formula is `attack + strike − target.shield`. The only randomness is which side hits first in a round. The recorded baselines show the effect. Style pairings go 100/0/0 on every seed. A Bud-led team **one strength point** below its opponent loses 100/100 seeds. All 3,300 retest battles had zero side-dependent winners ([implementation report, bounded retest](../../evidence/mvp-implementation-2026-11-26.md)). The consequences:
+**G1. Combat outcome is fully determined by stats; there is no counterplay.** [`battle.ts`](../../../src/game/battle.ts) resolves a frontline-vs-frontline duel. The damage formula is `attack + strike − target.shield`. The only randomness is which side hits first in a round, and that is **cosmetic**. Both frontliners always deal damage before defeats are checked, so the winner is a pure function of the two teams; the [combat sweep](../../evidence/combat-variant-sweep-2026-11-29.md) measured 0% seed-dependence and 21% simultaneous-KO draws inside the ranked band. The recorded baselines show the effect. Style pairings go 100/0/0 on every seed. A Bud-led team **one strength point** below its opponent loses 100/100 seeds. All 3,300 retest battles had zero side-dependent winners ([implementation report, bounded retest](../../evidence/mvp-implementation-2026-11-26.md)). The consequences:
 - Formation order, techniques and affinity barely matter.
 - Ranked PvP is just a stat comparison.
 - Watching playback offers no suspense.
@@ -19,7 +19,7 @@ The engineering candidate is complete and verified for local/private play. All M
 
 **G2. Affinity has almost no combat meaning.** Affinity only adds +1 to Mend when the next unit in line shares the affinity (`sameAffinity` in `battle.ts`). There are no matchups. The design bible approves four "portal affinities", yet affinity currently changes nothing a player would notice. It is mostly a capture-filter tag.
 
-**G3. Buds become irrelevant in combat as the Tender levels.** Tender attack is `4 + weapon(≤5) + floor(level/4)`, which reaches about 33 at level 99. Health is `16 + armor + floor(Vitality/2)`. Bud attack is `species(2–5) + IV/5 + level/10 + trait`, which tops out around 17, and Bud health tops out around 40 (`budCombatStats`). The Tender always fights last (`[...buds, commander]`), so the Tender's stats dominate the outcome. This explains the Tender-led sweep, and it worsens with play. That runs against the game's identity, since the Buds *are* the product. Breeding and IV investment then have little combat payoff, which weakens the breeding loop too.
+**G3. Buds become irrelevant in combat as the Tender levels.** Tender attack is `4 + weapon(≤5) + floor(level/4)`, which reaches about 33 at level 99. Health is `16 + armor + floor(Vitality/2)`. Bud attack is `species(2–5) + IV/5 + level/10 + trait`, which tops out around 17, and Bud health tops out around 40 (`budCombatStats`). The Tender always fights last (`[...buds, commander]`), so the Tender's stats dominate the outcome. The measured mechanism is **concentration**. At equal ranked strength, the smaller formation wins 84% and a Tender-heavy team beats a Bud-heavy team about 90% of the time ([combat sweep](../../evidence/combat-variant-sweep-2026-11-29.md)). Fielding more Buds is actively punished. This explains the Tender-led sweep, and it worsens with play. That runs against the game's identity, since the Buds *are* the product. Breeding and IV investment then have little combat payoff, which weakens the breeding loop too.
 
 **G4. Progression gates run out within minutes; levels 6–99 unlock nothing.** All node, recipe and zone requirements are at level ≤5 ([`catalog.ts`](../../../src/data/catalog.ts)). The XP thresholds are `8·(L−1)·L` for the Tender and `10·(L−1)·L` for Buds. Level 5 takes 160 XP, which is about 20 Earth gathers or roughly 90 s per skill. Hollowtide needs only 10 wins plus production level 5. After roughly the first hour, a level up gives no new action, recipe, node or decision. Tender combat skills add +1 attack per 4 levels, and production levels add nothing visible (to verify: whether production level speeds up cycles — see U1). The bible approves level-99 tracks with "earlier content retains situational value", but there is currently nothing to pace *toward*.
 
@@ -40,6 +40,8 @@ The market works, but there is little reason to trade, because every material is
 
 Zone access is an OR of "any production skill at level 3/5" or "N wins" (`unlockEligibleZones`), so mining alone opens every portal within minutes. The portal journey, which is the game's main sense of place, is not a goal. After about 90 minutes, nothing remains to discover, and only numbers grow. **This is the single biggest threat to Idle Buds being "a genuinely good idle game".** Idle games live on the long tail, and here the tail is empty.
 
+**G9. PvE difficulty never scales.** Wild units are bare species base stats, with 1 unit in Earth and 2 in higher tiers (`wildUnit`/`completeEncounter` in `encounters.ts`). Once geared, the Tender cannot lose, which is why the lab battler went 7,200/7,200. Combat XP and wins accumulate with no risk. WP1 and WP2 together give PvE a reason to need a formation: optionally add zone-tier IVs/levels to wild units as a small numeric step after WP1.
+
 **G7. Strengths to preserve.**
 - The first catch is fast: 29 s median simulated, inside the 5-minute target.
 - Offline/online parity is exact.
@@ -59,16 +61,33 @@ Each work package (WP) is independently executable. Validate every numeric chang
 
 ### P1 — materially improves the core experience
 
-**WP1. Make combat a choice: Bud-relevant scaling plus affinity matchups (owner decision).** This addresses G1, G2 and G3.
-- *Proposal (smallest version):*
-  1. Add a 4-affinity cycle (Core > Surge > Bloom > Echo > Core, or whichever order the owner picks) applying ×1.5 or a flat +2 damage when attacking a weak affinity. The Tender stays neutral.
-  2. Rescale so that a leveled Bud is comparable to the Tender: either raise the Bud level/IV coefficients or flatten Tender per-level attack. The target is that a formation of invested Buds beats a lone strong Tender.
-  3. Optionally add bounded variance (e.g. ±1 damage roll), so that near-equal fights are not 100/0.
-- *Files:* `src/game/battle.ts` (about 30 lines), the `RULES_VERSION` bump in `limits.ts`, the experiment expectations, and the battle tests.
-- *Benefit:* formation order, affinity coverage, breeding for IVs and catching diverse species all start to matter. Ranked gains counterplay and suspense in playback.
-- *Complexity:* small to medium (1–2 days with tests). *Risk:* replay compatibility needs the version gate, and there are ranked-matching strength bands in `server/pvp.ts` (check whether the strength proxy must include affinity).
-- *Acceptance:* in `npm run experiments`, no style pairing is 100/0. A one-point strength underdog wins a nonzero share (target 10–40%) of seeds. An affinity-advantaged team at equal strength wins a majority but not 100%. Old replays still replay. A 3-Bud invested formation beats a Tender-only formation with equivalent investment.
-- *Validation:* the existing combat experiment, then a short owner session watching 5 battles: "could I predict and influence this?"
+**WP1. Make combat a choice: three small resolver changes (owner decision).** This addresses G1, G2, G3 and G9. The [combat variant sweep](../../evidence/combat-variant-sweep-2026-11-29.md) measured each option against a clone that reproduces the shipped resolver on 300/300 battles.
+- *Recommended package:*
+  1. **First strike.** A frontliner knocked out by the first hit of a round does not counter. The existing coin flip becomes meaningful; this is a one-line change.
+  2. **Tender commands.** When the formation has at least one Bud, the Tender does not enter the line and instead adds `floor(0.15 × Tender attack)` to every Bud. With an empty formation, the Tender fights as today, so the first catch is unchanged.
+  3. **Affinity cycle ×1.5 damage** against the weak affinity. The order is Core > Surge > Bloom > Echo > Core, subject to owner choice.
+
+  Measured in-band result:
+
+  | Measure | Baseline | Package |
+  | --- | --- | --- |
+  | Draws | 21% | 0% |
+  | Upsets | 7% | 19% (favourite still usually wins) |
+  | Smaller formation wins at equal strength | 84% | 48% (width-neutral) |
+  | Bud-heavy beats Tender-heavy at equal strength | 10% | 64% |
+  | Lead affinity advantage | 49% | 58.5% |
+  | Seed changes the winner | 0% | 31% of matchups (playback becomes suspenseful) |
+
+  Each part is separable; the table in the evidence shows the parts alone. Damage variance and a larger round cap were measured and are *not* needed.
+- *Files:* `src/game/battle.ts` (about 25 lines), the `RULES_VERSION` bump in `limits.ts` (ranked defenses are stored per rules version), the `tools/experiments.ts` combat expectations and the battle tests. Battle playback UI may need a "commander aura" event line.
+- *Benefit:* formation width, Bud leveling and IV breeding, affinity coverage and catching diverse species all start to matter. Ranked gains counterplay, and watching gains suspense.
+- *Complexity:* small (1–2 days with tests). *Risk:* replay compatibility needs the version gate. Wild PvE uses the same resolver, so re-run the onboarding experiment (first catch must stay ≤ 5 min p90) and the battler lab policy.
+- *Acceptance:*
+  - The shipped `npm run experiments` combat suite shows no style pairing at 100/0, and the in-band draw rate is under 5%.
+  - A rerun of the sweep's metrics on the implementation (copy its generator into a test or the lab) is within ±3 points of the evidence table.
+  - Onboarding is unchanged, and old replays still replay.
+- *Validation:* the experiments above, then a short owner session watching 5 battles: "could I predict and influence this?"
+- *Not recommended:* a strength-proxy change. The current linear proxy stays about as predictive under the package (81% vs 82% for `Σ atk×hp`).
 
 **WP2 (highest-value P1). Give levels 6–30 something to unlock (retune existing content only).** This addresses G4 and G8. Also tighten zone access: require the zone's *own-tier* production level, or raise the thresholds, so that a portal is a real milestone.
 - *Proposal:* respread the existing requirement levels in `catalog.ts`. Current gates are 1/3/5; spread them across roughly 1–30, e.g. tier 2 at 10–15 and tier 3 at 20–30, with zone access productionLevel at 10/20 and wins at 10/40. Stagger the recipes within each tier, so there is roughly one new node or recipe every 2–4 levels per skill. Also gate the upgrade levels by skill level. Add no new items.
@@ -134,6 +153,7 @@ Each work package (WP) is independently executable. Validate every numeric chang
 
 - C0: branch and draft PR #12 opened.
 - C1: G1–G7 findings and WP0–WP5 recorded from source and existing evidence.
+- C6: combat variant sweep measured; WP1 now has a concrete, measured recommended package; G9 added (static PvE).
 - C5: G8 measured (content-longevity probe, 3 seeds). WP2 promoted to highest-value P1.
 - C4: U4 resolved (ranked band). Remaining open: owner questions and the generalist/producer lab variants.
 - C3: battler lab run: 100% PvE wins and 97/100 collection in about a day. NEXT-MILESTONE links this plan.
