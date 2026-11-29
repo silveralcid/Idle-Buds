@@ -1,6 +1,6 @@
 # Gameplay roadmap audit (2026-11-29)
 
-Status: **audit complete; ready for WP0/WP1.** This is a budget-constrained planning session. No gameplay code changed. Owner: next implementing agent, who should pick up from "Best immediate starting point".
+Status: **audit complete; next: WP0, then WP2+WP6, WP1 (owner choice), WP4.** This is a budget-constrained planning session. No gameplay code changed. Owner: next implementing agent, who should pick up from "Best immediate starting point".
 Scope: identify what most limits Idle Buds as a *fun, playable* game, and turn that into prioritized, independently executable work packages within the [Current Release Specification](../../project/CURRENT-RELEASE.md). No content or scope expansion is proposed. Numeric retuning is a "reversible numerical baseline" (allowed, label provisional). Combat-rule changes are material, so each one is flagged **owner decision**.
 
 Prior work consulted first (do not repeat it): the [high-ROI technical audit](../../evidence/audits/high-roi-audit-2026-11-26.md), which concluded the architecture, security and economy integrity are sound and recommended no refactor. Also consulted: the [MVP implementation report](../../evidence/mvp-implementation-2026-11-26.md) (balance baselines), the [experience report](../../evidence/experience-mvp-2026-11-26.md) and the [Miyu handoff](../../project/MIYU-HANDOFF.md). This audit is **gameplay-design**; it does not re-audit engineering.
@@ -50,6 +50,26 @@ Zone access is an OR of "any production skill at level 3/5" or "N wins" (`unlock
   - Collection shows "6/15 species owned" with a species catalog;
   - zone access has win and level requirements.
 - These progress signals are scattered across screens, and with today's level-≤5 gates almost nothing is ever shown as locked.
+
+**G11. Coins are a dead currency, so the market has little to price against.**
+
+Faucets:
+- **1 coin per Tender gather cycle** (`activities.ts:186`). At a 5 s cycle that is exactly the casual lab's 17,280 coins/day.
+- 7×tier per PvE win (`encounters.ts:83`): the battler earned 50,400 in about a day.
+- NPC buyback at 1–2 coins per unit, capped by stock.
+
+Sinks, all of them:
+
+| Sink | Size |
+| --- | --- |
+| Upgrades | **240 coins lifetime** (tool 15+30, worker 25+50, storage 20+40+60; remote relay retired) |
+| NPC store | Only Scrap, Fiber and Copperfin, at 6–8 coins, restocking 1 unit per 5 min; every player can gather these themselves |
+| Market | 5% sale tax |
+| Clan goals | 40 units of one item per clan (`CLAN_GOAL`) |
+
+Breeding, hatching, zone access and capture are free.
+
+After roughly four minutes of gathering, coins have nothing to buy, and player-to-player prices have no anchor. The approved economy pillars (global market, buy orders, funded orders, tax) exist as plumbing without a reason to use them.
 
 **G7. Strengths to preserve.**
 - The first catch is fast: 29 s median simulated, inside the 5-minute target.
@@ -135,11 +155,20 @@ Each entry gets one "Go to …" button, reusing the expedition card's markup and
 
 ### P2 — worthwhile after P0/P1 evidence
 
-**WP4. Idle sinks and a reason to trade.** This addresses G6. **Promote to P1 if U2's measured surplus is confirmed across policies:** one casual player earns 17,280 coins against 15–45-coin upgrades.
-- First, use the lab economy scenario to measure where idle output piles up.
-- Then pick one sink using existing items: storage/upgrade cost curves with more levels, Bud work slots at higher Crafting levels, or a recipe consuming bulk tier-1 output.
-- Consider region-exclusive materials (they already exist per zone), so that players who skip a zone have a market reason to buy.
-- *Owner decision* if this changes upgrade max levels.
+**WP4 (P1, promoted by G11). Give coins a purpose: cut the gather faucet, scale existing sinks (owner decision on option mix).** This addresses G6 and G11. Smallest measurable package, using existing systems only:
+1. **Faucet:** remove or reduce the 1-coin-per-Tender-gather payout (`activities.ts:186`). Coins then come from PvE wins, NPC buyback and player sales. This is numeric and reversible.
+2. **Sinks:** make upgrade costs geometric rather than linear (`coins × 3^level` instead of `× (level+1)` in `commands.ts` `buyUpgrade`). Optionally add a per-tier breeding fee for *enhanced* breeding only, which keeps the bible's "time-only baseline".
+3. **Then measure:** run the lab `economy` and `policy-progression` scenarios (all four policies) and compare day-1/day-7 coin balances with remaining purchasable sinks.
+
+Changing upgrade *max levels* or adding store lines is a separate owner decision; prefer data-only steps first.
+- *Benefit:* coins become a scarce, meaningful currency, so market prices, buy orders and funded orders gain a purpose and the social and economy pillars start to matter.
+- *Complexity:* small (constants plus test updates). *Risk:* the integrity tests in `tests/integration` that assume coin amounts; the onboarding upgrade flow (the worker upgrade needs 25 coins early). Keep it reachable within the first session by having PvE wins pay enough.
+- *Acceptance:*
+  - In the lab, casual-policy day-1 coins are ≤ 2× the remaining purchasable upgrade cost.
+  - The battler is not more than 3× the casual policy's coins.
+  - The first worker upgrade is still affordable within 15 active minutes.
+  - All economy ledgers still reconcile (`npm run experiments:world`).
+- *Validation:* the lab economy scenario, plus the two-account session question "did I ever want to trade?"
 
 **WP5. Bud specialization depth.** After WP1, check whether aptitude plus IV gather/craft produce visible differences in the production UI ("this Bud is 30% faster"). If they don't, surface the existing efficiency number. This is UI only.
 
@@ -194,6 +223,7 @@ Embedded PostgreSQL refuses root. Pure experiments and `npm run lab` run directl
 
 - C0: branch and draft PR #12 opened.
 - C1: G1–G7 findings and WP0–WP5 recorded from source and existing evidence.
+- C9: economy mapped (G11). Coins have 240 lifetime sink vs 17k/day faucet; WP4 promoted to P1 with a concrete package.
 - C8: browser walkthrough (fresh/alpha): G10 added and WP6 specified; environment recipe recorded.
 - C7: WP2 prototype measured: species journey 1.5 h → 11.5 h, onboarding unchanged, 5 threshold tests identified.
 - C6: combat variant sweep measured; WP1 now has a concrete, measured recommended package; G9 added (static PvE).
