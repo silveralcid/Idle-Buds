@@ -42,6 +42,15 @@ Zone access is an OR of "any production skill at level 3/5" or "N wins" (`unlock
 
 **G9. PvE difficulty never scales.** Wild units are bare species base stats, with 1 unit in Earth and 2 in higher tiers (`wildUnit`/`completeEncounter` in `encounters.ts`). Once geared, the Tender cannot lose, which is why the lab battler went 7,200/7,200. Combat XP and wins accumulate with no risk. WP1 and WP2 together give PvE a reason to need a formation: optionally add zone-tier IVs/levels to wild units as a small numeric step after WP1.
 
+**G10. Onboarding is guided, then guidance vanishes (browser-observed).** I drove a real Chromium session against the local `npm run playtest` server: the `fresh` and `alpha` fixture accounts at 1280×800.
+- A fresh account lands on the Outpost with a clear four-step "First expedition" card (Gather Scrap → Craft a Capture Kit → Earn a Bud → Assign your Bud) and a single call-to-action button.
+- Once the four steps are done, the card returns `null` (`src/ui/outpost.tsx:38`). The Outpost then shows only coins, Buds and zone access. Nothing tells the player what to want next.
+- The data for goals already exists:
+  - production screens show locked work with its requirement (`requirement: 'Mining Lv 10'` in `src/ui/production-model.ts:29`);
+  - Collection shows "6/15 species owned" with a species catalog;
+  - zone access has win and level requirements.
+- These progress signals are scattered across screens, and with today's level-≤5 gates almost nothing is ever shown as locked.
+
 **G7. Strengths to preserve.**
 - The first catch is fast: 29 s median simulated, inside the 5-minute target.
 - Offline/online parity is exact.
@@ -107,6 +116,23 @@ Each work package (WP) is independently executable. Validate every numeric chang
 - *Acceptance:* the first-catch median is unchanged within ±10%. A Rare with a basic kit is ≤40% and with a tide kit ≥80%.
 - *Complexity:* tiny.
 
+**WP6 (P1, pairs with WP2). Evergreen "Next goals" card on the Outpost (UI only).** This addresses G10. When the First expedition completes, replace it with a card listing 3–4 nearest goals computed from existing data:
+- the next portal: `wins x/40` or `best production level y/10` (from `ZONES[].access`);
+- the closest locked node or recipe per skill, e.g. "Quartz — Mining Lv 10 (you: 7)";
+- species owned per unlocked zone ("Glassreach 4/6");
+- the next affordable upgrade.
+
+Each entry gets one "Go to …" button, reusing the expedition card's markup and `href` pattern.
+- *Files:* `src/ui/outpost.tsx` (plus a small pure selector, unit-tested). No server or rules change.
+- *Benefit:* the player always has a next goal, and WP2's added levels become visible motivation rather than hidden numbers.
+- *Complexity:* small (about half a day plus a browser test). *Risk:* minimal.
+- *Acceptance:*
+  - A progressed fixture account sees at least 2 goals.
+  - Completing one goal replaces it with the next.
+  - A browser test covers desktop and narrow viewports.
+  - The fresh-account flow is unchanged.
+- *Validation:* the existing e2e onboarding flow, plus the owner session question "did you always know what to do next?"
+
 ### P2 — worthwhile after P0/P1 evidence
 
 **WP4. Idle sinks and a reason to trade.** This addresses G6. **Promote to P1 if U2's measured surplus is confirmed across policies:** one casual player earns 17,280 coins against 15–45-coin upgrades.
@@ -150,15 +176,25 @@ Each work package (WP) is independently executable. Validate every numeric chang
 - **U3 (partial):** breeding takes 90 s and incubation 120 s (`breeding.ts:8`). Genetics are cheap and fast, so the breeding loop is limited by the *value* of IVs (G3), not by time. Re-check after WP1.
 - **U4 (resolved):** ranked strength is `Σ(2·attack + health)` over the Buds plus the commander (`server/pvp.ts:23`). Matches come from a ±35% band (ratio 0.65; `pvp.ts:76`). Given G1, the stronger side in a pairing almost always wins, so ranked outcome is mostly decided at matchmaking. Strength ignores affinity and techniques. That is acceptable after WP1, because affinity then becomes the counterplay inside a band. WP1 does not need to change the proxy, but its acceptance test should check that an affinity-advantaged team inside the band can beat a ~10% stronger opponent.
 
+## Environment notes for the next agent
+
+The full local game runs in a root-only Linux container on Node 22 as follows:
+1. `npm ci --engine-strict=false`. If scripts were skipped, run `npm rebuild @embedded-postgres/linux-x64` to create the native symlinks.
+2. `useradd -m player`, then `chown -R player .repo-local`.
+3. `su player -c 'node tools/play.mjs --fixtures'` (after `npm run build`).
+
+Embedded PostgreSQL refuses root. Pure experiments and `npm run lab` run directly with `node`. Record such runs as Node-22 local evidence, not Node-24 qualification.
+
 ## Best immediate starting point
 
 1. Owner: WP0 (one hour of play).
-2. Agent: WP1 behind a `RULES_VERSION` bump, measured with `npm run experiments`, then WP2 data respread, then WP3. Each is one PR-sized change with before/after experiment tables appended to the implementation report.
+2. Agent: WP2 (apply the measured data diff) together with WP6 (next-goals card); these are low-risk and not rules-version-gated. Then WP1 behind a `RULES_VERSION` bump once the owner picks the package, measured with `npm run experiments`, then WP2 data respread, then WP3. Each is one PR-sized change with before/after experiment tables appended to the implementation report.
 
 ## Checkpoint log
 
 - C0: branch and draft PR #12 opened.
 - C1: G1–G7 findings and WP0–WP5 recorded from source and existing evidence.
+- C8: browser walkthrough (fresh/alpha): G10 added and WP6 specified; environment recipe recorded.
 - C7: WP2 prototype measured: species journey 1.5 h → 11.5 h, onboarding unchanged, 5 threshold tests identified.
 - C6: combat variant sweep measured; WP1 now has a concrete, measured recommended package; G9 added (static PvE).
 - C5: G8 measured (content-longevity probe, 3 seeds). WP2 promoted to highest-value P1.
