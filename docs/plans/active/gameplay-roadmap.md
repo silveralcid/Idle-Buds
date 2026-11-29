@@ -1,6 +1,6 @@
 # Gameplay roadmap audit (2026-11-29)
 
-Status: **in progress.** This is a budget-constrained planning session. No gameplay code changed. Owner: next implementing agent, who should pick up from "Best immediate starting point".
+Status: **audit complete; ready for WP0/WP1.** This is a budget-constrained planning session. No gameplay code changed. Owner: next implementing agent, who should pick up from "Best immediate starting point".
 Scope: identify what most limits Idle Buds as a *fun, playable* game, and turn that into prioritized, independently executable work packages within the [Current Release Specification](../../project/CURRENT-RELEASE.md). No content or scope expansion is proposed. Numeric retuning is a "reversible numerical baseline" (allowed, label provisional). Combat-rule changes are material, so each one is flagged **owner decision**.
 
 Prior work consulted first (do not repeat it): the [high-ROI technical audit](../../evidence/audits/high-roi-audit-2026-11-26.md), which concluded the architecture, security and economy integrity are sound and recommended no refactor. Also consulted: the [MVP implementation report](../../evidence/mvp-implementation-2026-11-26.md) (balance baselines), the [experience report](../../evidence/experience-mvp-2026-11-26.md) and the [Miyu handoff](../../project/MIYU-HANDOFF.md). This audit is **gameplay-design**; it does not re-audit engineering.
@@ -115,7 +115,7 @@ Each work package (WP) is independently executable. Validate every numeric chang
 
   For scale, all upgrades cost 15–45 coins, and level 99 needs 77,616 Tender XP or 97,020 Bud XP. **Idle output exceeds every sink by roughly three orders of magnitude within the first simulated days.** That is direct measured support for G4 and G6. A `battler` run (same command with `--variant battler`: 3 actions, 5 check-ins) had **7,200 battles with 7,200 wins (0 losses)**. At Earth's 12 s battle duration that implies about 24 simulated hours. The same run recorded 97 catches against the 100-Bud collection cap (`MAX_BUDS`), 50,400 coins and 9,130 spare kits. So in one idle day, PvE never fails and the collection fills; combat offers no challenge and catching has no scarcity. WP1–WP3 should use these two runs as the before baseline. Remaining work: confirm the scenario horizon in `tools/lab/policies.ts`, and run the `generalist` and `producer` variants.
 - **U3 (partial):** breeding takes 90 s and incubation 120 s (`breeding.ts:8`). Genetics are cheap and fast, so the breeding loop is limited by the *value* of IVs (G3), not by time. Re-check after WP1.
-- **U4:** the ranked strength-band formula in `server/pvp.ts` is relevant to WP1. Not yet inspected.
+- **U4 (resolved):** ranked strength is `Σ(2·attack + health)` over the Buds plus the commander (`server/pvp.ts:23`). Matches come from a ±35% band (ratio 0.65; `pvp.ts:76`). Given G1, the stronger side in a pairing almost always wins, so ranked outcome is mostly decided at matchmaking. Strength ignores affinity and techniques. That is acceptable after WP1, because affinity then becomes the counterplay inside a band. WP1 does not need to change the proxy, but its acceptance test should check that an affinity-advantaged team inside the band can beat a ~10% stronger opponent.
 
 ## Best immediate starting point
 
@@ -126,5 +126,6 @@ Each work package (WP) is independently executable. Validate every numeric chang
 
 - C0: branch and draft PR #12 opened.
 - C1: G1–G7 findings and WP0–WP5 recorded from source and existing evidence.
+- C4: U4 resolved (ranked band). Remaining open: owner questions and the generalist/producer lab variants.
 - C3: battler lab run: 100% PvE wins and 97/100 collection in about a day. NEXT-MILESTONE links this plan.
 - C2: U1 resolved. Lab ran locally on Node 22, reproduced onboarding, and measured idle surplus (U2).
