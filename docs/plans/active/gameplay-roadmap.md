@@ -164,26 +164,27 @@ Each entry gets one "Go to …" button, reusing the expedition card's markup and
 - *Validation:* the existing e2e onboarding flow, plus the owner session question "did you always know what to do next?"
 
 **WP1. Make combat a choice: three small resolver changes (owner decision).** This addresses G1, G2, G3 and G9. The [combat variant sweep](../../evidence/combat-variant-sweep-2026-11-29.md) measured each option against a clone that reproduces the shipped resolver on 300/300 battles.
-- *Recommended package:*
+- *Recommended package (revised after the corrected early-PvE check):*
   1. **First strike.** A frontliner knocked out by the first hit of a round does not counter. The existing coin flip becomes meaningful; this is a one-line change.
-  2. **Tender commands.** When the formation has at least one Bud, the Tender does not enter the line and instead adds `floor(0.15 × Tender attack)` to every Bud. With an empty formation, the Tender fights as today, so the first catch is unchanged.
-  3. **Affinity cycle ×1.5 damage** against the weak affinity. The order is Core > Surge > Bloom > Echo > Core, subject to owner choice.
+  2. **Tender as reserve.** When the formation has at least one Bud, the Tender still fights last but at **half attack and health**. The Tender also adds `floor(0.15 × Tender attack)` to every Bud. With an empty formation, the Tender fights at full stats as today, so the first catch is unchanged.
+  3. **Affinity cycle ×1.5 damage** against the weak affinity. The order is Core > Surge > Bloom > Echo > Core, subject to owner choice. Apply it only to Bud and wild units.
 
   Measured in-band result:
 
   | Measure | Baseline | Package |
   | --- | --- | --- |
   | Draws | 21% | 0% |
-  | Upsets | 7% | 19% (favourite still usually wins) |
-  | Smaller formation wins at equal strength | 84% | 48% (width-neutral) |
-  | Bud-heavy beats Tender-heavy at equal strength | 10% | 64% |
-  | Lead affinity advantage | 49% | 58.5% |
-  | Seed changes the winner | 0% | 31% of matchups (playback becomes suspenseful) |
+  | Upsets | 7% | 18% (favourite still usually wins) |
+  | Smaller formation wins at equal strength | 84% | 56% (near width-neutral) |
+  | Bud-heavy beats Tender-heavy at equal strength | 10% | 51% (balanced) |
+  | Lead affinity advantage | 49% | 57.6% |
+  | Seed changes the winner | 0% | 36% of matchups |
 
-  Each part is separable; the table in the evidence shows the parts alone. Damage variance and a larger round cap were measured and are *not* needed.
+  Early PvE stays safe: Earth is 100% with 0–3 Buds, and a geared Glassreach Tender is 99.6–100%.
+- *Rejected:* fully removing the Tender from the line ("Tender commands"). It scored best on width (48%), but adding the first Bud then lost 20% of Earth patrols, which would teach players that Buds make them weaker. See the [corrected PvE check](../../evidence/combat-variant-sweep-2026-11-29.md#early-pve-risk-check-corrected).
 - *Files:* `src/game/battle.ts` (about 25 lines), the `RULES_VERSION` bump in `limits.ts` (ranked defenses are stored per rules version), the `tools/experiments.ts` combat expectations and the battle tests. Battle playback UI may need a "commander aura" event line.
 - *Benefit:* formation width, Bud leveling and IV breeding, affinity coverage and catching diverse species all start to matter. Ranked gains counterplay, and watching gains suspense.
-- *Complexity:* small (1–2 days with tests). *Risk:* replay compatibility needs the version gate. Wild PvE uses the same resolver. The [early PvE check](../../evidence/combat-variant-sweep-2026-11-29.md#early-pve-risk-check) found no onboarding risk: Earth is 100% in all variants. The only dip was 83% for an ungeared level-1 Tender with one Bud in Glassreach. Still re-run the onboarding experiment and the battler lab policy after implementing.
+- *Complexity:* small (1–2 days with tests). *Risk:* replay compatibility needs the version gate. Wild PvE uses the same resolver, and wild teams reuse the `commander` slot for the target creature. Apply the reserve, aura and affinity rules only to Tender-led teams (e.g. a flag set by `buildFormation`). Re-run the onboarding experiment and the battler lab policy after implementing.
 - *Acceptance:*
   - The shipped `npm run experiments` combat suite shows no style pairing at 100/0, and the in-band draw rate is under 5%.
   - A rerun of the sweep's metrics on the implementation (copy its generator into a test or the lab) is within ±3 points of the evidence table.
@@ -285,6 +286,7 @@ Embedded PostgreSQL refuses root. Pure experiments and `npm run lab` run directl
 
 - C0: branch and draft PR #12 opened.
 - C1: G1–G7 findings and WP0–WP5 recorded from source and existing evidence.
+- C16: corrected the WP1 early-PvE check (the clone had wrongly applied commanding to wild teams). Full Tender removal rejected; revised package keeps the Tender in the line at ½ stats (balanced, PvE-safe).
 - C15: full test impact of the combined prototype measured: unit 79/84, integration 19/20, browser 20/22 (LAN env-only).
 - C14: early-PvE check for WP1 (no onboarding risk); WP8 wild-scaling package (P2) added.
 - C13: combined WP2+WP3+WP2b prototype measured (casual day-1 level 99→50; active journey 20.9 h; onboarding identical).

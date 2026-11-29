@@ -39,7 +39,9 @@ Metrics:
 | First strike + affinity ×1.5 | 42.5 | 0 | 27.2 | 37.8 | 75.6 | 20.0 | 53.0 |
 | Tender commands (does not fight; +25% of its attack to every Bud) | 0 | 12.0 | 6.8 | 26.1 | 32.2 | 81.0 | 49.5 |
 | Tender commands (+15%) | 0 | 9.2 | 7.8 | 27.0 | 34.7 | 86.0 | 50.6 |
-| **First strike + Tender commands (+15%) + affinity ×1.5** | **31.5** | **0** | **18.6** | 36.5 | **48.2** | **64.4** | **58.5** |
+| First strike + affinity ×1.5 + aura 15%, Tender fights last at full stats | 41.5 | 0 | 26.6 | 37.7 | 70.7 | 22.5 | 54.2 |
+| **First strike + affinity ×1.5 + aura 15%, Tender fights last at ½ stats (recommended)** | **35.7** | **0** | **18.0** | 34.7 | **56.1** | **51.3** | **57.6** |
+| First strike + Tender commands (+15%) + affinity ×1.5 |  **31.5** | **0** | **18.6** | 36.5 | **48.2** | **64.4** | **58.5** |
 
 Raising the round cap to 60 changed nothing; no battle hit the cap of 30.
 
@@ -49,7 +51,7 @@ Raising the round cap to 60 changed nothing; no battle hit the cap of 30.
 2. **21% of in-band battles are draws** caused by simultaneous knockouts, which is an unsatisfying ranked result.
 3. **Concentration beats width.** At equal strength, the smaller formation wins 84%, and a Tender-heavy team beats a Bud-heavy one about 90% of the time. Fielding and leveling more Buds is *anti-rewarded* in combat. The linear strength proxy overrates wide teams. This is the mechanism behind the "Tender-led sweeps" baseline.
 4. Variance and affinity alone are weak levers: they move the affinity win rate to about 56% but leave concentration intact.
-5. The combined package gives:
+5. The full "Tender commands" package gives the numbers below, but it fails the early-PvE check that follows. The **recommended** variant keeps the Tender in the line at half stats; it gives 0 draws, 18% upsets, near-neutral width (56%), balanced Bud-heavy vs Tender-heavy (51%) and an affinity edge of 57.6%. The full package gives:
    - no draws;
    - about 19% upsets inside the band, so the favourite still usually wins;
    - width-neutral formations;
@@ -65,23 +67,27 @@ Raising the round cap to 60 changed nothing; no battle hit the cap of 30.
 - `RULES_VERSION` must bump, and stored ranked defenses are keyed by rules version (`pvp_defenses.rules_version`). Old replays keep their version.
 - The ranked strength proxy stays about as predictive under the package. Linear vs `Σ attack×health` accuracy is 81% vs 82%, so no matchmaking change is needed.
 
-## Early PvE risk check
+## Early PvE risk check (corrected)
 
-A second scratch probe (`pve-check.mjs`) reuses this clone. It runs 1,000 battles per cell against the real zone encounter pools, with wild units at bare base stats as shipped, and formations of 0–3 level-1 or level-10 starter Buds. The question was whether "Tender commands" weakens a new player when the first Bud joins the formation.
+A second scratch probe (`pve-check.mjs`) reuses the clone. It runs 1,000 battles per cell against the real zone encounter pools, with wild units at bare base stats as shipped, and starter Buds. *Correction:* the first version of this check also applied "Tender commands" to the wild side. Wild encounters reuse the `commander` slot for the target creature, so that version reported misleadingly safe numbers. The clone now applies commanding and the aura only to teams led by the Tender (`commander.id === 'tender'` with at least one Bud); the random-pair sweep above is unaffected because it reproduced identically.
 
-| Zone / Tender | Formation | Shipped | WP1 package | WP1 with Tender still fighting last |
-| --- | --- | --- | --- | --- |
-| Earth, level 1, no gear | 0–3 Buds | 100% | 100% | 100% |
-| Earth, level 10, +3/+4 gear | 0–3 Buds | 100% | 100% | 100% |
-| Glassreach, level 1, no gear | 0 Buds | 3.6% | 50.8% | 50.8% |
-| Glassreach, level 1, no gear | 1 Bud | 99.1% | **82.9%** | 98.7% |
-| Glassreach, level 1, no gear | 2–3 Buds | 100% | 99.5–100% | 100% |
-| Glassreach, level 10, +3/+4 gear | 0–3 Buds | 100% | 100% | 100% |
+Win % for formations of 1–2 Buds; 0 Buds is the solo Tender, unchanged in all variants:
+
+| Zone / Tender | Buds | Shipped | Full "Tender commands" package | Tender fights last, full stats | **Tender fights last, ½ stats (recommended)** |
+| --- | --- | --- | --- | --- | --- |
+| Earth, level 1, no gear | 1 | 100 | **79.9** | 100 | **100** |
+| Earth, level 1, no gear | 2 | 100 | 100 | 100 | **100** |
+| Earth, level 10, +3/+4 gear | 1–2 | 100 | 100 | 100 | **100** |
+| Glassreach, level 1, no gear | 1 | 99.1 | **22.7** | 98.7 | **46.1** |
+| Glassreach, level 1, no gear | 2 | 100 | 82.0 | 100 | **92.2** |
+| Glassreach, level 10, +3/+4 gear | 1 | 100 | **79.4** | 100 | **99.6** |
+| Glassreach, level 10, +3/+4 gear | 2 | 100 | 99.8 | 100 | **100** |
 
 **Conclusion:**
-- The WP1 package creates no onboarding risk, because Earth stays at 100%.
-- Its only early dip is an ungeared level-1 Tender taking a single Bud into Glassreach.
-- With the WP2 respread, Glassreach needs level 10 or 40 wins, so that case is rare.
+- Fully removing the Tender makes "add my first Bud" *weaker*: one Bud loses 20% of Earth patrols, so that package is **rejected**.
+- Keeping the Tender in the line at half stats keeps Earth at 100%, and a geared Glassreach Tender at 99.6–100%.
+- That variant still rewards Bud investment and width in the random-pair sweep (Bud-heavy 51%, width 56%).
+- Its only weak case is an *ungeared level-1* Tender taking one Bud into Glassreach (46%). That state is rare under WP2, where Glassreach requires level 10 or 40 wins.
 - Every variant confirms G9: once lightly geared, PvE cannot be lost.
 
 ## Limits
@@ -90,9 +96,10 @@ These are random teams, not real acquisition paths. There is one formation gener
 
 ## Reproduction
 
-`node combat-sweep.mjs <repoRoot> [pairs]` (script saved outside the repository).
+`node combat-sweep.mjs <repoRoot> [pairs]` and `node pve-check.mjs <repoRoot>` (both saved outside the repository, in the same directory).
 
 ```js
+// combat-sweep.mjs
 // Scratch probe: compare candidate combat-rule variants on random legal-ish teams.
 // Usage: node combat-sweep.mjs <repoRoot> [pairs]
 const root = process.argv[2]
@@ -108,15 +115,17 @@ const strength = (t) => [...t.buds, t.commander].reduce((s, u) => s + u.attack *
 function resolve(left, right, seed, v) {
   const random = sourceFor(seed, 'battle', 1)
   const vr = sourceFor(seed, 'variance', 1)
-  const mk = (team, side) => [...team.buds, ...(v.tenderFights === false ? [] : [team.commander])].map((u) => {
+  const commands = (team) => v.tenderFights === false && team.commander.id === 'tender' && team.buds.length > 0
+  const mk = (team, side) => [...team.buds, ...(commands(team) ? [] : [team.commander])].map((u0) => { let u = u0
     const tags = [u.ability, u.technique]
+    if (v.tenderScale && u.id === 'tender' && team.buds.length) u = { ...u, attack: Math.max(1, Math.floor(u.attack * v.tenderScale)), health: Math.max(1, Math.floor(u.health * v.tenderScale)) }
     return { ...u, id: `${side}:${u.id}`, hp: u.health, entered: false,
       shield: tags.filter((t) => t === 'Guard').length, strike: tags.filter((t) => t === 'Strike').length, mend: tags.filter((t) => t === 'Mend').length }
   })
   const teams = [mk(left, 'l'), mk(right, 'r')]
-  const commanders = teams.map((t, i) => v.tenderFights === false ? { mend: 0, id: `c${i}` } : t[t.length - 1])
+  const commanders = teams.map((t, i) => commands([left, right][i]) ? { mend: 0, id: `c${i}` } : t[t.length - 1])
   // Option: commander aura adds attack to every Bud instead of fighting.
-  if (v.tenderFights === false && v.aura) for (const [i, team] of [left, right].entries()) for (const f of teams[i]) f.attack += Math.floor(team.commander.attack * v.aura)
+  if (v.aura) for (const [i, team] of [left, right].entries()) if (team.commander.id === 'tender' && team.buds.length) for (const f of teams[i]) if (f.id !== `${i ? 'r' : 'l'}:tender`) f.attack += Math.floor(team.commander.attack * v.aura)
   let rounds = 0
   for (let round = 1; round <= (v.cap ?? 30); round++) {
     if (!teams[0].length || !teams[1].length) break
@@ -174,6 +183,8 @@ const variants = {
   'tenderCommands(aura .25)': { tenderFights: false, aura: 0.25 },
   'firstStrike': { firstStrike: true },
   'firstStrike+aff×1.5': { firstStrike: true, affinity: 1.5, affinityMode: 'mult' },
+  'firstStrike+aura.15+aff×1.5 (Tender fights last)': { firstStrike: true, aura: 0.15, affinity: 1.5, affinityMode: 'mult' },
+  'firstStrike+aura.15+aff×1.5+Tender½ last': { firstStrike: true, aura: 0.15, affinity: 1.5, affinityMode: 'mult', tenderScale: 0.5 },
   'firstStrike+tenderCommands(.15)+aff×1.5': { firstStrike: true, tenderFights: false, aura: 0.15, affinity: 1.5, affinityMode: 'mult' },
   'tenderCommands(aura .15)': { tenderFights: false, aura: 0.15 },
   'tenderCommands(aura .15)+aff×1.5+cap60': { tenderFights: false, aura: 0.15, affinity: 1.5, affinityMode: 'mult', cap: 60 },
@@ -221,4 +232,35 @@ for (const [name, v] of Object.entries(variants)) {
   out[name] = { seedVariesPct: pct(seedVaries, banded), fewerBudsWinPct: pct(fewerWins, fewerN), linearProxyAccPct: pct(linRight, proxyN), atkXhpProxyAccPct: pct(proxyRight, proxyN), banded, drawPct: pct(draws, banded), upsetPct: pct(upsets, banded), closeUpsetPct: pct(closeUpsets, close), leadAffinityAdvWinPct: pct(advWins, advPairs), budHeavyWinPctAtEqualStrength: pct(budHeavyWins, budHeavyN), budHeavyN }
 }
 console.table(out)
+```
+
+```js
+// pve-check.mjs
+// Scratch: early PvE win rate by formation size, shipped vs WP1 variants (uses combat-sweep clone).
+const root = process.argv[2]
+const src = (await import('node:fs')).readFileSync(new URL('./combat-sweep.mjs', import.meta.url), 'utf8')
+const resolveSrc = src.slice(src.indexOf('const BEATS'), src.indexOf('const ids ='))
+const { SPECIES, ZONES } = await import(`${root}/src/data/catalog.ts`)
+const { sourceFor } = await import(`${root}/src/game/random.ts`)
+const resolve = new Function('sourceFor', resolveSrc + '; return resolve')(sourceFor)
+const wild = (id, tag) => { const s = SPECIES[id]; return { id: tag, name: s.name, speciesId: id, attack: s.attack, health: s.health, affinity: s.affinity, ability: s.ability } }
+const pick = (r, zone) => { const e = Object.entries(ZONES[zone].encounters); let x = r() * e.reduce((a, [, w]) => a + w, 0); for (const [id, w] of e) { if ((x -= w) < 0) return id } return e[0][0] }
+const variants = { shipped: {}, 'WP1 package': { firstStrike: true, tenderFights: false, aura: 0.15, affinity: 1.5, affinityMode: 'mult' }, 'WP1, Tender also fights last': { firstStrike: true, aura: 0.15, affinity: 1.5, affinityMode: 'mult' }, 'WP1, Tender ½ fights last': { firstStrike: true, aura: 0.15, affinity: 1.5, affinityMode: 'mult', tenderScale: 0.5 } }
+const zones = { earth: ['pebbleback', 'coilbit', 'spriglet'], glassreach: ['shardram', 'sparkshrew', 'latticelark'] }
+for (const [zone, roster] of Object.entries(zones)) for (const tLevel of [1, 10]) {
+  const row = {}
+  for (const n of [0, 1, 2, 3]) for (const [vn, v] of Object.entries(variants)) {
+    const r = sourceFor('pve', `${zone}${n}${tLevel}`, 1); let wins = 0
+    for (let i = 0; i < 1000; i++) {
+      const buds = roster.slice(0, n).map((id, k) => { const s = SPECIES[id]; const iv = Math.floor(r() * 11); const lv = tLevel === 1 ? 1 : 10
+        return { id: `b${k}`, name: s.name, speciesId: id, affinity: s.affinity, attack: s.attack + Math.floor(iv / 5) + Math.floor(lv / 10), health: s.health + Math.floor(iv / 3) + Math.floor(lv / 5), ability: s.ability } })
+      const commander = { id: 'tender', name: 'T', attack: 4 + (tLevel === 1 ? 0 : 3) + Math.floor(tLevel / 4), health: 16 + (tLevel === 1 ? 0 : 4) + Math.floor(tLevel / 2) }
+      const enemy = { buds: ZONES[zone].tier > 1 ? [wild(pick(r, zone), 'escort')] : [], commander: wild(pick(r, zone), 'wild') }
+      const vv = n === 0 ? { ...v, tenderFights: true } : v
+      if (resolve({ buds, commander }, enemy, `pve${i}`, vv) === 'left') wins++
+    }
+    row[`${n} Buds | ${vn}`] = +(wins / 10).toFixed(1)
+  }
+  console.log(`\n${zone}, Tender level ${tLevel}${tLevel > 1 ? ' (+3 weapon, +4 armor)' : ' (no gear)'}:`); console.table(row)
+}
 ```
