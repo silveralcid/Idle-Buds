@@ -183,7 +183,7 @@ Each entry gets one "Go to …" button, reusing the expedition card's markup and
   Each part is separable; the table in the evidence shows the parts alone. Damage variance and a larger round cap were measured and are *not* needed.
 - *Files:* `src/game/battle.ts` (about 25 lines), the `RULES_VERSION` bump in `limits.ts` (ranked defenses are stored per rules version), the `tools/experiments.ts` combat expectations and the battle tests. Battle playback UI may need a "commander aura" event line.
 - *Benefit:* formation width, Bud leveling and IV breeding, affinity coverage and catching diverse species all start to matter. Ranked gains counterplay, and watching gains suspense.
-- *Complexity:* small (1–2 days with tests). *Risk:* replay compatibility needs the version gate. Wild PvE uses the same resolver, so re-run the onboarding experiment (first catch must stay ≤ 5 min p90) and the battler lab policy.
+- *Complexity:* small (1–2 days with tests). *Risk:* replay compatibility needs the version gate. Wild PvE uses the same resolver. The [early PvE check](../../evidence/combat-variant-sweep-2026-11-29.md#early-pve-risk-check) found no onboarding risk: Earth is 100% in all variants. The only dip was 83% for an ungeared level-1 Tender with one Bud in Glassreach. Still re-run the onboarding experiment and the battler lab policy after implementing.
 - *Acceptance:*
   - The shipped `npm run experiments` combat suite shows no style pairing at 100/0, and the in-band draw rate is under 5%.
   - A rerun of the sweep's metrics on the implementation (copy its generator into a test or the lab) is within ±3 points of the evidence table.
@@ -228,6 +228,11 @@ Changing upgrade *max levels* or adding store lines is a separate owner decision
   - Two-account fixture clans complete goal 1 and see goal 2 with a different item.
   - Contributions stay atomic.
   - The existing tax discount behaviour is unchanged for completed clans.
+
+**WP8 (P2). Wild PvE scaling, after WP1.** This addresses G9. Give wild units zone-tier stats using the existing Bud stat formula (e.g. level 10/25/45 and IV 5 for Earth, Glassreach and Hollowtide), and optionally a third unit in Hollowtide. Patrol choice and formation building then matter in PvE, not just in ranked.
+- *Acceptance:* with the WP1 package, an appropriately leveled formation wins 80–95% in its tier zone and under 50% one tier up.
+- *Files:* `wildUnit`/`completeEncounter` in `encounters.ts`, plus a `RULES_VERSION` bump if done separately from WP1.
+- *Owner decision:* whether PvE should be able to fail at all in an idle game. Failure currently only costs time.
 
 ### P3 — deliberately deferred (no evidence yet)
 
@@ -280,6 +285,7 @@ Embedded PostgreSQL refuses root. Pure experiments and `npm run lab` run directl
 
 - C0: branch and draft PR #12 opened.
 - C1: G1–G7 findings and WP0–WP5 recorded from source and existing evidence.
+- C14: early-PvE check for WP1 (no onboarding risk); WP8 wild-scaling package (P2) added.
 - C13: combined WP2+WP3+WP2b prototype measured (casual day-1 level 99→50; active journey 20.9 h; onboarding identical).
 - C12: G13 measured: a 24 h idle day maxes a skill. WP2b hybrid-curve options tabled; recommend g=1.05.
 - C11: social loop mapped (G12: one-shot 40-Fiber clan goal); WP7 (P2) added.

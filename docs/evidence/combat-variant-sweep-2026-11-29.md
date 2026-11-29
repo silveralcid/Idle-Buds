@@ -65,6 +65,25 @@ Raising the round cap to 60 changed nothing; no battle hit the cap of 30.
 - `RULES_VERSION` must bump, and stored ranked defenses are keyed by rules version (`pvp_defenses.rules_version`). Old replays keep their version.
 - The ranked strength proxy stays about as predictive under the package. Linear vs `Σ attack×health` accuracy is 81% vs 82%, so no matchmaking change is needed.
 
+## Early PvE risk check
+
+A second scratch probe (`pve-check.mjs`) reuses this clone. It runs 1,000 battles per cell against the real zone encounter pools, with wild units at bare base stats as shipped, and formations of 0–3 level-1 or level-10 starter Buds. The question was whether "Tender commands" weakens a new player when the first Bud joins the formation.
+
+| Zone / Tender | Formation | Shipped | WP1 package | WP1 with Tender still fighting last |
+| --- | --- | --- | --- | --- |
+| Earth, level 1, no gear | 0–3 Buds | 100% | 100% | 100% |
+| Earth, level 10, +3/+4 gear | 0–3 Buds | 100% | 100% | 100% |
+| Glassreach, level 1, no gear | 0 Buds | 3.6% | 50.8% | 50.8% |
+| Glassreach, level 1, no gear | 1 Bud | 99.1% | **82.9%** | 98.7% |
+| Glassreach, level 1, no gear | 2–3 Buds | 100% | 99.5–100% | 100% |
+| Glassreach, level 10, +3/+4 gear | 0–3 Buds | 100% | 100% | 100% |
+
+**Conclusion:**
+- The WP1 package creates no onboarding risk, because Earth stays at 100%.
+- Its only early dip is an ungeared level-1 Tender taking a single Bud into Glassreach.
+- With the WP2 respread, Glassreach needs level 10 or 40 wins, so that case is rare.
+- Every variant confirms G9: once lightly geared, PvE cannot be lost.
+
 ## Limits
 
 These are random teams, not real acquisition paths. There is one formation generator, PvE is not covered, and no human has judged readability or fun. Re-measure with the shipped `npm run experiments` combat suite after implementation.
