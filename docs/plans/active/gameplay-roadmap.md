@@ -1,13 +1,22 @@
 # Gameplay roadmap audit (2026-11-29)
 
-Status: **audit complete; next: WP0, then WP2+WP6, WP1 (owner choice), WP4.** This is a budget-constrained planning session. No gameplay code changed. Owner: next implementing agent, who should pick up from "Best immediate starting point".
+Status: **audit complete; next: WP0, then WP2+WP2b → WP6 → WP1 (owner choice) → WP4.** This is a budget-constrained planning session. No gameplay code changed. Owner: next implementing agent, who should pick up from "Best immediate starting point".
 Scope: identify what most limits Idle Buds as a *fun, playable* game, and turn that into prioritized, independently executable work packages within the [Current Release Specification](../../project/CURRENT-RELEASE.md). No content or scope expansion is proposed. Numeric retuning is a "reversible numerical baseline" (allowed, label provisional). Combat-rule changes are material, so each one is flagged **owner decision**.
 
 Prior work consulted first (do not repeat it): the [high-ROI technical audit](../../evidence/audits/high-roi-audit-2026-11-26.md), which concluded the architecture, security and economy integrity are sound and recommended no refactor. Also consulted: the [MVP implementation report](../../evidence/mvp-implementation-2026-11-26.md) (balance baselines), the [experience report](../../evidence/experience-mvp-2026-11-26.md) and the [Miyu handoff](../../project/MIYU-HANDOFF.md). This audit is **gameplay-design**; it does not re-audit engineering.
 
 ## Where Idle Buds stands (one paragraph)
 
-The engineering candidate is complete and verified for local/private play. All MVP systems exist and are integrated: 11 skills, 15 species, 3 zones, crafting, catching, breeding, market, social and async ranked. Nobody has played it as a human yet. The owner session, physical devices and the 10-player cohort are all **NOT RUN**. The rules are small and readable: `src/game/` is about 1,500 lines and `src/data/catalog.ts` about 200. Tuning is therefore cheap. The biggest risks to fun are **design and tuning, not code**. Combat is a solved arithmetic comparison, Buds are weak in combat relative to the Tender, and all content gates end at skill level 5 on a level-99 track.
+The engineering candidate is complete and verified for local/private play. All MVP systems exist and are integrated: 11 skills, 15 species, 3 zones, crafting, catching, breeding, market, social and async ranked. Nobody has played it as a human yet. The owner session, physical devices and the 10-player cohort are all **NOT RUN**. The rules are small and readable: `src/game/` is about 1,500 lines and `src/data/catalog.ts` about 200. Tuning is therefore cheap. The biggest risks to fun are **design and tuning, not code**. The measured problems:
+- All content is seen in about 1.5 active hours (G8).
+- One idle day maxes a skill (G13).
+- Combat is seed-independent, and concentration beats width, so Buds are anti-rewarded (G1, G3).
+- PvE never scales (G9).
+- Coins have nothing to buy (G11).
+- Clans are a one-shot (G12).
+- Guidance ends after onboarding (G10).
+
+Most of the fixes are **data and constant changes**, and measured scratch prototypes already exist for WP1, WP2, WP2b and WP3. The fastest path to a better game is to apply them in order, validate with the existing lab, and let the owner's first session pick the targets.
 
 ## Verified findings (repository evidence)
 
