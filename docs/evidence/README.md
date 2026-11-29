@@ -6,6 +6,8 @@ Current game implementation: [Experience MVP, November 26](experience-mvp-2026-1
 
 Current experiment tooling: [API/MCP lab, November 26](experiment-lab-2026-11-26.md), including current production comparisons, protocol/HTTP qualification and replay limits.
 
+Current gameplay pacing: [content-longevity probe, November 29](content-longevity-probe-2026-11-29.md). A naive active player sees all three zones and 15 species in about 1.5–1.7 simulated hours.
+
 Current repository assessment: [High-ROI audit, November 26](audits/high-roi-audit-2026-11-26.md), including the store storage correction, verified evidence and explicitly deferred work.
 
 - [`tests/`](tests/): unit, integration, end-to-end, regression, and test-suite runs.
