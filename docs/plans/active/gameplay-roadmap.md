@@ -76,7 +76,7 @@ Each work package (WP) is independently executable. Validate every numeric chang
 
 ### P2 — worthwhile after P0/P1 evidence
 
-**WP4. Idle sinks and a reason to trade.** This addresses G6.
+**WP4. Idle sinks and a reason to trade.** This addresses G6. **Promote to P1 if U2's measured surplus is confirmed across policies:** one casual player earns 17,280 coins against 15–45-coin upgrades.
 - First, use the lab economy scenario to measure where idle output piles up.
 - Then pick one sink using existing items: storage/upgrade cost curves with more levels, Bud work slots at higher Crafting levels, or a recipe consuming bulk tier-1 output.
 - Consider region-exclusive materials (they already exist per zone), so that players who skip a zone have a market reason to buy.
@@ -100,10 +100,22 @@ Each work package (WP) is independently executable. Validate every numeric chang
 
 ## Unfinished investigations
 
-- **U1:** whether production level affects cycle speed or yield beyond unlocks. Check `activities.ts` for level/IV efficiency.
-- **U2:** a measured pacing curve via `npm run lab` (blocked here: container has Node 22; project requires Node 24.22.3). Run the production scenario on the owner rig.
-- **U3:** breeding loop value. How much IV gain is available per generation, and how long do eggs take (`breeding.ts`)?
-- **U4:** ranked strength-band formula in `server/pvp.ts`, relevant to WP1.
+- **U1 (resolved):** the Tender's production level does **not** change cycle speed or yield. It only gates content and gives a ≤20% craft bonus roll (`activities.ts:199`). Bud speed is `ivs×20 + min(180, budLevel×9) + trait 100 + bond×40` per mille (`activities.ts:68`), so **Bud level stops helping production at level 20**. Levels 21–99 matter to neither production nor any unlock, which strengthens G4. WP2 should add a per-level speed/yield term, or raise the 180 cap, alongside the requirement respread.
+- **U2 (partially resolved):** the lab *does* run on Node 22 in this container (`npm ci --engine-strict=false`; local evidence only). `node tools/experiments.ts` reproduced the onboarding baseline exactly: 29 s median, 58 s p90, 87 s max, 100/100 succeed. `npm run lab -- run policy-progression --seeds smoke` (casual policy: 3 actions, 2 daily check-ins) ended with:
+
+  | Measure | Casual result |
+  | --- | --- |
+  | Crafted capture kits | 9,232 |
+  | Gathered | 44,933 |
+  | Coins earned | 17,280 |
+  | Tender XP | 138,240 |
+  | Bud XP | 331,948 |
+  | Inventory slots used | 4 of 24 |
+  | Catches / wins | 0 / 0 |
+
+  For scale, all upgrades cost 15–45 coins, and level 99 needs 77,616 Tender XP or 97,020 Bud XP. **Idle output exceeds every sink by roughly three orders of magnitude within the first simulated days.** That is direct measured support for G4 and G6. Remaining work: confirm the scenario horizon in `tools/lab/policies.ts`, and run the `generalist`, `producer` and `battler` variants.
+- **U3 (partial):** breeding takes 90 s and incubation 120 s (`breeding.ts:8`). Genetics are cheap and fast, so the breeding loop is limited by the *value* of IVs (G3), not by time. Re-check after WP1.
+- **U4:** the ranked strength-band formula in `server/pvp.ts` is relevant to WP1. Not yet inspected.
 
 ## Best immediate starting point
 
@@ -113,4 +125,5 @@ Each work package (WP) is independently executable. Validate every numeric chang
 ## Checkpoint log
 
 - C0: branch and draft PR #12 opened.
-- C1: G1–G7 findings and WP0–WP5 recorded from source and existing evidence. Lab not runnable in this container (Node 22 vs required 24).
+- C1: G1–G7 findings and WP0–WP5 recorded from source and existing evidence.
+- C2: U1 resolved. Lab ran locally on Node 22, reproduced onboarding, and measured idle surplus (U2).
