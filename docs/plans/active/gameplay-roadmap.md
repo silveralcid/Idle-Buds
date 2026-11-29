@@ -134,6 +134,7 @@ The recommended order is WP2 + WP2b → WP6 → WP1 → WP4.
   - The lab casual policy reaches about level 45–55 (not 99) after one day.
   - Migrated fixture accounts keep every displayed level.
   - The WP2 active probe still reaches Glassreach within 30 min.
+- *Measured prototype:* in the [combined prototype](../../evidence/content-longevity-probe-2026-11-29.md#combined-prototype-wp2--wp3-penalties--wp2b-hybrid-curve-g--105), the casual day-1 level is 50 (was 99) with onboarding identical. The active all-species journey is 20.9 h.
 - *Validation:* `npm run lab -- run policy-progression` (all four policies, 24 h), the greedy probe and the migration tests.
 
 **WP6 (P1, pairs with WP2). Evergreen "Next goals" card on the Outpost (UI only).** This addresses G10. When the First expedition completes, replace it with a card listing 3–4 nearest goals computed from existing data:
@@ -270,6 +271,7 @@ Embedded PostgreSQL refuses root. Pure experiments and `npm run lab` run directl
 
 - C0: branch and draft PR #12 opened.
 - C1: G1–G7 findings and WP0–WP5 recorded from source and existing evidence.
+- C13: combined WP2+WP3+WP2b prototype measured (casual day-1 level 99→50; active journey 20.9 h; onboarding identical).
 - C12: G13 measured: a 24 h idle day maxes a skill. WP2b hybrid-curve options tabled; recommend g=1.05.
 - C11: social loop mapped (G12: one-shot 40-Fiber clan goal); WP7 (P2) added.
 - C10: WP3 prototype measured. Negligible pacing effect, so it is demoted to P2 (kit sink/feel only).

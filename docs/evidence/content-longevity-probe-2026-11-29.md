@@ -164,6 +164,44 @@ index c8c2a8d..ef358b1 100644
  
 ```
 
+## Combined prototype: WP2 + WP3 penalties + WP2b hybrid curve (g = 1.05)
+
+This adds to the WP2 worktree the WP3 capture penalties listed in the roadmap and the curve change below. Everything is scratch-only.
+
+| Measure | Shipped | Combined prototype |
+| --- | --- | --- |
+| Onboarding (`node tools/experiments.ts`) | 29 s / 58 s / 87 s, 100/100 | **identical** |
+| Lab casual policy, 24 h: Tender XP → level | 138,240 → **99** | 138,240 → **50** |
+| Lab casual policy, 24 h: Bud level (about 110k XP each) | 99 | **45–47** |
+| Lab battler policy, 24 h | 7,200/7,200 wins, 97 catches | unchanged (Earth only; PvE still static, G9) |
+| Greedy active probe: Glassreach | 2–3 min | 12–13 min |
+| Greedy active probe: Hollowtide | 18–23 min | 126–128 min |
+| Greedy active probe: all 15 species | 1.5–1.7 h | **20.9 h** (seeds 0–1) |
+
+Under g = 1.05, the Bud track (factor 10) reaches only level 95 at the raised `MAX_XP` of 10,000,000. Pick `MAX_XP` ≥ the Bud level-99 threshold (about 7.5M) or a slightly smaller Bud growth factor. The combined change keeps the early game intact and gives both active and idle players a multi-day-to-multi-week journey. The owner should confirm targets after WP0.
+
+```diff
+diff --git a/src/game/progression.ts b/src/game/progression.ts
+index 765d8db..f3adc20 100644
+--- a/src/game/progression.ts
++++ b/src/game/progression.ts
+@@ -2,12 +2,12 @@ import { PRODUCTION_SKILLS, ZONES } from '../data/catalog.ts'
+ import { MAX_COINS, requireRule } from './limits.ts'
+ import type { GameState, Gear, PlayerView, Skill, ZoneId } from './types.ts'
+ 
+-export const MAX_XP = 1_000_000
++export const MAX_XP = 10_000_000
+ const BASE_STORAGE = 24
+ 
+ function levelForTrack(xp: number, factor: number): number {
+   let level = 1
+-  while (level < 99 && xp >= factor * level * (level + 1)) level += 1
++  while (level < 99 && xp >= Math.floor(factor * level * (level + 1) * 1.05 ** Math.max(0, level + 1 - 10))) level += 1
+   return level
+ }
+ 
+```
+
 ## Reproduction
 
 Save the script outside the repository and run `node greedy.mjs <repoRoot> <seed> [horizonMs]` from any directory.
