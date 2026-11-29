@@ -73,6 +73,10 @@ After roughly four minutes of gathering, coins have nothing to buy, and player-t
 
 **G12. Cooperation is a one-shot.** The whole clan loop is a single shared goal of **40 Fiber** (`CLAN_GOAL`/`CLAN_ITEM` in `server/social.ts`), which is about one minute of gathering for one player. Completing it permanently lowers market tax from 5% to 3%. After that, clans have no shared objective. Ranked offers Elo rating plus a top-30 leaderboard, which matches the approved "prestige" direction. The approved design ("shared clan progression/bonuses; shared contribution goals") is met only in its minimum form, so multiplayer gives little reason to return together.
 
+**G13. One offline day maxes a skill: the XP curve is too flat for an idle game (measured).** The shipped curve needs `8·(L−1)·L` XP, so level 99 is only **77,616 XP**. The lab's casual player, gathering Fiber while away, earned **138,240 Tender XP in one 24 h offline window** (8 XP per 5 s, about 1.6 XP/s), which is enough for level 99 after about 13.5 idle hours. Buds are similar: 97,020 XP for level 99, while casual Buds earned 331,948 in total.
+
+This undercuts WP2 for idle players. Even level-22 gates fall within about 35 minutes of offline time. **The active journey is governed by gates (WP2); the idle journey is governed by this curve.** Both need fixing for the long tail. The bible approves a "hybrid XP curve", level-99 caps and independent pacing.
+
 **G7. Strengths to preserve.**
 - The first catch is fast: 29 s median simulated, inside the 5-minute target.
 - Offline/online parity is exact.
@@ -92,7 +96,7 @@ Each work package (WP) is independently executable. Validate every numeric chang
 
 ### P1 — materially improves the core experience
 
-The recommended order is WP2 → WP6 → WP1 → WP4.
+The recommended order is WP2 + WP2b → WP6 → WP1 → WP4.
 
 **WP2 (highest-value P1). Give levels 6–30 something to unlock (retune existing content only).** This addresses G4 and G8. Also tighten zone access: require the zone's *own-tier* production level, or raise the thresholds, so that a portal is a real milestone.
 - *Proposal (measured prototype ready to apply):* use the level table and `git apply`-able diff in the [longevity probe evidence](../../evidence/content-longevity-probe-2026-11-29.md#wp2-prototype-requirement-respread-data-only). Tier-2 content moves to level 10 and tier-3 to 22. Gear is staggered at 2/3/8/12/25. Access becomes production 10 / 40 wins and production 22 / 250 wins. The OR rule and all items stay as they are.
@@ -106,6 +110,31 @@ The recommended order is WP2 → WP6 → WP1 → WP4.
   - Existing saves keep unlocked zones.
   - The full `npm test` suite is green except for the known environment-blocked LAN cases.
 - *Validation:* the lab production scenarios at 1/7/30 days, plus the owner session.
+
+**WP2b (P1, ships with or right after WP2). Hybrid XP curve (numeric; owner confirms target).** This addresses G13.
+- Keep `8·(L−1)·L` up to level 10, so onboarding and the WP2 early gates are unchanged. Multiply by `g^(L−10)` above level 10.
+- Hours at the observed idle Tender rate of about 1.6 XP/s:
+
+  | Curve | L22 | L30 | L50 | L75 | L99 |
+  | --- | --- | --- | --- | --- | --- |
+  | Shipped | 0.6 h | 1.2 h | 3.4 h | 7.7 h | **13.5 h** |
+  | g=1.05 | 1.2 h | 3.2 h | 24 h | 184 h | **~43 days** (5.97M XP) |
+  | g=1.06 | 1.3 h | 3.9 h | 35 h | 340 h | ~100 days (13.9M XP) |
+  | g=1.07 | 1.4 h | 4.7 h | 51 h | 627 h | ~231 days (32M XP) |
+
+  Higher-tier nodes earn up to about 2.75 XP/s, so real times are shorter.
+- **Recommend g=1.05 as the provisional baseline.** It gives about a day per 50 levels early and a multi-week tail per skill, across 11 skills. Use the same `g` for the Bud track (`factor 10`).
+- *Files:*
+  - `levelForTrack` in `src/game/progression.ts`, the single source; the UI uses `levelForXp`, with no duplicated formula found.
+  - `MAX_XP` (currently 1,000,000, which clamps XP in `earnXp`, `activities.ts:174` and `encounters.ts:75`): raise it to at least the level-99 threshold. Keep safe integers.
+  - The Bud production efficiency term `min(180, budLevel×9)` (`activities.ts:68`): rescale so it keeps rising past level 20 (U1), e.g. `min(300, level×3)`.
+- *Risk — existing saves:* a steeper curve **lowers the displayed level** of accounts above level 10. Per the release spec ("retain existing accounts and earned upgrades"), add a save migration that raises each skill's XP to the new threshold of its current level, so no one loses levels. Zone access is already stored permanently.
+- *Acceptance:*
+  - Onboarding is unchanged.
+  - The lab casual policy reaches about level 45–55 (not 99) after one day.
+  - Migrated fixture accounts keep every displayed level.
+  - The WP2 active probe still reaches Glassreach within 30 min.
+- *Validation:* `npm run lab -- run policy-progression` (all four policies, 24 h), the greedy probe and the migration tests.
 
 **WP6 (P1, pairs with WP2). Evergreen "Next goals" card on the Outpost (UI only).** This addresses G10. When the First expedition completes, replace it with a card listing 3–4 nearest goals computed from existing data:
 - the next portal: `wins x/40` or `best production level y/10` (from `ZONES[].access`);
@@ -241,6 +270,7 @@ Embedded PostgreSQL refuses root. Pure experiments and `npm run lab` run directl
 
 - C0: branch and draft PR #12 opened.
 - C1: G1–G7 findings and WP0–WP5 recorded from source and existing evidence.
+- C12: G13 measured: a 24 h idle day maxes a skill. WP2b hybrid-curve options tabled; recommend g=1.05.
 - C11: social loop mapped (G12: one-shot 40-Fiber clan goal); WP7 (P2) added.
 - C10: WP3 prototype measured. Negligible pacing effect, so it is demoted to P2 (kit sink/feel only).
 - C9: economy mapped (G11). Coins have 240 lifetime sink vs 17k/day faucet; WP4 promoted to P1 with a concrete package.
