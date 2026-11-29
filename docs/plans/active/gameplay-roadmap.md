@@ -86,6 +86,53 @@ After roughly four minutes of gathering, coins have nothing to buy, and player-t
 
 This undercuts WP2 for idle players. Even level-22 gates fall within about 35 minutes of offline time. **The active journey is governed by gates (WP2); the idle journey is governed by this curve.** Both need fixing for the long tail. The bible approves a "hybrid XP curve", level-99 caps and independent pacing.
 
+**G14. Breeding is short, low-payoff, and its optional enhancement backfires (measured).** A scratch probe ran the shipped `rollGenetics` with a greedy breeder: always pair the two highest-IV-sum Spriglets, 200 runs each.
+
+| Goal | Plain breeding | With Brood Tonic (`enhanced`) |
+| --- | --- | --- |
+| IV sum ≥ 36 of 40 | 34 eggs median (p90 76) | 60 eggs (p90 117) |
+| Attack and Health both 10 | 72 eggs (p90 193) | 133 eggs (p90 384) |
+| All four IVs 10 | 148 eggs (p90 330) | **230 eggs (p90 522)** |
+
+Breeding runs one pair at a time at 90 s per egg (`BREEDING_MS`), so a perfect Bud takes about 3.7 active hours.
+- The Tonic raises parent inheritance from 40% to 45% each, which **cuts the random rolls (20% → 10%) that are the only source of new 10s**. Players who pay for the Tonic to "breed better Buds" get *slower* improvement. Its item text, "increases odds of parent IV inheritance", is accurate but invites the wrong expectation.
+- Perfect IVs add at most +2 attack, +3 health and 20% work speed (`budCombatStats`, `efficiency`). The loop's ceiling is therefore both quick and small, which compounds G3.
+
+<details><summary>Breeding probe (scratch, <code>node breed-probe.mjs &lt;repoRoot&gt;</code>)</summary>
+
+```js
+// Scratch: eggs needed for a greedy breeder to reach target IVs using the shipped rollGenetics.
+const root = process.argv[2]
+const { rollGenetics } = await import(`${root}/src/game/breeding.ts`)
+const { SPECIES } = await import(`${root}/src/data/catalog.ts`)
+const { sourceFor } = await import(`${root}/src/game/random.ts`)
+const sp = SPECIES.spriglet
+const sum = (b) => b.ivs.attack + b.ivs.health + b.ivs.gather + b.ivs.craft
+for (const enhanced of [false, true]) {
+  const res = { all10: [], sum36: [], atk10hp10: [] }
+  for (let run = 0; run < 200; run++) {
+    const r = sourceFor('breed', `${enhanced}-${run}`, 1)
+    let pool = [rollGenetics(sp, r), rollGenetics(sp, r)]
+    const hit = {}
+    for (let egg = 1; egg <= 2000; egg++) {
+      pool.sort((a, b) => sum(b) - sum(a)); const [p, q] = pool
+      const child = rollGenetics(sp, r, { primary: { ivs: p.ivs, trait: p.trait }, secondary: { ivs: q.ivs, trait: q.trait }, enhanced })
+      pool = [p, q, child]
+      const c = child.ivs
+      if (!hit.sum36 && sum(child) >= 36) hit.sum36 = egg
+      if (!hit.atk10hp10 && c.attack === 10 && c.health === 10) hit.atk10hp10 = egg
+      if (!hit.all10 && sum(child) === 40) { hit.all10 = egg; break }
+    }
+    for (const k of Object.keys(res)) res[k].push(hit[k] ?? 2000)
+  }
+  const med = (a) => a.sort((x, y) => x - y)[Math.floor(a.length / 2)]
+  const p90 = (a) => a.sort((x, y) => x - y)[Math.floor(a.length * 0.9)]
+  console.log(enhanced ? 'with Brood Tonic' : 'plain', Object.fromEntries(Object.entries(res).map(([k, v]) => [k, { medianEggs: med(v), p90Eggs: p90(v) }])))
+}
+```
+
+</details>
+
 **G7. Strengths to preserve.**
 - The first catch is fast: 29 s median simulated, inside the 5-minute target.
 - Offline/online parity is exact.
@@ -238,6 +285,12 @@ Changing upgrade *max levels* or adding store lines is a separate owner decision
 - *Files:* `wildUnit`/`completeEncounter` in `encounters.ts`, plus a `RULES_VERSION` bump if done separately from WP1.
 - *Owner decision:* whether PvE should be able to fail at all in an idle game. Failure currently only costs time.
 
+**WP9 (P2). Make breeding a long, rewarding project (owner decision).** This addresses G14.
+- Smallest fix: change the Tonic from "more parent inheritance" to a **better random roll**, e.g. random IVs roll twice and keep the higher. A Tonic then accelerates improvement instead of slowing it.
+- With WP1 in place, IVs matter more in combat. Consider widening the IV contribution so that a perfect Bud is a meaningful trophy, e.g. `attack + IV/4`, `health + IV/2`.
+- *Files:* `rollGenetics`/`randomIv` in `breeding.ts`, the item description in `catalog.ts`, and the inheritance experiment in `tools/experiments.ts`.
+- *Acceptance:* with the Tonic, median eggs to all-10 IVs is lower than without it, measured with the probe in G14. The inheritance experiment still shows parent-valued IVs as the majority.
+
 ### P3 — deliberately deferred (no evidence yet)
 
 - New species, zones, tiers or skills. These are excluded by the release spec, and are not a cure for tuning problems.
@@ -270,7 +323,7 @@ Changing upgrade *max levels* or adding store lines is a separate owner decision
   | Catches / wins | 0 / 0 |
 
   For scale, all upgrades cost 15–45 coins, and level 99 needs 77,616 Tender XP or 97,020 Bud XP. **Idle output exceeds every sink by roughly three orders of magnitude within the first simulated days.** That is direct measured support for G4 and G6. A `battler` run (same command with `--variant battler`: 3 actions, 5 check-ins) had **7,200 battles with 7,200 wins (0 losses)**. At Earth's 12 s battle duration that implies about 24 simulated hours. The same run recorded 97 catches against the 100-Bud collection cap (`MAX_BUDS`), 50,400 coins and 9,130 spare kits. So in one idle day, PvE never fails and the collection fills; combat offers no challenge and catching has no scarcity. WP1–WP3 should use these two runs as the before baseline. Remaining work: confirm the scenario horizon in `tools/lab/policies.ts`, and run the `generalist` and `producer` variants.
-- **U3 (partial):** breeding takes 90 s and incubation 120 s (`breeding.ts:8`). Genetics are cheap and fast, so the breeding loop is limited by the *value* of IVs (G3), not by time. Re-check after WP1.
+- **U3 (resolved → G14):** breeding is measured. A perfect Bud takes about 148 eggs (about 3.7 h), and the Brood Tonic slows improvement (230 eggs).
 - **U4 (resolved):** ranked strength is `Σ(2·attack + health)` over the Buds plus the commander (`server/pvp.ts:23`). Matches come from a ±35% band (ratio 0.65; `pvp.ts:76`). Given G1, the stronger side in a pairing almost always wins, so ranked outcome is mostly decided at matchmaking. Strength ignores affinity and techniques. That is acceptable after WP1, because affinity then becomes the counterplay inside a band. WP1 does not need to change the proxy, but its acceptance test should check that an affinity-advantaged team inside the band can beat a ~10% stronger opponent.
 
 ## Environment notes for the next agent
@@ -291,6 +344,7 @@ Embedded PostgreSQL refuses root. Pure experiments and `npm run lab` run directl
 
 - C0: branch and draft PR #12 opened.
 - C1: G1–G7 findings and WP0–WP5 recorded from source and existing evidence.
+- C18: breeding measured (G14: Tonic counterproductive; perfect Bud in about 3.7 h); WP9 (P2) added.
 - C17: WP1 prototype built in the real resolver: parity 3,000/3,000, ranked draws 19→0, 4 unit tests to rewrite, style fixtures still one-sided (gear vs fresh Buds; owner question).
 - C16: corrected the WP1 early-PvE check (the clone had wrongly applied commanding to wild teams). Full Tender removal rejected; revised package keeps the Tender in the line at ½ stats (balanced, PvE-safe).
 - C15: full test impact of the combined prototype measured: unit 79/84, integration 19/20, browser 20/22 (LAN env-only).
