@@ -1,22 +1,116 @@
 # Gameplay roadmap audit (2026-11-29)
 
-Status: **in progress** — budget-constrained planning session. Planning only; no gameplay code changed.
-Scope: identify what most limits Idle Buds as a *fun, playable* game and turn it into prioritized, independently executable work packages within the [Current Release Specification](../../project/CURRENT-RELEASE.md). No scope expansion.
+Status: **in progress.** This is a budget-constrained planning session. No gameplay code changed. Owner: next implementing agent, who should pick up from "Best immediate starting point".
+Scope: identify what most limits Idle Buds as a *fun, playable* game, and turn that into prioritized, independently executable work packages within the [Current Release Specification](../../project/CURRENT-RELEASE.md). No content or scope expansion is proposed. Numeric retuning is a "reversible numerical baseline" (allowed, label provisional). Combat-rule changes are material, so each one is flagged **owner decision**.
 
-Prior art consulted first (do not repeat): [high-ROI audit 2026-11-26](../../evidence/audits/high-roi-audit-2026-11-26.md), [experience report](../../evidence/experience-mvp-2026-11-26.md), [Miyu handoff](../../project/MIYU-HANDOFF.md).
+Prior work consulted first (do not repeat it): the [high-ROI technical audit](../../evidence/audits/high-roi-audit-2026-11-26.md), which concluded the architecture, security and economy integrity are sound and recommended no refactor. Also consulted: the [MVP implementation report](../../evidence/mvp-implementation-2026-11-26.md) (balance baselines), the [experience report](../../evidence/experience-mvp-2026-11-26.md) and the [Miyu handoff](../../project/MIYU-HANDOFF.md). This audit is **gameplay-design**; it does not re-audit engineering.
 
-## Checkpoint log
+## Where Idle Buds stands (one paragraph)
 
-- C0: branch + draft PR opened; investigation starting.
+The engineering candidate is complete and verified for local/private play. All MVP systems exist and are integrated: 11 skills, 15 species, 3 zones, crafting, catching, breeding, market, social and async ranked. Nobody has played it as a human yet. The owner session, physical devices and the 10-player cohort are all **NOT RUN**. The rules are small and readable: `src/game/` is about 1,500 lines and `src/data/catalog.ts` about 200. Tuning is therefore cheap. The biggest risks to fun are **design and tuning, not code**. Combat is a solved arithmetic comparison, Buds are weak in combat relative to the Tender, and all content gates end at skill level 5 on a level-99 track.
 
-## Verified findings
+## Verified findings (repository evidence)
 
-_(pending)_
+**G1. Combat outcome is fully determined by stats; there is no counterplay.** [`battle.ts`](../../../src/game/battle.ts) resolves a frontline-vs-frontline duel. The damage formula is `attack + strike − target.shield`. The only randomness is which side hits first in a round. The recorded baselines show the effect. Style pairings go 100/0/0 on every seed. A Bud-led team **one strength point** below its opponent loses 100/100 seeds. All 3,300 retest battles had zero side-dependent winners ([implementation report, bounded retest](../../evidence/mvp-implementation-2026-11-26.md)). The consequences:
+- Formation order, techniques and affinity barely matter.
+- Ranked PvP is just a stat comparison.
+- Watching playback offers no suspense.
+- The first owner-flagged hypothesis ("three combat styles viable") is falsified.
+
+**G2. Affinity has almost no combat meaning.** Affinity only adds +1 to Mend when the next unit in line shares the affinity (`sameAffinity` in `battle.ts`). There are no matchups. The design bible approves four "portal affinities", yet affinity currently changes nothing a player would notice. It is mostly a capture-filter tag.
+
+**G3. Buds become irrelevant in combat as the Tender levels.** Tender attack is `4 + weapon(≤5) + floor(level/4)`, which reaches about 33 at level 99. Health is `16 + armor + floor(Vitality/2)`. Bud attack is `species(2–5) + IV/5 + level/10 + trait`, which tops out around 17, and Bud health tops out around 40 (`budCombatStats`). The Tender always fights last (`[...buds, commander]`), so the Tender's stats dominate the outcome. This explains the Tender-led sweep, and it worsens with play. That runs against the game's identity, since the Buds *are* the product. Breeding and IV investment then have little combat payoff, which weakens the breeding loop too.
+
+**G4. Progression gates run out within minutes; levels 6–99 unlock nothing.** All node, recipe and zone requirements are at level ≤5 ([`catalog.ts`](../../../src/data/catalog.ts)). The XP thresholds are `8·(L−1)·L` for the Tender and `10·(L−1)·L` for Buds. Level 5 takes 160 XP, which is about 20 Earth gathers or roughly 90 s per skill. Hollowtide needs only 10 wins plus production level 5. After roughly the first hour, a level up gives no new action, recipe, node or decision. Tender combat skills add +1 attack per 4 levels, and production levels add nothing visible (to verify: whether production level speeds up cycles — see U1). The bible approves level-99 tracks with "earlier content retains situational value", but there is currently nothing to pace *toward*.
+
+**G5. Capture has almost no tension.** `captureChance = 90 − penalty + kitBonus + mastery(≤12)`, clamped to 5–98. Earth species land around 82–96% with a basic kit. Tide kits (+40) push nearly everything to the 98% cap. Higher kit tiers are mostly busywork, and rare species such as Beaconorb or Roothalo are not hard to keep once found. Rarity is only an encounter weight of 4%. This is fine for the five-minute first catch, but there is no mid- or late-game catching challenge.
+
+**G6. Meaningful choices are few once the setup is done.** The production baseline shows every policy reaching storage limits. Storage is 24 slots plus 8 per upgrade, with unlimited stacks. Upgrades are tiny: 4 upgrades with max levels 1–3, costing 15–45 coins. The idle loop amounts to "assign a Bud per skill and come back". Missing are:
+- a goal ladder (what to want next),
+- sinks that convert idle output into progress,
+- trade-offs between Bud assignments.
+
+The market works, but there is little reason to trade, because every material is self-gatherable and the NPC store loses 5 credits per round trip.
+
+**G7. Strengths to preserve.**
+- The first catch is fast: 29 s median simulated, inside the 5-minute target.
+- Offline/online parity is exact.
+- Battles replay deterministically.
+- Data-driven content makes retuning a one-file change.
+- The experiment lab (`npm run lab`, `npm run experiments`) can measure each change below without new infrastructure.
+
+Do not rebuild any of these.
 
 ## Prioritized work packages
 
-_(pending)_
+Each work package (WP) is independently executable. Validate every numeric change with the existing `npm run experiments` / lab scenarios, and record before/after numbers in the implementation report. Combat-rule changes keep `RULES_VERSION` semantics: bump the version and keep old replays replayable.
 
-## Open questions / unfinished investigations
+### P0 — blocks meaningful playability evidence
 
-_(pending)_
+**WP0. Run the first observed owner session before any tuning.** *(Already the documented next step; restated because nothing below should be locked in without it.)* Play fresh → progressed → two-account using `npm run play:lan` / `npm run playtest`. Log confusing, tedious and fun moments separately from defects in `docs/evidence/manual-qa/`. Spend 30–60 min. **Acceptance:** a dated session log that answers "when did it stop being interesting?" and "did combat or formation feel like a choice?" This gives a human verdict on G1–G6 and lets the agent drop any work package the owner does not feel. *If the owner cannot play soon, WP1–WP3 may proceed as provisional baselines; they are cheap to revert.*
+
+### P1 — materially improves the core experience
+
+**WP1. Make combat a choice: Bud-relevant scaling plus affinity matchups (owner decision).** This addresses G1, G2 and G3.
+- *Proposal (smallest version):*
+  1. Add a 4-affinity cycle (Core > Surge > Bloom > Echo > Core, or whichever order the owner picks) applying ×1.5 or a flat +2 damage when attacking a weak affinity. The Tender stays neutral.
+  2. Rescale so that a leveled Bud is comparable to the Tender: either raise the Bud level/IV coefficients or flatten Tender per-level attack. The target is that a formation of invested Buds beats a lone strong Tender.
+  3. Optionally add bounded variance (e.g. ±1 damage roll), so that near-equal fights are not 100/0.
+- *Files:* `src/game/battle.ts` (about 30 lines), the `RULES_VERSION` bump in `limits.ts`, the experiment expectations, and the battle tests.
+- *Benefit:* formation order, affinity coverage, breeding for IVs and catching diverse species all start to matter. Ranked gains counterplay and suspense in playback.
+- *Complexity:* small to medium (1–2 days with tests). *Risk:* replay compatibility needs the version gate, and there are ranked-matching strength bands in `server/pvp.ts` (check whether the strength proxy must include affinity).
+- *Acceptance:* in `npm run experiments`, no style pairing is 100/0. A one-point strength underdog wins a nonzero share (target 10–40%) of seeds. An affinity-advantaged team at equal strength wins a majority but not 100%. Old replays still replay. A 3-Bud invested formation beats a Tender-only formation with equivalent investment.
+- *Validation:* the existing combat experiment, then a short owner session watching 5 battles: "could I predict and influence this?"
+
+**WP2. Give levels 6–30 something to unlock (retune existing content only).** This addresses G4.
+- *Proposal:* respread the existing requirement levels in `catalog.ts`. Current gates are 1/3/5; spread them across roughly 1–30, e.g. tier 2 at 10–15 and tier 3 at 20–30, with zone access productionLevel at 10/20 and wins at 10/40. Stagger the recipes within each tier, so there is roughly one new node or recipe every 2–4 levels per skill. Also gate the upgrade levels by skill level. Add no new items.
+- *Benefit:* a visible goal ladder, with sessions measured in days instead of one hour.
+- *Complexity:* small (data-only, plus fixture and test updates; fixtures in `tools/fixtures.ts` may assume the old gates). *Risk:* first-session targets must hold. Keep the first catch inside 5 min, and the first portal (Glassreach) reachable within about 30–60 min of active play.
+- *Acceptance:* the onboarding experiment keeps the first-catch p90 ≤ 5 min. The production lab shows a new unlock at least every ~30 min active (or each daily check-in) through day 7. Existing saves keep unlocked access, since zone access is permanent per the bible; verify this with the migration test.
+- *Validation:* the lab production scenarios at 1/7/30 days, plus the owner session.
+
+**WP3. Add capture tension mid/late game (numeric).** This addresses G5. Raise the capture penalties for tier-2/3 and rare species (e.g. Rare 50 → 75) and lower the base from 90 to about 75, while keeping Earth commons at ≥80% with a basic kit so onboarding is unchanged. Higher kits then matter.
+- *Files:* `catalog.ts` species penalties, plus `encounters.ts` base only if needed.
+- *Acceptance:* the first-catch median is unchanged within ±10%. A Rare with a basic kit is ≤40% and with a tide kit ≥80%.
+- *Complexity:* tiny.
+
+### P2 — worthwhile after P0/P1 evidence
+
+**WP4. Idle sinks and a reason to trade.** This addresses G6.
+- First, use the lab economy scenario to measure where idle output piles up.
+- Then pick one sink using existing items: storage/upgrade cost curves with more levels, Bud work slots at higher Crafting levels, or a recipe consuming bulk tier-1 output.
+- Consider region-exclusive materials (they already exist per zone), so that players who skip a zone have a market reason to buy.
+- *Owner decision* if this changes upgrade max levels.
+
+**WP5. Bud specialization depth.** After WP1, check whether aptitude plus IV gather/craft produce visible differences in the production UI ("this Bud is 30% faster"). If they don't, surface the existing efficiency number. This is UI only.
+
+### P3 — deliberately deferred (no evidence yet)
+
+- New species, zones, tiers or skills. These are excluded by the release spec, and are not a cure for tuning problems.
+- Live PvP, raids, wars, a content editor or a generic engine.
+- Performance or receipt-retention work (see the technical audit's triggers).
+- Any combat-system rewrite beyond WP1's ~30-line change.
+- Monetization.
+
+## Open questions (owner)
+
+1. Affinity cycle order and magnitude (WP1). Should the Tender participate in affinity at all?
+2. Should the Tender fight at all in ranked, or only command? (Simplest fix for G3 is "Tender buffs, Buds fight".)
+3. Target pacing: how many days until Hollowtide for an idle-only player? (Proposed: 3–5 days.)
+
+## Unfinished investigations
+
+- **U1:** whether production level affects cycle speed or yield beyond unlocks. Check `activities.ts` for level/IV efficiency.
+- **U2:** a measured pacing curve via `npm run lab` (blocked here: container has Node 22; project requires Node 24.22.3). Run the production scenario on the owner rig.
+- **U3:** breeding loop value. How much IV gain is available per generation, and how long do eggs take (`breeding.ts`)?
+- **U4:** ranked strength-band formula in `server/pvp.ts`, relevant to WP1.
+
+## Best immediate starting point
+
+1. Owner: WP0 (one hour of play).
+2. Agent: WP1 behind a `RULES_VERSION` bump, measured with `npm run experiments`, then WP2 data respread, then WP3. Each is one PR-sized change with before/after experiment tables appended to the implementation report.
+
+## Checkpoint log
+
+- C0: branch and draft PR #12 opened.
+- C1: G1–G7 findings and WP0–WP5 recorded from source and existing evidence. Lab not runnable in this container (Node 22 vs required 24).
