@@ -86,9 +86,41 @@ Each work package (WP) is independently executable. Validate every numeric chang
 
 ### P0 — blocks meaningful playability evidence
 
-**WP0. Run the first observed owner session before any tuning.** *(Already the documented next step; restated because nothing below should be locked in without it.)* Play fresh → progressed → two-account using `npm run play:lan` / `npm run playtest`. Log confusing, tedious and fun moments separately from defects in `docs/evidence/manual-qa/`. Spend 30–60 min. **Acceptance:** a dated session log that answers "when did it stop being interesting?" and "did combat or formation feel like a choice?" This gives a human verdict on G1–G6 and lets the agent drop any work package the owner does not feel. *If the owner cannot play soon, WP1–WP3 may proceed as provisional baselines; they are cheap to revert.*
+**WP0. Run the first observed owner session before any tuning.** *(Already the documented next step; restated because nothing below should be locked in without it.)* Play fresh → progressed → two-account using `npm run play:lan` / `npm run playtest`. Log confusing, tedious and fun moments separately from defects in `docs/evidence/manual-qa/`. Spend 30–60 min. **Acceptance:** a dated session log that answers "when did it stop being interesting?" and "did combat or formation feel like a choice?" This gives a human verdict on G1–G6 and lets the agent drop any work package the owner does not feel. *If the owner cannot play soon, WP2, WP6 and WP4 may proceed as provisional baselines; they are cheap to revert. WP1 needs the owner's rules choice.*
 
 ### P1 — materially improves the core experience
+
+The recommended order is WP2 → WP6 → WP1 → WP4.
+
+**WP2 (highest-value P1). Give levels 6–30 something to unlock (retune existing content only).** This addresses G4 and G8. Also tighten zone access: require the zone's *own-tier* production level, or raise the thresholds, so that a portal is a real milestone.
+- *Proposal (measured prototype ready to apply):* use the level table and `git apply`-able diff in the [longevity probe evidence](../../evidence/content-longevity-probe-2026-11-29.md#wp2-prototype-requirement-respread-data-only). Tier-2 content moves to level 10 and tier-3 to 22. Gear is staggered at 2/3/8/12/25. Access becomes production 10 / 40 wins and production 22 / 250 wins. The OR rule and all items stay as they are.
+  - Measured on that prototype: first catch 2 min (onboarding experiment unchanged), Glassreach about 12 min, Hollowtide about 125 min, all 15 species 11.2–11.7 h.
+  - Follow-up step: respread levels 30–99, for example by adding the existing per-level speed term (U1) so later levels still pay off.
+- *Benefit:* a visible goal ladder, and the content journey grows about 7× without new content.
+- *Complexity:* small. The data diff is 22 lines. Five unit tests encode the old thresholds and must be updated; they are listed in the evidence. Integration, e2e and lab fixtures were not yet run against the prototype. *Risk:* fixtures assuming the old gates, and migrated v1 saves whose zones derive from XP. Keep access permanent per the bible.
+- *Acceptance:*
+  - The content-longevity probe shows all 15 species at ≥ 10 active hours and Hollowtide at ≥ 2 active hours. The prototype meets both; the owner confirms the targets.
+  - Onboarding experiment first-catch p90 ≤ 5 min.
+  - Existing saves keep unlocked zones.
+  - The full `npm test` suite is green except for the known environment-blocked LAN cases.
+- *Validation:* the lab production scenarios at 1/7/30 days, plus the owner session.
+
+**WP6 (P1, pairs with WP2). Evergreen "Next goals" card on the Outpost (UI only).** This addresses G10. When the First expedition completes, replace it with a card listing 3–4 nearest goals computed from existing data:
+- the next portal: `wins x/40` or `best production level y/10` (from `ZONES[].access`);
+- the closest locked node or recipe per skill, e.g. "Quartz — Mining Lv 10 (you: 7)";
+- species owned per unlocked zone ("Glassreach 4/6");
+- the next affordable upgrade.
+
+Each entry gets one "Go to …" button, reusing the expedition card's markup and `href` pattern.
+- *Files:* `src/ui/outpost.tsx` (plus a small pure selector, unit-tested). No server or rules change.
+- *Benefit:* the player always has a next goal, and WP2's added levels become visible motivation rather than hidden numbers.
+- *Complexity:* small (about half a day plus a browser test). *Risk:* minimal.
+- *Acceptance:*
+  - A progressed fixture account sees at least 2 goals.
+  - Completing one goal replaces it with the next.
+  - A browser test covers desktop and narrow viewports.
+  - The fresh-account flow is unchanged.
+- *Validation:* the existing e2e onboarding flow, plus the owner session question "did you always know what to do next?"
 
 **WP1. Make combat a choice: three small resolver changes (owner decision).** This addresses G1, G2, G3 and G9. The [combat variant sweep](../../evidence/combat-variant-sweep-2026-11-29.md) measured each option against a clone that reproduces the shipped resolver on 300/300 battles.
 - *Recommended package:*
@@ -118,21 +150,6 @@ Each work package (WP) is independently executable. Validate every numeric chang
 - *Validation:* the experiments above, then a short owner session watching 5 battles: "could I predict and influence this?"
 - *Not recommended:* a strength-proxy change. The current linear proxy stays about as predictive under the package (81% vs 82% for `Σ atk×hp`).
 
-**WP2 (highest-value P1). Give levels 6–30 something to unlock (retune existing content only).** This addresses G4 and G8. Also tighten zone access: require the zone's *own-tier* production level, or raise the thresholds, so that a portal is a real milestone.
-- *Proposal (measured prototype ready to apply):* use the level table and `git apply`-able diff in the [longevity probe evidence](../../evidence/content-longevity-probe-2026-11-29.md#wp2-prototype-requirement-respread-data-only). Tier-2 content moves to level 10 and tier-3 to 22. Gear is staggered at 2/3/8/12/25. Access becomes production 10 / 40 wins and production 22 / 250 wins. The OR rule and all items stay as they are.
-  - Measured on that prototype: first catch 2 min (onboarding experiment unchanged), Glassreach about 12 min, Hollowtide about 125 min, all 15 species 11.2–11.7 h.
-  - Follow-up step: respread levels 30–99, for example by adding the existing per-level speed term (U1) so later levels still pay off.
-- *Benefit:* a visible goal ladder, and the content journey grows about 7× without new content.
-- *Complexity:* small. The data diff is 22 lines. Five unit tests encode the old thresholds and must be updated; they are listed in the evidence. Integration, e2e and lab fixtures were not yet run against the prototype. *Risk:* fixtures assuming the old gates, and migrated v1 saves whose zones derive from XP. Keep access permanent per the bible.
-- *Acceptance:*
-  - The content-longevity probe shows all 15 species at ≥ 10 active hours and Hollowtide at ≥ 2 active hours. The prototype meets both; the owner confirms the targets.
-  - Onboarding experiment first-catch p90 ≤ 5 min.
-  - Existing saves keep unlocked zones.
-  - The full `npm test` suite is green except for the known environment-blocked LAN cases.
-- *Validation:* the lab production scenarios at 1/7/30 days, plus the owner session.
-
-### P2 — worthwhile after P0/P1 evidence
-
 **WP4 (P1, promoted by G11). Give coins a purpose: cut the gather faucet, scale existing sinks (owner decision on option mix).** This addresses G6 and G11. Smallest measurable package, using existing systems only:
 1. **Faucet:** remove or reduce the 1-coin-per-Tender-gather payout (`activities.ts:186`). Coins then come from PvE wins, NPC buyback and player sales. This is numeric and reversible.
 2. **Sinks:** make upgrade costs geometric rather than linear (`coins × 3^level` instead of `× (level+1)` in `commands.ts` `buyUpgrade`). Optionally add a per-tier breeding fee for *enhanced* breeding only, which keeps the bible's "time-only baseline".
@@ -147,6 +164,8 @@ Changing upgrade *max levels* or adding store lines is a separate owner decision
   - The first worker upgrade is still affordable within 15 active minutes.
   - All economy ledgers still reconcile (`npm run experiments:world`).
 - *Validation:* the lab economy scenario, plus the two-account session question "did I ever want to trade?"
+
+### P2 — worthwhile after P0/P1 evidence
 
 **WP3 (demoted to P2 by measurement). Capture tension in the mid/late game (numeric).** This addresses G5.
 - A scratch prototype on top of the WP2 respread raised only tier-2/3 and Rare `capturePenalty`. The changes were Shardram 18→30, Sparkshrew 20→32, Latticelark 24→36, Mirrorgill 25→38, Beaconorb/Roothalo 35/50→62, Breakwater 34→46, Voltrail 38→50, Kelpkeeper 36→48 and Chantfin 42→54. Earth was unchanged.
@@ -202,7 +221,7 @@ Embedded PostgreSQL refuses root. Pure experiments and `npm run lab` run directl
 ## Best immediate starting point
 
 1. Owner: WP0 (one hour of play).
-2. Agent: WP2 (apply the measured data diff) together with WP6 (next-goals card); these are low-risk and not rules-version-gated. Then WP1 behind a `RULES_VERSION` bump once the owner picks the package, measured with `npm run experiments`, then WP2 data respread, then WP3. Each is one PR-sized change with before/after experiment tables appended to the implementation report.
+2. Agent: WP2 (apply the measured data diff) together with WP6 (next-goals card). These are low-risk and not gated on the rules version. Next comes WP1 behind a `RULES_VERSION` bump, once the owner picks the package, measured with `npm run experiments` and the sweep metrics. After that, WP4 measured with the lab economy and policy-progression scenarios. Each is one PR-sized change with before/after experiment tables appended to the implementation report.
 
 ## Checkpoint log
 
