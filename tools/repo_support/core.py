@@ -86,6 +86,7 @@ def state(root: Path, cfg=None):
         source = 'cached origin/HEAD' if base else 'unresolved'
     status = git(root, 'status', '--porcelain=v1', '--untracked-files=normal')
     result = dict(head=git(root, 'rev-parse', '--verify', 'HEAD'),
+                  head_tree=git(root, 'rev-parse', '--verify', 'HEAD^{tree}'),
                   branch=git(root, 'branch', '--show-current'), integration_branch=base,
                   integration_source=source,
                   working_tree='UNKNOWN' if status is None else 'DIRTY' if status else 'CLEAN',

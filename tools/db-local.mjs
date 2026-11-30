@@ -1,5 +1,7 @@
 import { randomBytes } from 'node:crypto'
-import { mkdir, readFile, writeFile, access, mkdtemp, rm } from 'node:fs/promises'
+import { execFile } from 'node:child_process'
+import { promisify } from 'node:util'
+import { mkdir, readFile, writeFile, access, mkdtemp, rm, stat } from 'node:fs/promises'
 import { resolve, join } from 'node:path'
 import { createServer } from 'node:net'
 import { Pool } from 'pg'
@@ -14,6 +16,8 @@ export async function localDatabase({ temporary = false, playtest = false } = {}
   await mkdir(base, { recursive: true })
   const directory = temporary ? await mkdtemp(join(base, 'pg-test-')) : join(base, playtest ? 'postgres-playtest' : 'postgres')
   await mkdir(directory, { recursive: true })
+  const account = await serverAccount()
+  await grant(directory, account)
   let password
   const credentials = join(directory, 'local-password')
   try { password = await readFile(credentials, 'utf8') }
@@ -34,7 +38,13 @@ export async function localDatabase({ temporary = false, playtest = false } = {}
     onError: (error) => logs.push(String(error)),
   })
   try { await access(join(data, 'PG_VERSION')) }
-  catch { await pg.initialise() }
+  catch {
+    try { await pg.initialise() }
+    catch (error) {
+      if (!account) throw error
+      throw new Error(`${error.message}\nAs root, PostgreSQL runs as the "postgres" account, which must be able to traverse every parent directory of ${directory}.`, { cause: error })
+    }
+  }
   try { await pg.start() }
   catch { throw new Error(`Local PostgreSQL failed to start: ${logs.join('\n')}`) }
   const database = temporary || playtest ? 'idle_buds_test' : 'idle_buds_dev'
@@ -48,7 +58,7 @@ export async function localDatabase({ temporary = false, playtest = false } = {}
   return {
     url: `postgresql://idle_buds:${password}@127.0.0.1:${port}/${database}`,
     directory, dataPath: data,
-    shutdown: () => pg.stop(), restart: () => pg.start(),
+    shutdown: () => pg.stop(), restart: async () => { await grant(directory, account); await pg.start() },
     stop: async () => { await pg.stop(); if (temporary) await rm(directory, { recursive: true, force: true }) },
   }
 }
@@ -64,6 +74,32 @@ export async function databaseVersion(url) {
   const pool = new Pool({ connectionString: url })
   try { return (await pool.query('SHOW server_version')).rows[0].server_version }
   finally { await pool.end() }
+}
+
+// PostgreSQL refuses to run as root. For a root caller (e.g. a Cloud container),
+// embedded-postgres runs the server as an existing unprivileged `postgres` account;
+// give that account only this owned cluster directory. No OS user is created.
+async function serverAccount() {
+  if (process.getuid?.() !== 0) return null
+  const run = promisify(execFile)
+  try {
+    const id = async (flag) => Number((await run('id', [flag, 'postgres'])).stdout.trim())
+    return { uid: await id('-u'), gid: await id('-g') }
+  } catch {
+    throw new Error('Local PostgreSQL cannot run as root without an existing unprivileged "postgres" account. Run as a nonroot user or supply a loopback DATABASE_URL.')
+  }
+}
+
+async function grant(directory, account) {
+  if (!account) return
+  // Take over only paths root created or this account already runs; never reassign another user's saves.
+  for (const path of [directory, join(directory, 'data')]) {
+    const owner = await stat(path).then((entry) => entry.uid, () => null)
+    if (owner !== null && owner !== 0 && owner !== account.uid) {
+      throw new Error(`${path} belongs to uid ${owner}. Run as that user instead of root; its saves are left unchanged.`)
+    }
+  }
+  await promisify(execFile)('chown', ['-R', `${account.uid}:${account.gid}`, directory])
 }
 
 async function freePort() {

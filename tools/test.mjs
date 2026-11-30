@@ -1,4 +1,4 @@
-import { spawn } from 'node:child_process'
+import { spawn, spawnSync } from 'node:child_process'
 import { localDatabase, migrate, assertTestDatabase, databaseVersion } from './db-local.mjs'
 
 // Each default invocation owns an isolated disposable real PostgreSQL cluster.
@@ -20,6 +20,10 @@ async function run(args, environment = {}) {
 try {
   await migrate(url)
   console.log(`Real PostgreSQL ${await databaseVersion(url)}; isolated test database.`)
+  const browser = process.env.PLAYWRIGHT_EXECUTABLE_PATH
+  const browserVersion = browser && spawnSync(browser, ['--version'], { encoding: 'utf8' }).stdout?.trim()
+  console.log(`Node ${process.version} ${process.platform}-${process.arch}; browser ${browser ? `${browser} (${browserVersion || 'version unavailable'})` : 'Playwright-managed revision'}.`)
+  if (process.env.IDLE_BUDS_LAN_BROWSER_BLOCKED) console.log(`LAN browser verification BLOCKED: ${process.env.IDLE_BUDS_LAN_BROWSER_BLOCKED}`)
   const only = process.argv[2]
   if (only !== 'browser') await run(['node_modules/vitest/vitest.mjs', 'run', ...(only === 'integration' ? ['tests/integration'] : [])])
   if (!only || only === 'browser') {

@@ -4,6 +4,7 @@ from pathlib import Path
 import fnmatch
 import json
 import os
+import platform
 import shutil
 import subprocess
 import sys
@@ -53,12 +54,40 @@ def verification_plan(root: Path, names=None, changed=None) -> dict:
                 coverage_claim='Selection only. Registered mappings require human review; not proof of complete coverage.')
 
 
+def environment_record(root: Path) -> dict:
+    """Runtime facts for receipts. Probe failures are recorded, never raised; env values are never read out."""
+    cfg = load_json(safe_path(root, '.repo/project.json')).get('environment', {})
+    probes = []
+    for name, argv in cfg.get('probes', {}).items():
+        argv = [sys.executable if arg == '{python}' else arg for arg in argv]
+        found = shutil.which(argv[0])
+        entry = dict(name=name, argv=argv, path=found, output=None)
+        if not found:
+            entry['status'] = 'MISSING'
+        else:
+            try:
+                done = subprocess.run([found, *argv[1:]], shell=False, capture_output=True, text=True, errors='replace',
+                                      timeout=10, check=False, cwd=root)
+                lines = [x.strip() for x in (done.stdout + '\n' + done.stderr).splitlines() if x.strip()]
+                entry['output'] = lines[0][:200] if lines else None
+                entry['status'] = 'OK' if done.returncode == 0 else f'FAILED exit {done.returncode}'
+            except subprocess.TimeoutExpired:
+                entry['status'] = 'TIMEOUT'
+            except OSError as exc:
+                entry.update(status='MISSING', output=str(exc)[:200])
+        probes.append(entry)
+    return dict(platform=platform.platform(), machine=platform.machine(), python=platform.python_version(),
+                privileged=os.geteuid() == 0 if hasattr(os, 'geteuid') else None, probes=probes,
+                env_present={name: name in os.environ for name in cfg.get('env_presence', [])})
+
+
 def execute_verification(root: Path, plan: dict) -> tuple[dict, int, Path]:
     """Only caller's --execute flag invokes this. Config is trusted executable input."""
     run_id = time.strftime('%Y%m%dT%H%M%SZ', time.gmtime()) + '-' + uuid.uuid4().hex[:8]
     output = safe_path(root, '.repo-local/runs/' + run_id)
     output.mkdir(parents=True, exist_ok=False)
-    receipt = dict(schema_version=1, started_at=now(), source_before=state(root), checks=[],
+    receipt = dict(schema_version=1, started_at=now(), source_before=state(root),
+                   environment=environment_record(root), checks=[],
                    selection_reason=plan['selection_reason'], requested_paths=plan.get('requested_paths', []),
                    unmapped_paths=plan['unmapped_paths'], paths_without_checks=plan.get('paths_without_checks', []),
                    coverage_claim='Selected process exits only. PASS does not establish test adequacy, absence of skipped tests, complete application coverage, or real integration.',

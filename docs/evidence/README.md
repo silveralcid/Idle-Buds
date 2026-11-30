@@ -4,6 +4,8 @@ Keep lightweight, sanitized, dated reports of things people or agents **actually
 
 Latest reconciliation: [November 30 repository and evidence reconciliation](audits/reconciliation-2026-11-30.md). This records cleanup, imported findings, corrections and actual checks; it does not imply a new gameplay test run. Current execution belongs to the [autonomous roadmap](../project/AUTONOMOUS-ROADMAP.md) and [master issue #6](https://github.com/silveralcid/Idle-Buds/issues/6).
 
+Execution environment: [Claude Cloud verification qualification, November 30](tests/cloud-qualification-2026-11-30.md) — every registered check passes there except LAN browser verification, which stays an explicit `BLOCKED` rig gate.
+
 Recorded game implementation: [Experience MVP, November 26](experience-mvp-2026-11-26.md), building on the [original MVP baseline](mvp-implementation-2026-11-26.md). Results apply to their stated sources and environments.
 
 Recorded experiment tooling: [API/MCP lab, November 26](experiment-lab-2026-11-26.md), including production comparisons, protocol/HTTP qualification and replay limits for that source.

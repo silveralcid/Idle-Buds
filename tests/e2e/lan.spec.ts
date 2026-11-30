@@ -81,7 +81,13 @@ async function authenticate(page: Page, url: string, username: string, login = f
   await expect(page.getByRole('heading', { name: 'Your outpost', level: 1 })).toBeVisible()
 }
 
+// Requires a real private IPv4 interface. A host without one (e.g. the Claude Cloud container)
+// may set IDLE_BUDS_LAN_BROWSER_BLOCKED to an explicit reason; it skips only while no such
+// interface exists, the runner prints the reason and receipts record the flag. Unset, it fails.
+const lanBlocked = process.env.IDLE_BUDS_LAN_BROWSER_BLOCKED
+
 test('explicit LAN launcher serves nonsecure browsers, retries, multiplayer and persistent development saves', async ({ page, browser }) => {
+  test.skip(Boolean(lanBlocked) && !lanAddresses()[0], `BLOCKED: ${lanBlocked}`)
   // Never expose the fixture database: create an isolated normal-name database
   // inside the disposable test service, and remove it after verification.
   const testUrl = process.env.DATABASE_URL

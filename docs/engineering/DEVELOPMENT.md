@@ -2,7 +2,7 @@
 
 ## Start a fresh game
 
-Use the pinned Node.js 24/npm runtime and a nonroot account. Python 3.11+ is needed only for repository checks. Review package scripts, then:
+Use the pinned Node.js 24/npm runtime and a nonroot account (a root caller needs an existing unprivileged `postgres` account; see [Claude Cloud setup](#claude-cloud-verification-environment)). Python 3.11+ is needed only for repository checks. Review package scripts, then:
 
 ```sh
 npm ci
@@ -69,7 +69,7 @@ python3 tools/validate_migration.py
 npm audit --audit-level=high
 ```
 
-`npm test` creates a disposable real PostgreSQL cluster, applies migrations, runs Vitest rule/database tests, builds production output and drives that output through Fastify with Playwright at desktop and narrow mobile viewports. It closes/removes its owned database afterward. To use an existing test service, explicitly provide a loopback `DATABASE_URL` named exactly `idle_buds_test`; its test data is disposable. `npm run test:unit`, `npm run test:integration` and `npm run test:browser` select narrower checks. The browser install uses ignored `.repo-local/browsers`; `PLAYWRIGHT_EXECUTABLE_PATH` may select an existing compatible Chromium. Record that environment in test evidence.
+`npm test` creates a disposable real PostgreSQL cluster, applies migrations, runs Vitest rule/database tests, builds production output and drives that output through Fastify with Playwright at desktop and narrow mobile viewports. It closes/removes its owned database afterward. To use an existing test service, explicitly provide a loopback `DATABASE_URL` named exactly `idle_buds_test`; its test data is disposable. `npm run test:unit`, `npm run test:integration` and `npm run test:browser` select narrower checks. The browser install uses ignored `.repo-local/browsers`; `PLAYWRIGHT_EXECUTABLE_PATH` may select an existing compatible Chromium. Record that environment in test evidence. On a host with no private IPv4 interface, `IDLE_BUDS_LAN_BROWSER_BLOCKED=<reason>` explicitly reports the LAN browser case as blocked instead of failing; run it on a LAN-capable host before relying on LAN behavior.
 
 `test:restore` creates a fresh disposable cluster, seeds three accounts, stops PostgreSQL, makes a cold filesystem backup, removes the original temporary data directory, restores the backup, restarts and verifies complete player states and migration history. This proves the local cold-restore procedure, not production online backups or cross-host failover.
 
@@ -78,6 +78,23 @@ npm audit --audit-level=high
 `experiments:world` creates its own disposable real PostgreSQL database and exercises Fastify commands with an injected gameplay clock. Empty, low-volume and active-market cohorts record daily wallet/resource/escrow conservation, tax, NPC stock and 7/30-day source/sink flows in ignored `.repo-local/world-experiments.json`. Fixed fixtures and scripted prices measure accounting and behavior, not live equilibrium. Neither experiment command proves human retention.
 
 For the API-first lab, use `npm run lab -- list`, `npm run lab -- smoke`, and `npm run lab -- run <scenario>`. Per-run reports, comparisons, replay, content validation and local stdio MCP setup are documented in [Experiment Lab](EXPERIMENT-LAB.md). Configure an MCP client to launch `node --env-file-if-exists=.env tools/mcp.ts` directly from the repository root; npm banners must not enter its protocol stream.
+
+## Claude Cloud verification environment
+
+Qualified November 30, 2026 on a clean Cloud checkout ([evidence](../evidence/tests/cloud-qualification-2026-11-30.md)). The image runs as root with Node 22 first on `PATH` (`engine-strict` refuses that install) and points Playwright at its own browser directory. In the shell that runs setup and checks:
+
+```sh
+export PATH=/opt/node24/bin:$PATH  # preinstalled Node 24.22.3 / npm 11.19.1
+export PLAYWRIGHT_EXECUTABLE_PATH=/opt/pw-browsers/chromium  # preinstalled Chrome for Testing
+export IDLE_BUDS_LAN_BROWSER_BLOCKED="no private IPv4 interface in Claude Cloud"
+npm ci
+python3 tools/repo.py verify run --name lint --name typecheck --name build --name test --name lab --name content --execute
+```
+
+- Receipts record the source tree, Node/npm probes, privilege and presence of these variables; `npm test` prints the Node, browser path/version and any LAN block. The image's browser can trail the pinned Playwright revision by a major version; record it with the result.
+- As root, the local PostgreSQL helper runs the server as the image's existing unprivileged `postgres` account and hands it only the owned cluster directory, whose parents must be traversable. No OS account is created.
+- LAN browser verification needs a real private IPv4 interface; the Cloud container has none. With the explicit flag the LAN case reports as skipped with its `BLOCKED` reason; it still runs on any host that has such an interface. **Rig fallback:** run `npm run test:browser` without the flag on the owner's authorized rig for changes to LAN serving, launcher, origins or authentication, and before integrated acceptance. Physical devices, Windows hosts and human play are likewise rig/owner evidence.
+- Resume from the [issue #6 checkpoint](https://github.com/silveralcid/Idle-Buds/issues/6): fetch, check out the named branch, compare its head with the checkpoint and rerun receipts on the actual head before relying on earlier results. Test clusters are per-run and migrations are versioned; never reset `.repo-local/postgres` saves to resume.
 
 ## Build, rights and recovery
 

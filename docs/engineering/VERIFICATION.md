@@ -17,6 +17,10 @@ owns completion and status meanings.
 For documentation changes run `python tools/repo.py docs check`; keep compact
 instructions within `python tools/repo.py docs budget --strict`. GitHub Actions is disabled by owner direction. Execute repository-health and application checks locally or on the owner's authorized rig. The previous workflows are preserved in `.github/disabled-workflows/` for reference; do not restore or dispatch them without explicit owner approval.
 
+## Claude Cloud environment
+
+A clean Claude Cloud checkout qualified every registered check except LAN browser verification, which stays an explicit `BLOCKED` rig gate. Apply the [Cloud setup](DEVELOPMENT.md#claude-cloud-verification-environment) before running checks there.
+
 ## Register a project's real checks
 
 After selecting the stack, edit `.repo/project.json` to invoke existing native

@@ -11,6 +11,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import unittest.mock
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'tools'))
@@ -431,6 +432,50 @@ class FixtureTests(unittest.TestCase):
         self.assertEqual(receipt['checks'][0]['status'],'PASS')
         self.assertTrue(path.exists())
         self.assertEqual(receipt['checks'][0]['log_sha256'],core.sha(self.root/receipt['checks'][0]['log_path']))
+
+    def set_environment(self, env):
+        path = self.root / '.repo/project.json'
+        data = core.load_json(path)
+        data['environment'] = env
+        core.dump_json(path, data)
+
+    def run_test_command(self):
+        self.command(['{python}', '-c', 'pass'])
+        return workflow.execute_verification(self.root, workflow.verification_plan(self.root, names=['test']))
+
+    def test_receipt_records_source_tree(self):
+        run = self.setup_git_fixture()
+        receipt, code, _ = self.run_test_command()
+        tree = run('rev-parse', 'HEAD^{tree}')
+        self.assertEqual(receipt['source_before']['head_tree'], tree)
+        self.assertEqual(receipt['source_after']['head_tree'], tree)
+
+    def test_receipt_environment_probes_and_presence(self):
+        secret = 'sentinel-secret-value-12345'
+        with unittest.mock.patch.dict(os.environ, {'IDLE_TEST_SECRET': secret}):
+            self.set_environment({'probes': {'py': ['{python}', '--version'],
+                                             'gone': ['no-such-probe-exe-789', '--version']},
+                                  'env_presence': ['IDLE_TEST_SECRET', 'IDLE_TEST_ABSENT_VAR']})
+            receipt, code, path = self.run_test_command()
+        self.assertEqual(code, 0)
+        self.assertEqual(receipt['overall'], 'PASS')
+        env = receipt['environment']
+        self.assertTrue(env['platform'] and env['python'])
+        probes = {p['name']: p for p in env['probes']}
+        self.assertEqual(probes['py']['status'], 'OK')
+        self.assertIn('Python', probes['py']['output'])
+        self.assertEqual(probes['gone']['status'], 'MISSING')
+        self.assertIsNone(probes['gone']['path'])
+        self.assertEqual(env['env_present'], {'IDLE_TEST_SECRET': True, 'IDLE_TEST_ABSENT_VAR': False})
+        self.assertNotIn(secret, path.read_text())
+
+    def test_malformed_environment_config_rejected(self):
+        self.assertEqual(validation.config_errors(self.root), [])
+        for bad in ('x', {'probes': 'node'}, {'probes': {'n': []}}, {'env_presence': ['lower']},
+                    {'unknown': 1}):
+            with self.subTest(bad=bad):
+                self.set_environment(bad)
+                self.assertTrue(validation.config_errors(self.root))
 
     def test_verify_failure_is_not_pass(self):
         self.command(['{python}','-c','raise SystemExit(7)'])
