@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { SPECIES } from '../data/index.ts'
+import { GATHER_BONUS_DROP, SPECIES } from '../data/index.ts'
 import { levelForXp, workerCapacity } from '../game/progression.ts'
 import { activityAssigned } from '../game/breeding.ts'
 import { activityDuration, orderSkill } from '../game/activities.ts'
@@ -7,6 +7,7 @@ import { MAX_ORDER_COUNT, TENDER_ID } from '../game/limits.ts'
 import type { Activity, ActivityOrder, Bud, PlayerView, ProductionSkill } from '../game/types.ts'
 import { Amounts, BudMark, Empty } from './shared.tsx'
 import { activityName, budName, budOptionLabel, duration, itemName, number } from './view-model.ts'
+import { GetLinks, UsedIn } from './item-links.tsx'
 import { ItemMark } from './production-elements.tsx'
 import { productionOptions, sameOrder } from './production-model.ts'
 import type { ProductionOption } from './production-model.ts'
@@ -70,12 +71,12 @@ export function OrderControls({ state, disabled, run, order, startLabel, locked,
   </div>
 }
 
-export function ProductionPanel({ skill, ...props }: GamePanelProps & { skill: ProductionSkill }) {
+export function ProductionPanel({ skill, focus, ...props }: GamePanelProps & { skill: ProductionSkill; focus: string | null }) {
   const { state, disabled, run, now } = props
   const options = productionOptions(state, skill)
   const tender = state.activities[TENDER_ID]
   const tenderHere = tender && orderSkill(tender.order) === skill
-  const [selection, setSelection] = useState('')
+  const [selection, setSelection] = useState(focus ?? '')
   const selected = options.find((option) => option.key === selection) ?? options.find((option) => sameOrder(tender?.order, option.order)) ?? options[0]
   const level = levelForXp(state.xp[skill])
   const gather = selected?.order.kind === 'gather'
@@ -91,8 +92,9 @@ export function ProductionPanel({ skill, ...props }: GamePanelProps & { skill: P
         {selected && <section className="surface production-focus stack" aria-label={`${selected.label} details`}>
           <div className="production-specimen"><ItemMark id={selected.itemId} large /><div><h2>{selected.label}</h2><small>{number(state.inventory[selected.itemId] ?? state.equipment.filter((gear) => gear.definitionId === selected.itemId).length)} owned</small></div></div>
           <div className="production-rewards"><div><small>Output</small><strong>×{output}</strong></div><div><small>Cycle</small><strong>{duration(selected.durationMs)}</strong></div><div><small>XP</small><strong>+{selected.xp}</strong></div></div>
-          {selected.inputs && <div className="stack tight"><h3>Ingredients</h3><Amounts items={selected.inputs} inventory={state.inventory} /></div>}
-          {gather ? <div className="bonus-drop"><ItemMark id="portal-dust" /><span>{itemName('portal-dust')}<small>7.5% chance · +1</small></span></div>
+          {selected.inputs && <div className="stack tight"><h3>Ingredients</h3><Amounts items={selected.inputs} inventory={state.inventory} />{Object.keys(selected.inputs).map((id) => <GetLinks key={id} state={state} itemId={id} />)}</div>}
+          <div className="stack tight"><h3>Used in</h3><UsedIn state={state} itemId={selected.itemId} /></div>
+          {gather ? <div className="bonus-drop"><ItemMark id={GATHER_BONUS_DROP.itemId} /><span>{itemName(GATHER_BONUS_DROP.itemId)}<small>{GATHER_BONUS_DROP.chance * 100}% chance · +{GATHER_BONUS_DROP.quantity}</small></span></div>
             : <OrderControls {...props} key={selected.key} order={selected.order} startLabel={`Make ${selected.label}`} locked={selected.requirement} maker={selected.gear} />}
         </section>}
         <SkillBudPanel {...props} skill={skill} options={options} />

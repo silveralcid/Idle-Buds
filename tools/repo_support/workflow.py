@@ -81,6 +81,15 @@ def environment_record(root: Path) -> dict:
                 env_present={name: name in os.environ for name in cfg.get('env_presence', [])})
 
 
+def resolve_executable(argv: list[str]) -> list[str]:
+    """Windows CreateProcess finds only '.exe' names, so 'npm' (npm.cmd) needs PATHEXT lookup like the probes use."""
+    if os.name == 'nt' and argv and not os.path.dirname(argv[0]):
+        found = shutil.which(argv[0])
+        if found:
+            return [found, *argv[1:]]
+    return argv
+
+
 def execute_verification(root: Path, plan: dict) -> tuple[dict, int, Path]:
     """Only caller's --execute flag invokes this. Config is trusted executable input."""
     run_id = time.strftime('%Y%m%dT%H%M%SZ', time.gmtime()) + '-' + uuid.uuid4().hex[:8]
@@ -103,7 +112,7 @@ def execute_verification(root: Path, plan: dict) -> tuple[dict, int, Path]:
             receipt['checks'].append(record)
             continue
         argv = list(command['argv'])
-        argv = [sys.executable if arg == '{python}' else arg for arg in argv]
+        argv = resolve_executable([sys.executable if arg == '{python}' else arg for arg in argv])
         # Explicit executable selection: no interpolation, shell pipelines or automatic installs.
         cwd = safe_path(root, command.get('cwd', '.'))
         logfile = output / f'{number:02d}.log'

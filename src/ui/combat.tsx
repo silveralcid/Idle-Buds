@@ -5,7 +5,8 @@ import { activityAssigned } from '../game/breeding.ts'
 import type { CaptureFilter, GearSlot, ZoneId } from '../game/types.ts'
 import { BattleReplay } from './battle-replay.tsx'
 import { Empty } from './shared.tsx'
-import { budName, duration, itemName, number, speciesName, zoneEligibility } from './view-model.ts'
+import { equipRequirements, unmet, zoneRequirements } from '../game/requirements.ts'
+import { budName, duration, itemName, number, speciesName } from './view-model.ts'
 import type { GamePanelProps } from './shared.tsx'
 
 export { BattleLog } from './battle-replay.tsx'
@@ -29,15 +30,15 @@ export function CombatPanel(props: GamePanelProps) {
     {!encounter && <section className="surface stack"><Empty>Choose a patrol to begin. Your Tender can fight solo.</Empty><p className="muted">Your formation battles automatically. Watch each clash here.</p></section>}
     <h2>Patrols</h2>
     <div className="patrol-list">{(Object.entries(ZONES) as [ZoneId, typeof ZONES[ZoneId]][]).map(([zoneId, zone]) => {
-      const access = zoneEligibility(state, zoneId)
+      const locked = unmet(zoneRequirements(state, zoneId))
       const weight = Object.values(zone.encounters).reduce((sum, value) => sum + value, 0)
       const active = patrol?.order.kind === 'battle' && patrol.order.zoneId === zoneId && patrol.nextAt !== null
       return <article className="surface stack patrol-option" key={zoneId} aria-label={`${zone.name} patrol`}>
         <h3>{zone.name}</h3>
-        {!access.unlocked && <small className="shortfall">{access.requirement}</small>}
+        {locked && <small className="shortfall">{locked.label}</small>}
         <small>{duration(zone.durationMs)} per battle · {state.stats.zoneWins[zoneId]} wins</small>
         <details><summary>Encounter pool</summary><ul className="list">{Object.entries(zone.encounters).map(([id, odds]) => <li className="spread" key={id}>{speciesName(id)} <small>{Math.round(100 * odds / weight)}%</small></li>)}</ul></details>
-        <button className={active ? '' : 'primary'} disabled={disabled || !access.unlocked || active} onClick={() => void run({ type: 'startActivity', order: { kind: 'battle', zoneId } })}>{active ? 'Patrolling' : `Patrol ${zone.name}`}</button>
+        <button className={active ? '' : 'primary'} disabled={disabled || !!locked || active} onClick={() => void run({ type: 'startActivity', order: { kind: 'battle', zoneId } })}>{active ? 'Patrolling' : `Patrol ${zone.name}`}</button>
       </article>
     })}</div>
     <CapturePanel {...props} />
@@ -138,9 +139,8 @@ export function FormationPanel({ state, disabled, run }: GamePanelProps) {
         <label>{slot === 'weapon' ? 'Weapon' : 'Armor'}<select value={state.loadout[slot] ?? ''} disabled={editingDisabled} onChange={(event) => void run({ type: 'equip', slot, gearId: event.target.value || null })}>
           <option value="">Unequipped</option>{state.equipment.filter((gear) => gear.slot === slot).map((gear) => {
             const definition = GEAR_DEFINITIONS[gear.definitionId]
-            const skill = definition.skill ?? 'Vitality'
-            const eligible = levelForXp(state.xp[skill]) >= definition.level
-            return <option key={gear.id} value={gear.id} disabled={!eligible}>{definition.name} +{gear.bonus}{gear.technique && ` · ${gear.technique}`}{gear.maker && ` · Made by ${gear.maker}`}{!eligible && ` · Requires ${skill} level ${definition.level}`}</option>
+            const locked = unmet(equipRequirements(state, gear))
+            return <option key={gear.id} value={gear.id} disabled={Boolean(locked)}>{definition.name} +{gear.bonus}{gear.technique && ` · ${gear.technique}`}{gear.maker && ` · Made by ${gear.maker}`}{locked && ` · Requires ${locked.label}`}</option>
           })}
         </select></label>
       </div>)}

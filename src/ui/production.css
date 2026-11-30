@@ -116,3 +116,9 @@ button.equipped-slot { display: flex; align-items: center; text-align: left; jus
 @media (prefers-reduced-motion: no-preference) {
   .resource-option, .inventory-slot { transition: border-color .15s, background-color .15s; }
 }
+
+.item-links { display: flex; flex-wrap: wrap; gap: .25rem .75rem; align-items: baseline; overflow-wrap: anywhere; }
+ul.item-links { list-style: none; padding: 0; flex-direction: column; }
+.item-links a { overflow-wrap: anywhere; }
+.goal { min-width: 0; overflow-wrap: anywhere; }
+.goal-requirements { list-style: none; padding: 0; }

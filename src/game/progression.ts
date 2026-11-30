@@ -1,6 +1,6 @@
-import { PRODUCTION_SKILLS, ZONES, type UpgradeDefinition } from '../data/catalog.ts'
+import type { UpgradeDefinition } from '../data/catalog.ts'
 import { MAX_COINS, requireRule } from './limits.ts'
-import type { GameState, Gear, PlayerView, Skill, ZoneId } from './types.ts'
+import type { GameState, Gear, PlayerView, Skill } from './types.ts'
 
 import { budLevelForXp, levelForXp, MAX_XP } from './xp-curve.ts'
 
@@ -140,15 +140,5 @@ export function claimPendingRewards(state: GameState): void {
       pending.gear = []
     }
     if (Object.keys(pending.items).length === 0 && pending.gear.length === 0) delete state.pendingRewards[lane]
-  }
-}
-
-export function unlockEligibleZones(state: GameState): void {
-  for (const zoneId of Object.keys(ZONES) as ZoneId[]) {
-    if (state.unlockedZones.includes(zoneId)) continue
-    const access = ZONES[zoneId].access
-    if (access && state.unlockedZones.includes(access.previous)
-      && (PRODUCTION_SKILLS.some((skill) => levelForXp(state.xp[skill]) >= access.productionLevel)
-        || state.stats.zoneWins[access.previous] >= access.wins)) state.unlockedZones.push(zoneId)
   }
 }

@@ -10,7 +10,7 @@ import { migrateState, V3_NODE_AND_RECIPE_ACCESS, V3_UPGRADE_ACCESS } from '../.
 import type { GameCommand, GameState, ProductionSkill, Skill, Upgrade } from '../../src/game/types.ts'
 import { productionOptions } from '../../src/ui/production-model.ts'
 import { publicState } from '../../src/game/state.ts'
-import { zoneEligibility } from '../../src/ui/view-model.ts'
+import { unmet, zoneRequirements } from '../../src/game/requirements.ts'
 import { convertXp, levelOnCurve, XP_CURVE_V1, XP_CURVE_V2, xpForLevel } from '../../src/game/xp-curve.ts'
 
 /** The shipped (v1/v2) threshold, written independently of the curve module. */
@@ -342,9 +342,10 @@ describe('server, UI and lab agree on every requirement, before and after a relo
     const state = createPlayer('Tester', 0, 'zone')
     const access = ZONES.glassreach.access!
     state.xp.Mining = xpForLevel(access.productionLevel - 1, 'tender')
-    expect(zoneEligibility(publicState(state), 'glassreach').eligible).toBe(false)
+    expect(unmet(zoneRequirements(publicState(state), 'glassreach'))?.label).toBe('Production Lv 10 or 40 Earth wins')
+    expect(() => apply(state, { type: 'unlockZone', zoneId: 'glassreach' })).toThrow('Meet this portal’s combat or production requirement first.')
     state.xp.Mining = xpForLevel(access.productionLevel, 'tender')
-    expect(zoneEligibility(publicState(state), 'glassreach').eligible).toBe(true)
+    expect(unmet(zoneRequirements(publicState(state), 'glassreach'))).toBeUndefined()
     expect(apply(state, { type: 'unlockZone', zoneId: 'glassreach' }).unlockedZones).toContain('glassreach')
   })
 })

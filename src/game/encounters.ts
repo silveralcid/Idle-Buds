@@ -1,4 +1,4 @@
-import { CAPTURE_ITEMS, SPECIES, ZONES } from '../data/catalog.ts'
+import { CAPTURE_ITEMS, DISCOVERIES, PATROL_WIN_DROP, SPECIES, ZONES } from '../data/catalog.ts'
 import { buildFormation, getLoadout, resolveBattle } from './battle.ts'
 import { addBud, addEgg, rollGenetics } from './breeding.ts'
 import { MAX_BUDS, MAX_EGGS } from './limits.ts'
@@ -81,15 +81,15 @@ export function completeEncounter(state: GameState, zoneId: ZoneId, at: number):
     state.stats.wins += 1
     state.stats.zoneWins[zoneId] += 1
     earnCoins(state, 7 * zone.tier)
-    awardItems(state, 'tender', 'portal-dust', zone.tier)
+    awardItems(state, 'tender', PATROL_WIN_DROP.itemId, zone.tier * PATROL_WIN_DROP.quantityPerTier)
     const canFindEgg = state.stats.catches > 0
     result = capture(state, species, random)
     if (canFindEgg && state.eggs.length + Number(state.breeding !== null) < MAX_EGGS && random() < 0.06) {
       addEgg(state, species.id, rollGenetics(species, random), at, 'wild')
     }
 
-    if (zoneId === 'hollowtide' && !state.discoveries.includes('tide-resonator')) {
-      state.discoveries.push('tide-resonator')
+    for (const [id, discovery] of Object.entries(DISCOVERIES)) {
+      if (discovery.zoneId === zoneId && !state.discoveries.includes(id)) state.discoveries.push(id)
     }
   }
   state.lastEncounter = { id: `encounter-${state.stats.battles}`, completedAt: at, zoneId, speciesId: species.id, battle, capture: result }

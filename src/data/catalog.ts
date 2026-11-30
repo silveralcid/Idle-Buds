@@ -200,3 +200,26 @@ export const FOOD_DURATION: Readonly<Record<string, number>> = {
 }
 
 export const TRAITS = ['Stalwart', 'Keen', 'Diligent', 'Precise'] as const
+
+/** Non-recipe grants. activities.ts (gathering) and encounters.ts (patrol wins) read these. */
+export const GATHER_BONUS_DROP: Readonly<{ itemId: string; chance: number; quantity: number }> = { itemId: 'portal-dust', chance: 0.075, quantity: 1 }
+export const PATROL_WIN_DROP: Readonly<{ itemId: string; quantityPerTier: number }> = { itemId: 'portal-dust', quantityPerTier: 1 }
+/** Recipe discoveries and the event that grants each one (encounters.ts reads this). */
+export const DISCOVERIES: Readonly<Record<string, { zoneId: ZoneId; label: string }>> = {
+  'tide-resonator': { zoneId: 'hollowtide', label: 'Win a Hollowtide patrol' },
+}
+
+export const CATALOG = {
+  items: ITEM_DEFINITIONS, nodes: NODES, recipes: RECIPES, gear: GEAR_DEFINITIONS,
+  species: SPECIES, zones: ZONES, upgrades: UPGRADES, captureItems: CAPTURE_ITEMS, food: FOOD_DURATION,
+  gatherBonus: GATHER_BONUS_DROP, patrolWin: PATROL_WIN_DROP, discoveries: DISCOVERIES,
+}
+export type ContentCatalog = typeof CATALOG
+
+const SHORT_NAMES: Readonly<Record<string, string>> = {
+  scrap: 'Scrap', fiber: 'Fiber', minnow: 'Copperfin', greens: 'Greens', quartz: 'Quartz',
+  resin: 'Resin', skater: 'Glass Skater', 'mirror-bloom': 'Mirror Bloom', basalt: 'Basalt',
+  driftwood: 'Wood', eel: 'Lantern Eel', 'tide-kelp': 'Kelp',
+}
+/** Compact player-facing item name shared by UI text and requirement labels. */
+export const itemLabel = (id: string) => SHORT_NAMES[id] ?? ITEM_DEFINITIONS[id]?.name ?? id
