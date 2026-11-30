@@ -106,6 +106,20 @@ describe('policy privacy', () => {
   })
 })
 
+describe('departure-aware policy', () => {
+  it('leaves the Tender on continuous work when the player departs, and changes nothing else', () => {
+    const view = publicState(createPlayer('Lab Tender', 0, seed))
+    const staying = journeyActions(view).commands.filter(command => command.type === 'startActivity')
+    const leaving = journeyActions(view, {}, { departing: true }).commands.filter(command => command.type === 'startActivity')
+    expect(staying).toHaveLength(1)
+    expect(leaving).toHaveLength(1)
+    const [stay, leave] = [staying[0], leaving[0]]
+    if (stay.type !== 'startActivity' || leave.type !== 'startActivity') throw new Error('Expected activity orders.')
+    expect(stay.order).toMatchObject({ kind: 'gather', count: expect.any(Number) })
+    expect(leave.order).toEqual({ kind: 'gather', nodeId: stay.order.kind === 'gather' ? stay.order.nodeId : '' })
+  })
+})
+
 describe('advancement parity', () => {
   for (const [variant, eligibleHours] of [['under-cap', 6], ['over-cap', 24], ['renewed', 44]] as const) {
     it(`${variant}: one-shot and partitioned advancement are identical`, () => {

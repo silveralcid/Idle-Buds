@@ -62,15 +62,15 @@ export const NODES: Readonly<Record<string, NodeDefinition>> = {
   'earth-fiber': { name: 'City Brambles', zoneId: 'earth', skill: 'Woodcutting', itemId: 'fiber', level: 1, durationMs: 5_000, xp: 8 },
   'earth-minnow': { name: 'Copper Creek', zoneId: 'earth', skill: 'Fishing', itemId: 'minnow', level: 1, durationMs: 5_000, xp: 8 },
   'earth-greens': { name: 'Sun Gardens', zoneId: 'earth', skill: 'Farming', itemId: 'greens', level: 1, durationMs: 5_000, xp: 8 },
-  'glass-quartz': { name: 'Prism Ledges', zoneId: 'glassreach', skill: 'Mining', itemId: 'quartz', level: 3, durationMs: 6_000, xp: 14 },
-  'glass-resin': { name: 'Mirror Grove', zoneId: 'glassreach', skill: 'Woodcutting', itemId: 'resin', level: 3, durationMs: 6_000, xp: 14 },
-  'glass-skater': { name: 'Shallow Mirrors', zoneId: 'glassreach', skill: 'Fishing', itemId: 'skater', level: 3, durationMs: 6_000, xp: 14 },
-  'glass-bloom': { name: 'Refraction Beds', zoneId: 'glassreach', skill: 'Farming', itemId: 'mirror-bloom', level: 3, durationMs: 6_000, xp: 14 },
+  'glass-quartz': { name: 'Prism Ledges', zoneId: 'glassreach', skill: 'Mining', itemId: 'quartz', level: 10, durationMs: 6_000, xp: 14 },
+  'glass-resin': { name: 'Mirror Grove', zoneId: 'glassreach', skill: 'Woodcutting', itemId: 'resin', level: 10, durationMs: 6_000, xp: 14 },
+  'glass-skater': { name: 'Shallow Mirrors', zoneId: 'glassreach', skill: 'Fishing', itemId: 'skater', level: 10, durationMs: 6_000, xp: 14 },
+  'glass-bloom': { name: 'Refraction Beds', zoneId: 'glassreach', skill: 'Farming', itemId: 'mirror-bloom', level: 10, durationMs: 6_000, xp: 14 },
   'glass-scrap': { name: 'Broken Transit', zoneId: 'glassreach', skill: 'Mining', itemId: 'scrap', level: 1, durationMs: 5_000, xp: 8 },
-  'tide-basalt': { name: 'Storm Cliffs', zoneId: 'hollowtide', skill: 'Mining', itemId: 'basalt', level: 5, durationMs: 8_000, xp: 22 },
-  'tide-wood': { name: 'Drift Banks', zoneId: 'hollowtide', skill: 'Woodcutting', itemId: 'driftwood', level: 5, durationMs: 8_000, xp: 22 },
-  'tide-eel': { name: 'Lantern Shoal', zoneId: 'hollowtide', skill: 'Fishing', itemId: 'eel', level: 5, durationMs: 8_000, xp: 22 },
-  'tide-kelp': { name: 'Kelp Gardens', zoneId: 'hollowtide', skill: 'Farming', itemId: 'tide-kelp', level: 5, durationMs: 8_000, xp: 22 },
+  'tide-basalt': { name: 'Storm Cliffs', zoneId: 'hollowtide', skill: 'Mining', itemId: 'basalt', level: 22, durationMs: 8_000, xp: 22 },
+  'tide-wood': { name: 'Drift Banks', zoneId: 'hollowtide', skill: 'Woodcutting', itemId: 'driftwood', level: 22, durationMs: 8_000, xp: 22 },
+  'tide-eel': { name: 'Lantern Shoal', zoneId: 'hollowtide', skill: 'Fishing', itemId: 'eel', level: 22, durationMs: 8_000, xp: 22 },
+  'tide-kelp': { name: 'Kelp Gardens', zoneId: 'hollowtide', skill: 'Farming', itemId: 'tide-kelp', level: 22, durationMs: 8_000, xp: 22 },
   'tide-greens': { name: 'Ferry Planters', zoneId: 'hollowtide', skill: 'Farming', itemId: 'greens', level: 1, durationMs: 6_000, xp: 8 },
 }
 
@@ -87,21 +87,21 @@ export interface Recipe {
 
 export const RECIPES: Readonly<Record<string, Recipe>> = {
   'capture-kit': { name: 'Capture Kit', skill: 'Crafting', level: 1, durationMs: 5_000, xp: 12, inputs: { scrap: 3 }, output: { itemId: 'capture-kit', quantity: 1 } },
-  'prism-kit': { name: 'Prism Capture Kit', skill: 'Crafting', level: 3, durationMs: 6_000, xp: 17, inputs: { 'capture-kit': 1, quartz: 1, 'portal-compound': 1 }, output: { itemId: 'prism-kit', quantity: 1 } },
-  'tide-kit': { name: 'Tide Capture Kit', skill: 'Crafting', level: 5, durationMs: 8_000, xp: 26, inputs: { 'prism-kit': 1, basalt: 1, 'tide-compound': 1 }, output: { itemId: 'tide-kit', quantity: 1 } },
+  'prism-kit': { name: 'Prism Capture Kit', skill: 'Crafting', level: 10, durationMs: 6_000, xp: 17, inputs: { 'capture-kit': 1, quartz: 1, 'portal-compound': 1 }, output: { itemId: 'prism-kit', quantity: 1 } },
+  'tide-kit': { name: 'Tide Capture Kit', skill: 'Crafting', level: 22, durationMs: 8_000, xp: 26, inputs: { 'prism-kit': 1, basalt: 1, 'tide-compound': 1 }, output: { itemId: 'tide-kit', quantity: 1 } },
   'trail-stew': { name: 'Trail Stew', skill: 'Cooking', level: 1, durationMs: 5_000, xp: 12, inputs: { minnow: 1, greens: 1 }, output: { itemId: 'trail-stew', quantity: 1 } },
-  'mirror-stew': { name: 'Mirror Stew', skill: 'Cooking', level: 3, durationMs: 6_000, xp: 17, inputs: { 'trail-stew': 1, skater: 1, 'mirror-bloom': 1 }, output: { itemId: 'mirror-stew', quantity: 1 } },
-  'tide-stew': { name: 'Tide Stew', skill: 'Cooking', level: 5, durationMs: 8_000, xp: 26, inputs: { 'mirror-stew': 1, eel: 1, 'tide-kelp': 1 }, output: { itemId: 'tide-stew', quantity: 1 } },
+  'mirror-stew': { name: 'Mirror Stew', skill: 'Cooking', level: 10, durationMs: 6_000, xp: 17, inputs: { 'trail-stew': 1, skater: 1, 'mirror-bloom': 1 }, output: { itemId: 'mirror-stew', quantity: 1 } },
+  'tide-stew': { name: 'Tide Stew', skill: 'Cooking', level: 22, durationMs: 8_000, xp: 26, inputs: { 'mirror-stew': 1, eel: 1, 'tide-kelp': 1 }, output: { itemId: 'tide-stew', quantity: 1 } },
   'portal-compound': { name: 'Portal Compound', skill: 'Synthesis', level: 1, durationMs: 5_000, xp: 12, inputs: { 'portal-dust': 1, greens: 1 }, output: { itemId: 'portal-compound', quantity: 1 } },
-  'prism-compound': { name: 'Prism Compound', skill: 'Synthesis', level: 3, durationMs: 6_000, xp: 17, inputs: { 'portal-compound': 1, resin: 1, 'mirror-bloom': 1 }, output: { itemId: 'prism-compound', quantity: 1 } },
-  'tide-compound': { name: 'Tide Compound', skill: 'Synthesis', level: 5, durationMs: 8_000, xp: 26, inputs: { 'prism-compound': 1, driftwood: 1, eel: 1 }, output: { itemId: 'tide-compound', quantity: 1 } },
-  'brood-tonic': { name: 'Brood Tonic', skill: 'Synthesis', level: 2, durationMs: 7_000, xp: 15, inputs: { 'portal-compound': 1, greens: 2 }, output: { itemId: 'brood-tonic', quantity: 1 } },
+  'prism-compound': { name: 'Prism Compound', skill: 'Synthesis', level: 10, durationMs: 6_000, xp: 17, inputs: { 'portal-compound': 1, resin: 1, 'mirror-bloom': 1 }, output: { itemId: 'prism-compound', quantity: 1 } },
+  'tide-compound': { name: 'Tide Compound', skill: 'Synthesis', level: 22, durationMs: 8_000, xp: 26, inputs: { 'prism-compound': 1, driftwood: 1, eel: 1 }, output: { itemId: 'tide-compound', quantity: 1 } },
+  'brood-tonic': { name: 'Brood Tonic', skill: 'Synthesis', level: 6, durationMs: 7_000, xp: 15, inputs: { 'portal-compound': 1, greens: 2 }, output: { itemId: 'brood-tonic', quantity: 1 } },
   'scrap-blade': { name: 'Scrap Blade', skill: 'Crafting', level: 1, durationMs: 7_000, xp: 14, inputs: { scrap: 4, fiber: 1 }, output: { gearId: 'scrap-blade' } },
-  'bolt-slinger': { name: 'Bolt Slinger', skill: 'Crafting', level: 1, durationMs: 7_000, xp: 14, inputs: { scrap: 3, fiber: 2 }, output: { gearId: 'bolt-slinger' } },
-  'portal-tuner': { name: 'Portal Tuner', skill: 'Crafting', level: 2, durationMs: 7_000, xp: 15, inputs: { scrap: 2, fiber: 2, 'portal-compound': 1 }, output: { gearId: 'portal-tuner' } },
-  'fiber-vest': { name: 'Fiber Vest', skill: 'Crafting', level: 1, durationMs: 7_000, xp: 14, inputs: { fiber: 3, scrap: 1 }, output: { gearId: 'fiber-vest' } },
-  'prism-vest': { name: 'Prism Vest', skill: 'Crafting', level: 3, durationMs: 7_000, xp: 19, inputs: { quartz: 2, fiber: 3, 'portal-compound': 1 }, output: { gearId: 'prism-vest' } },
-  'tide-resonator': { name: 'Tide Resonator', skill: 'Crafting', level: 5, durationMs: 9_000, xp: 28, inputs: { basalt: 2, driftwood: 2, 'tide-compound': 1, scrap: 3 }, output: { gearId: 'tide-resonator' }, discovery: 'tide-resonator' },
+  'bolt-slinger': { name: 'Bolt Slinger', skill: 'Crafting', level: 3, durationMs: 7_000, xp: 14, inputs: { scrap: 3, fiber: 2 }, output: { gearId: 'bolt-slinger' } },
+  'portal-tuner': { name: 'Portal Tuner', skill: 'Crafting', level: 8, durationMs: 7_000, xp: 15, inputs: { scrap: 2, fiber: 2, 'portal-compound': 1 }, output: { gearId: 'portal-tuner' } },
+  'fiber-vest': { name: 'Fiber Vest', skill: 'Crafting', level: 2, durationMs: 7_000, xp: 14, inputs: { fiber: 3, scrap: 1 }, output: { gearId: 'fiber-vest' } },
+  'prism-vest': { name: 'Prism Vest', skill: 'Crafting', level: 12, durationMs: 7_000, xp: 19, inputs: { quartz: 2, fiber: 3, 'portal-compound': 1 }, output: { gearId: 'prism-vest' } },
+  'tide-resonator': { name: 'Tide Resonator', skill: 'Crafting', level: 25, durationMs: 9_000, xp: 28, inputs: { basalt: 2, driftwood: 2, 'tide-compound': 1, scrap: 3 }, output: { gearId: 'tide-resonator' }, discovery: 'tide-resonator' },
 }
 
 export interface GearDefinition {
@@ -168,12 +168,12 @@ export const ZONES: Readonly<Record<ZoneId, Zone>> = {
   glassreach: {
     name: 'Glassreach', tier: 2, description: 'Bright pools and crystalline forests beyond the first portal.', durationMs: 16_000,
     encounters: { coilbit: 10, shardram: 28, sparkshrew: 24, latticelark: 17, mirrorgill: 17, beaconorb: 4 },
-    access: { previous: 'earth', wins: 5, productionLevel: 3 },
+    access: { previous: 'earth', wins: 40, productionLevel: 10 },
   },
   hollowtide: {
     name: 'Hollowtide', tier: 3, description: 'Shifting coasts lit by the creatures beneath the waves.', durationMs: 20_000,
     encounters: { mirrorgill: 10, breakwater: 24, voltrail: 18, kelpkeeper: 27, chantfin: 17, roothalo: 4 },
-    access: { previous: 'glassreach', wins: 10, productionLevel: 5 },
+    access: { previous: 'glassreach', wins: 250, productionLevel: 22 },
   },
 }
 
@@ -184,14 +184,15 @@ export interface UpgradeDefinition {
   coins: number
   items: Readonly<Record<string, number>>
   skill: ProductionSkill
-  level: number
+  /** Required skill level for each purchasable rank; its length is `maxLevel`. */
+  levels: readonly number[]
 }
 
 export const UPGRADES: Readonly<Record<Upgrade, UpgradeDefinition>> = {
-  tool: { name: 'Gathering Tools', description: 'Adds +1 primary resource to Tender gathering per level.', maxLevel: 2, coins: 15, items: { scrap: 4, fiber: 2 }, skill: 'Mining', level: 2 },
-  worker: { name: 'Coordination Rig', description: 'Adds a permanent Bud work slot per level.', maxLevel: 2, coins: 25, items: { scrap: 5, 'portal-compound': 1 }, skill: 'Crafting', level: 2 },
-  storage: { name: 'Storage Racks', description: 'Adds eight shared inventory slots. Item stacks have no quantity cap.', maxLevel: 3, coins: 20, items: { fiber: 5, scrap: 3 }, skill: 'Woodcutting', level: 2 },
-  remote: { name: 'Remote Relay', description: 'Lets Buds work at an unlocked node in another zone.', maxLevel: 1, coins: 45, items: { quartz: 2, 'portal-compound': 2 }, skill: 'Crafting', level: 3 },
+  tool: { name: 'Gathering Tools', description: 'Adds +1 primary resource to Tender gathering per level.', maxLevel: 2, coins: 15, items: { scrap: 4, fiber: 2 }, skill: 'Mining', levels: [2, 12] },
+  worker: { name: 'Coordination Rig', description: 'Adds a permanent Bud work slot per level.', maxLevel: 2, coins: 25, items: { scrap: 5, 'portal-compound': 1 }, skill: 'Crafting', levels: [3, 14] },
+  storage: { name: 'Storage Racks', description: 'Adds eight shared inventory slots. Item stacks have no quantity cap.', maxLevel: 3, coins: 20, items: { fiber: 5, scrap: 3 }, skill: 'Woodcutting', levels: [2, 8, 16] },
+  remote: { name: 'Remote Relay', description: 'Lets Buds work at an unlocked node in another zone.', maxLevel: 1, coins: 45, items: { quartz: 2, 'portal-compound': 2 }, skill: 'Crafting', levels: [3] },
 }
 
 export const FOOD_DURATION: Readonly<Record<string, number>> = {

@@ -1,6 +1,6 @@
 import { CAPTURE_ITEMS, GEAR_DEFINITIONS, NODES, RECIPES, SPECIES, UPGRADES, ZONES } from '../../src/data/catalog.ts'
 import { activityAssigned } from '../../src/game/breeding.ts'
-import { levelForXp, MAX_EGGS, TENDER_ID, workerCapacity } from '../../src/game/index.ts'
+import { levelForXp, MAX_EGGS, TENDER_ID, upgradeRequirement, workerCapacity } from '../../src/game/index.ts'
 import type { ActivityOrder, Bud, GameCommand, GearSlot, PlayerView, ProductionSkill, Skill, Upgrade, ZoneId } from '../../src/game/types.ts'
 
 export const DECISION_CATEGORIES = ['zoneTarget', 'captureFilter', 'recipe', 'assignment', 'gear', 'formation', 'upgrade', 'breeding', 'hatch'] as const
@@ -9,6 +9,8 @@ export interface Decision { category: DecisionCategory; detail: string }
 export interface JourneyPlan { commands: GameCommand[]; decisions: Decision[] }
 /** Reserved for caller-held notes. The policy is stateless: everything it needs is in the public view. */
 export type JourneyMemory = Record<string, never>
+/** `departing`: the player is about to leave, so every order issued now is left continuous, as a player sets work before going. */
+export interface JourneyOptions { departing?: boolean }
 
 const ZONE_ORDER: readonly ZoneId[] = ['earth', 'glassreach', 'hollowtide']
 const WORKER_SKILLS: readonly ProductionSkill[] = ['Mining', 'Crafting', 'Woodcutting', 'Farming', 'Synthesis']
@@ -27,7 +29,7 @@ function target(order: ActivityOrder): string {
  * no game state, seed, RNG counter, id counter or hidden egg genetics. Rejections are returned to the caller's
  * trace rather than hidden, and the same view always yields the same plan.
  */
-export function journeyActions(view: PlayerView, _memory: JourneyMemory = {}): JourneyPlan {
+export function journeyActions(view: PlayerView, _memory: JourneyMemory = {}, options: JourneyOptions = {}): JourneyPlan {
   const commands: GameCommand[] = []
   const decisions: Decision[] = []
   const decide = (category: DecisionCategory, detail: string) => decisions.push({ category, detail })
@@ -92,8 +94,8 @@ export function journeyActions(view: PlayerView, _memory: JourneyMemory = {}): J
     const order: ActivityOrder | null = skill === 'Mining' ? { kind: 'gather', nodeId: 'earth-scrap' }
       : skill === 'Woodcutting' ? { kind: 'gather', nodeId: 'earth-fiber' }
         : skill === 'Farming' ? { kind: 'gather', nodeId: 'earth-greens' }
-          : skill === 'Crafting' ? (have('capture-kit') < 10 ? { kind: 'craft', recipeId: 'capture-kit', count: 10 } : null)
-            : view.stats.wins > 0 ? { kind: 'craft', recipeId: 'portal-compound', count: 5 } : null
+          : skill === 'Crafting' ? (have('capture-kit') < 10 || options.departing ? { kind: 'craft', recipeId: 'capture-kit', count: options.departing ? null : 10 } : null)
+            : view.stats.wins > 0 ? { kind: 'craft', recipeId: 'portal-compound', count: options.departing ? null : 5 } : null
     if (!order) continue
     assignments.push({ type: 'startActivity', workerId: bud.id, order })
     decide('assignment', `${SPECIES[bud.speciesId].name} to ${skill}: ${target(order)}`)
@@ -151,11 +153,12 @@ export function journeyActions(view: PlayerView, _memory: JourneyMemory = {}): J
     const current = upgrades[upgrade]
     if (current >= definition.maxLevel || (upgrade === 'worker' && view.stats.catches === 0)) continue
     const times = current + 1
-    const items = Object.entries(definition.items).map(([item, quantity]) => [item, quantity * times] as const)
-    if (level(definition.skill) < definition.level + current || coins < definition.coins * times || items.some(([item, quantity]) => have(item) < quantity)) continue
+    const need = upgradeRequirement(definition, current)
+    const items = Object.entries(need.items)
+    if (level(definition.skill) < need.level || coins < need.coins || items.some(([item, quantity]) => have(item) < quantity)) continue
     purchases.push({ type: 'buyUpgrade', upgrade })
     decide('upgrade', `${definition.name} level ${times}`)
-    coins -= definition.coins * times
+    coins -= need.coins
     for (const [item, quantity] of items) inventory[item] -= quantity
     upgrades[upgrade] = times
   }
@@ -165,11 +168,12 @@ export function journeyActions(view: PlayerView, _memory: JourneyMemory = {}): J
     const current = upgrades.worker
     const definition = UPGRADES.worker
     if (view.stats.catches === 0 || current >= definition.maxLevel || coins < definition.coins * (current + 1)) return 'done'
-    for (const [item, quantity] of Object.entries(definition.items)) {
-      const step = obtain(item, quantity * (current + 1))
+    const need = upgradeRequirement(definition, current)
+    for (const [item, quantity] of Object.entries(need.items)) {
+      const step = obtain(item, quantity)
       if (step !== 'done') return step
     }
-    return level(definition.skill) < definition.level + current ? train(definition.skill, 1) : 'done'
+    return level(definition.skill) < need.level ? train(definition.skill, 1) : 'done'
   }
   const needs: readonly (() => Step)[] = [
     () => have(kit) < 1 ? obtain(kit, view.stats.catches === 0 ? 1 : kit === 'capture-kit' ? 3 : 1) : 'done',
@@ -182,6 +186,9 @@ export function journeyActions(view: PlayerView, _memory: JourneyMemory = {}): J
     const step = need()
     if (step && step !== 'done') { wanted = step; break }
   }
+  // Leaving: keep a gather going, otherwise keep battling the target zone, so the Tender is never idle while away.
+  if (options.departing && wanted.kind === 'gather') wanted = { kind: 'gather', nodeId: wanted.nodeId }
+  else if (options.departing && wanted.count !== undefined) wanted = { kind: 'battle', zoneId: zone }
   const restart = stopTender || !tender || tender.status === 'complete'
     || tender.order.kind !== wanted.kind || target(tender.order) !== target(wanted)
 

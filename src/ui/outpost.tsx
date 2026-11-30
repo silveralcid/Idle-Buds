@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import { CAPTURE_ITEMS, FOOD_DURATION, GEAR_DEFINITIONS, ITEM_DEFINITIONS, UPGRADES, ZONES } from '../data/index.ts'
 import { activityAssigned } from '../game/breeding.ts'
-import { canReceiveGear, inventoryCapacity, inventorySlotsUsed, levelForXp, workerCapacity } from '../game/progression.ts'
+import { canReceiveGear, inventoryCapacity, inventorySlotsUsed, levelForXp, upgradeRequirement, workerCapacity } from '../game/progression.ts'
 import { TENDER_ID } from '../game/limits.ts'
 import type { AdvanceSummary, Gear, GearSlot, PlayerView, Upgrade } from '../game/types.ts'
 import { Amounts, Empty } from './shared.tsx'
@@ -130,10 +130,7 @@ export function InventoryPanel(props: GamePanelProps) {
       <div className="grid">{(Object.entries(UPGRADES) as [Upgrade, typeof UPGRADES[Upgrade]][]).map(([id, upgrade]) => {
         if (id === 'remote') return null
         const rank = state.upgrades[id]
-        const multiplier = rank + 1
-        const items = Object.fromEntries(Object.entries(upgrade.items).map(([itemId, amount]) => [itemId, amount * multiplier]))
-        const coins = upgrade.coins * multiplier
-        const requiredLevel = upgrade.level + rank
+        const { level: requiredLevel, coins, items } = upgradeRequirement(upgrade, rank)
         const earned = id !== 'worker' || state.stats.catches > 0
         const available = earned && levelForXp(state.xp[upgrade.skill]) >= requiredLevel && state.coins >= coins && Object.entries(items).every(([itemId, amount]) => (state.inventory[itemId] ?? 0) >= amount)
         return <article key={id} className="surface stack">

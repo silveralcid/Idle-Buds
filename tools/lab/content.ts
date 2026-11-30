@@ -86,7 +86,8 @@ export function validateContent(catalog: Catalog = currentCatalog) {
   for (const id of Object.keys(catalog.zones)) check(reachableZones.has(id), 'unreachable_zone', `zones.${id}`, 'No prerequisite chain reaches an initially available zone.')
   for (const [id, upgrade] of Object.entries(catalog.upgrades)) {
     if (id === 'remote') continue // Retired definition retained for legacy-save compatibility.
-    check(positive(upgrade.maxLevel) && positive(upgrade.level) && positive(upgrade.coins), 'invalid_upgrade', `upgrades.${id}`, 'Upgrade values must be positive integers.')
+    check(positive(upgrade.maxLevel) && positive(upgrade.coins), 'invalid_upgrade', `upgrades.${id}`, 'Upgrade values must be positive integers.')
+    check(upgrade.levels.length === upgrade.maxLevel && upgrade.levels.every(positive) && upgrade.levels.every((value, index, all) => index === 0 || value > all[index - 1]), 'invalid_upgrade_levels', `upgrades.${id}.levels`, 'Upgrade needs one increasing positive skill level per rank.')
     for (const [input, quantity] of Object.entries(upgrade.items)) {
       item(input, `upgrades.${id}.items`)
       consumed.add(input)

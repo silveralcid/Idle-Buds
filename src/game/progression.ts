@@ -1,22 +1,22 @@
-import { PRODUCTION_SKILLS, ZONES } from '../data/catalog.ts'
+import { PRODUCTION_SKILLS, ZONES, type UpgradeDefinition } from '../data/catalog.ts'
 import { MAX_COINS, requireRule } from './limits.ts'
 import type { GameState, Gear, PlayerView, Skill, ZoneId } from './types.ts'
 
-export const MAX_XP = 1_000_000
+import { budLevelForXp, levelForXp, MAX_XP } from './xp-curve.ts'
+
+export { budLevelForXp, levelForXp, MAX_XP }
 const BASE_STORAGE = 24
 
-function levelForTrack(xp: number, factor: number): number {
-  let level = 1
-  while (level < 99 && xp >= factor * level * (level + 1)) level += 1
-  return level
-}
-
-export function levelForXp(xp: number): number {
-  return levelForTrack(xp, 8)
-}
-
-export function budLevelForXp(xp: number): number {
-  return levelForTrack(xp, 10)
+/** The single owner of an upgrade rank's skill level, coin and item requirement. */
+export function upgradeRequirement(upgrade: UpgradeDefinition, currentRank: number): {
+  level: number; coins: number; items: Record<string, number>
+} {
+  const multiplier = currentRank + 1
+  return {
+    level: upgrade.levels[Math.min(currentRank, upgrade.levels.length - 1)],
+    coins: upgrade.coins * multiplier,
+    items: Object.fromEntries(Object.entries(upgrade.items).map(([id, quantity]) => [id, quantity * multiplier])),
+  }
 }
 
 /** Shared slots. Quantities within an existing item stack do not use slots. */
