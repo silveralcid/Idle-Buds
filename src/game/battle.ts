@@ -8,6 +8,8 @@ export const MAX_BATTLE_ROUNDS = 30
 const MAX_UNIT_STAT = 100
 /** Command aura rate for battle rules version 2 (candidate C1). Only the experiments harness overrides it, per call. */
 export const COMMAND_AURA = 0.15
+/** Support volley rate for battle rules version 2 (candidate S1). Only the experiments harness overrides it, per call. */
+export const SUPPORT_VOLLEY = 0.25
 
 export function getLoadout(state: PlayerView): { weapon?: Gear; armor?: Gear; discipline: CombatSkill; support: boolean } {
   const weapon = state.equipment.find((gear) => gear.id === state.loadout.weapon)
@@ -80,13 +82,15 @@ interface Fighter extends BattleUnit {
 }
 
 export function resolveBattle(
-  left: BattleTeam, right: BattleTeam, seed: string, options: { effects?: boolean; aura?: number } = {},
+  left: BattleTeam, right: BattleTeam, seed: string, options: { effects?: boolean; aura?: number; volley?: number } = {},
 ): BattleResult {
   const random = sourceFor(seed, 'battle', RULES_VERSION)
   const events: BattleEvent[] = []
   const effects = options.effects !== false
   const aura = options.aura ?? COMMAND_AURA
   requireRule(Number.isFinite(aura) && aura >= 0, 'Invalid command aura.')
+  const volley = options.volley ?? SUPPORT_VOLLEY
+  requireRule(Number.isFinite(volley) && volley >= 0, 'Invalid support volley.')
   function fighters(team: BattleTeam, side: string): Fighter[] {
     const units = [...team.buds, team.commander]
     requireRule(team.buds.length <= 5 && new Set(units.map((unit) => unit.id)).size === units.length, 'Invalid battle formation.')
@@ -136,7 +140,28 @@ export function resolveBattle(
     // One seeded, side-agnostic initiative draw per round. A unit defeated by the first strike never strikes back.
     const first = random.quick() < 0.5 ? 0 : 1
     const order = [first, 1 - first]
+
+    // Support volley: Buds behind the frontline (never the commander) hit the enemy frontliner before the exchange.
+    // It ignores and keeps Guard and Strike and draws no random number. A kill ends that side's volley and the pair's exchange.
+    let volleyKill = false
     for (const index of order) {
+      const target = actors[1 - index]
+      if (actors[index].hp <= 0 || target.hp <= 0) continue
+      for (const supporter of teams[index]) {
+        if (supporter === actors[index] || supporter.id === commanders[index].id || supporter.hp <= 0) continue
+        const damage = Math.max(1, Math.floor(supporter.attack * volley))
+        target.hp -= damage
+        events.push({ type: 'hit', round, actor: supporter.id, target: target.id, amount: damage, health: Math.max(0, target.hp), effect: 'Volley', text: `${supporter.name} volleys ${damage} damage at ${target.name}.` })
+        if (target.hp <= 0) {
+          teams[1 - index].shift()
+          events.push({ type: 'defeat', round, actor: target.id, text: `${target.name} is defeated.` })
+          volleyKill = true
+          break
+        }
+      }
+    }
+
+    for (const index of volleyKill ? [] : order) {
       const actor = actors[index]
       const target = actors[1 - index]
       const damage = Math.max(0, actor.attack + actor.strike - target.shield)

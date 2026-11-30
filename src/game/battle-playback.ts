@@ -30,7 +30,8 @@ export function battleFrame(result: BattleResult, eventCount: number): PlaybackF
     const target = event.target ? byId.get(event.target) : undefined
     if (event.type === 'hit' && target) {
       target.hp = event.health ?? Math.max(0, target.hp - (event.amount ?? 0))
-      target.shield = 0
+      // A support volley neither consumes nor triggers Guard.
+      if (event.effect !== 'Volley') target.shield = 0
     } else if (event.type === 'ability' && event.effect === 'Mend' && target) {
       target.hp = event.health ?? Math.min(target.health, target.hp + (event.amount ?? 0))
     } else if (event.type === 'ability' && event.effect === 'Guard' && actor) {

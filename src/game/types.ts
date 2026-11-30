@@ -9,7 +9,7 @@ export type IVs = Record<'attack' | 'health' | 'gather' | 'craft', number>
 export type Trait = 'Stalwart' | 'Keen' | 'Diligent' | 'Precise'
 export type Technique = 'Guard' | 'Strike' | 'Mend'
 /** Battle ability effects: techniques plus the version-2 Command aura. */
-export type BattleEffect = Technique | 'Command'
+export type BattleEffect = Technique | 'Command' | 'Volley'
 export type Sex = 'Female' | 'Male' | 'Asexual'
 export type Upgrade = 'tool' | 'worker' | 'storage' | 'remote'
 export type GearSlot = 'weapon' | 'armor'

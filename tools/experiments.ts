@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { performance } from 'node:perf_hooks'
 import { writeFile, mkdir } from 'node:fs/promises'
-import { advance, applyCommand, buildFormation, COMMAND_AURA, createPlayer, MAX_BATTLE_ROUNDS, resolveBattle, RULES_VERSION } from '../src/game/index.ts'
+import { advance, applyCommand, buildFormation, COMMAND_AURA, createPlayer, MAX_BATTLE_ROUNDS, resolveBattle, RULES_VERSION, SUPPORT_VOLLEY } from '../src/game/index.ts'
 import { NODES, SPECIES } from '../src/data/catalog.ts'
 import { addBud, rollGenetics } from '../src/game/breeding.ts'
 import { sourceFor } from '../src/game/random.ts'
@@ -99,10 +99,10 @@ function relativeWinner(result: BattleResult, swap: boolean) {
   return (result.winner === 'left') !== swap ? 'wins' : 'losses'
 }
 
-function checkedBattle(left: BattleTeam, right: BattleTeam, seed: string, effects = true, aura?: number) {
-  const result = resolveBattle(left, right, seed, { effects, aura })
+function checkedBattle(left: BattleTeam, right: BattleTeam, seed: string, effects = true, rules: { aura?: number; volley?: number } = {}) {
+  const result = resolveBattle(left, right, seed, { effects, ...rules })
   assert.ok(result.rounds <= MAX_BATTLE_ROUNDS)
-  assert.deepEqual(resolveBattle(left, right, seed, { effects, aura }), result)
+  assert.deepEqual(resolveBattle(left, right, seed, { effects, ...rules }), result)
   return result
 }
 
@@ -156,7 +156,7 @@ function combat() {
   }
   return {
     note: 'Three prepared styles with three assets each, equal Tender XP and equal ranked strength. Asset acquisition time and market price are uncontrolled. Seeds can change event order while preserving win/loss outcomes. Wins and losses are from the first style’s perspective.',
-    disposition: 'Keep the implemented effects as the playtest variant. These pairings qualify replay and position symmetry under sequential first-strike battle rules; the combat-candidates section compares the Command aura rates. Human play and a larger set of compositions are needed for a balance decision.',
+    disposition: 'Keep the implemented effects as the playtest variant. These pairings qualify replay and position symmetry under sequential first-strike battle rules; the combat-candidates section compares the support-volley rates. Human play and a larger set of compositions are needed for a balance decision.',
     strengths, rows,
   }
 }
@@ -196,7 +196,7 @@ async function production() {
   }
 }
 
-function rankedCoverage(aura?: number) {
+function rankedCoverage(rules: { aura?: number; volley?: number } = {}) {
   const formationCount = 100
   const snapshots = Array.from({ length: formationCount }, (_, index) => {
     const random = sourceFor('ranked-lab', 'formation', index)
@@ -249,8 +249,8 @@ function rankedCoverage(aura?: number) {
     minimumRatio = Math.min(minimumRatio, ratio)
     assert.ok(ratio >= 0.65)
     const seed = `ranked-${challenger.index}`
-    const first = checkedBattle(challenger.team, opponent.team, seed, true, aura)
-    const second = checkedBattle(opponent.team, challenger.team, seed, true, aura)
+    const first = checkedBattle(challenger.team, opponent.team, seed, true, rules)
+    const second = checkedBattle(opponent.team, challenger.team, seed, true, rules)
     nonTerminating += Number(first.rounds >= MAX_BATTLE_ROUNDS && first.winner === 'draw') + Number(second.rounds >= MAX_BATTLE_ROUNDS && second.winner === 'draw')
     const left = relativeWinner(first, false)
     const right = relativeWinner(second, true)
@@ -267,12 +267,14 @@ function rankedCoverage(aura?: number) {
   }
 }
 
-// C01 candidate comparison (battle rules version 2): C1 aura 0.15, C2 aura 0.25. Proxy fixtures, not acquisition cost.
+// C01 redesign comparison (battle rules version 2, aura 0.15): S1 support volley 0.25, S2 support volley 0.5. Proxy fixtures, not acquisition cost.
 function combatCandidates() {
   const styles = combatStyles()
   const entries = Object.entries(styles)
   const mirrorSeeds = 2_000
-  return [0.15, 0.25].map((aura) => {
+  const candidates = [{ candidate: 'S1', aura: 0.15, volley: 0.25 }, { candidate: 'S2', aura: 0.15, volley: 0.5 }]
+  return candidates.map(({ candidate, aura, volley }) => {
+    const rules = { aura, volley }
     const matchups = []
     let nonTerminating = 0
     for (const [index, [firstStyle, first]] of entries.entries()) {
@@ -280,7 +282,7 @@ function combatCandidates() {
         const share = { firstWins: 0, secondWins: 0, draws: 0 }
         for (let seed = 0; seed < 100; seed += 1) {
           for (const swap of [false, true]) {
-            const result = swap ? checkedBattle(second, first, `combat-${seed}`, true, aura) : checkedBattle(first, second, `combat-${seed}`, true, aura)
+            const result = swap ? checkedBattle(second, first, `combat-${seed}`, true, rules) : checkedBattle(first, second, `combat-${seed}`, true, rules)
             nonTerminating += Number(result.rounds >= MAX_BATTLE_ROUNDS && result.winner === 'draw')
             const outcome = relativeWinner(result, swap)
             share[outcome === 'wins' ? 'firstWins' : outcome === 'losses' ? 'secondWins' : 'draws'] += 1
@@ -289,13 +291,13 @@ function combatCandidates() {
         matchups.push({ firstStyle, secondStyle, battles: 200, firstWinShare: share.firstWins / 200, secondWinShare: share.secondWins / 200, drawShare: share.draws / 200 })
       }
     }
-    const ranked = rankedCoverage(aura)
+    const ranked = rankedCoverage(rules)
     const mirror = entries.map(([style, team]) => {
       let leftWins = 0
       let rightWins = 0
       let draws = 0
       for (let seed = 0; seed < mirrorSeeds; seed += 1) {
-        const result = checkedBattle(team, structuredClone(team), `mirror-${seed}`, true, aura)
+        const result = checkedBattle(team, structuredClone(team), `mirror-${seed}`, true, rules)
         nonTerminating += Number(result.rounds >= MAX_BATTLE_ROUNDS && result.winner === 'draw')
         if (result.winner === 'left') leftWins += 1
         else if (result.winner === 'right') rightWins += 1
@@ -304,7 +306,7 @@ function combatCandidates() {
       return { style, seeds: mirrorSeeds, leftWinShare: leftWins / mirrorSeeds, rightWinShare: rightWins / mirrorSeeds, drawShare: draws / mirrorSeeds }
     })
     nonTerminating += ranked.nonTerminating
-    return { candidate: aura === 0.15 ? 'C1' : 'C2', aura, defaultAura: COMMAND_AURA, matchups, rankedDrawRate: ranked.drawRate, rankedBattles: ranked.matched, mirror, nonTerminating }
+    return { candidate, aura, volley, defaultAura: COMMAND_AURA, defaultVolley: SUPPORT_VOLLEY, matchups, rankedDrawRate: ranked.drawRate, rankedBattles: ranked.matched, mirror, nonTerminating }
   })
 }
 

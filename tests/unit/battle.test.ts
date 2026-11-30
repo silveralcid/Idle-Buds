@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { advance, applyCommand, battleRoster, buildFormation, COMMAND_AURA, createPlayer, MAX_BATTLE_ROUNDS, resolveBattle, RULES_VERSION } from '../../src/game/index.ts'
+import { advance, applyCommand, battleRoster, buildFormation, COMMAND_AURA, createPlayer, MAX_BATTLE_ROUNDS, resolveBattle, RULES_VERSION, SUPPORT_VOLLEY } from '../../src/game/index.ts'
 import { SPECIES, ZONES } from '../../src/data/catalog.ts'
 import { addBud } from '../../src/game/breeding.ts'
 import type { BattleTeam, BattleUnit, GameState } from '../../src/game/types.ts'
@@ -173,7 +173,8 @@ describe('the shared battle engine', () => {
     expect(stalled).toMatchObject({ winner: 'draw', rounds: MAX_BATTLE_ROUNDS })
     expect(stalled.events.at(-1)).toMatchObject({ type: 'end', round: MAX_BATTLE_ROUNDS })
     const armyOfZero = { buds: [unit('b', 0, 5), unit('c', 0, 5)], commander: unit('captain', 0, 5) }
-    expect(resolveBattle(armyOfZero, structuredClone(armyOfZero), 'stalled-army')).toMatchObject({ winner: 'draw', rounds: MAX_BATTLE_ROUNDS })
+    // A zero-attack army is no longer a stall: each supporting Bud still volleys for at least one.
+    expect(resolveBattle(armyOfZero, structuredClone(armyOfZero), 'stalled-army').rounds).toBeLessThanOrEqual(MAX_BATTLE_ROUNDS)
     for (let index = 0; index < 100; index += 1) {
       const team = { buds: [unit('b', 1, 100)], commander: unit('tender', 1, 100) }
       expect(resolveBattle(team, structuredClone(team), `cap-${index}`).rounds).toBeLessThanOrEqual(MAX_BATTLE_ROUNDS)
@@ -209,6 +210,125 @@ describe('the shared battle engine', () => {
     expect(after.xp.Vitality).toBe(6)
     expect(after.lastEncounter?.battle.initial?.left).toEqual(startingTeam)
     expect(after.lastEncounter).toMatchObject({ id: 'encounter-1', completedAt: 12_000 })
+  })
+})
+
+describe('the support volley', () => {
+  const captain = (attack = 0, health = 50) => unit('captain', attack, health)
+  const volleys = (result: ReturnType<typeof resolveBattle>) => result.events.filter((event) => event.effect === 'Volley')
+
+  it('is a single exported rate and rejects invalid overrides', () => {
+    expect(SUPPORT_VOLLEY).toBe(0.25)
+    const team = { buds: [unit('a', 1, 1), unit('b', 1, 1)], commander: captain() }
+    for (const bad of [-1, Number.NaN, Number.POSITIVE_INFINITY]) {
+      expect(() => resolveBattle(team, duel('w', 1, 1), 'v', { volley: bad })).toThrow('Invalid support volley.')
+    }
+  })
+
+  it('deals max(1, floor(attack x rate)) from each supporting Bud, before the frontline exchange, with authoritative health', () => {
+    const left = { buds: [unit('front', 0, 50), unit('big', 9, 5), unit('small', 2, 5)], commander: captain() }
+    const right = duel('wild', 0, 100)
+    const result = resolveBattle(left, right, 'damage')
+    const round1 = result.events.filter((event) => event.round === 1)
+    const hits = round1.filter((event) => event.effect === 'Volley')
+    expect(hits.map((event) => [event.type, event.actor, event.target, event.amount, event.health])).toEqual([
+      ['hit', 'left:big', 'right:wild', 2, 98], ['hit', 'left:small', 'right:wild', 1, 97],
+    ])
+    expect(hits[0].text).toBe('big volleys 2 damage at wild.')
+    const exchange = round1.findIndex((event) => event.type === 'hit' && event.effect === undefined)
+    expect(round1.findLastIndex((event) => event.effect === 'Volley')).toBeLessThan(exchange)
+    expect(round1.slice(0, 2).every((event) => event.type === 'enter')).toBe(true)
+    // The rate is overridable per call only.
+    expect(volleys(resolveBattle(left, right, 'damage', { volley: 0.5 })).slice(0, 2).map((event) => event.amount)).toEqual([4, 1])
+    expect(volleys(resolveBattle(left, right, 'damage', { volley: 0 })).slice(0, 2).map((event) => event.amount)).toEqual([1, 1])
+  })
+
+  it('never lets the frontliner or the commander volley, identifying the commander by id', () => {
+    const solo = { buds: [unit('front', 9, 50)], commander: captain(9) }
+    expect(volleys(resolveBattle(solo, duel('wild', 1, 100), 'none'))).toHaveLength(0)
+    const left = { buds: [unit('front', 1, 1), unit('back', 8, 40)], commander: unit('tender', 20, 40) }
+    const result = resolveBattle(left, duel('wild', 3, 100), 'tender')
+    expect(volleys(result).length).toBeGreaterThan(0)
+    expect(volleys(result).every((event) => event.actor === 'left:back')).toBe(true)
+  })
+
+  it('ignores Guard and Strike without consuming them', () => {
+    const left = { buds: [{ ...unit('front', 5, 50), technique: 'Strike' as const }, { ...unit('back', 9, 5), technique: 'Strike' as const }], commander: captain() }
+    const right = { buds: [], commander: { ...unit('wild', 0, 100), technique: 'Guard' as const } }
+    for (const seed of ['g1', 'g2', 'g3', 'g4']) {
+      const result = resolveBattle(left, right, seed)
+      const round1 = result.events.filter((event) => event.round === 1)
+      expect(volleys(result).slice(0, 1)).toMatchObject([{ amount: 2, health: 98 }])
+      // Neither the volleying Bud's Strike nor the target's Guard is touched: the front still strikes (5 + 1 - 1 Guard) afterwards.
+      expect(round1.findIndex((event) => event.effect === 'Strike')).toBeGreaterThan(round1.findIndex((event) => event.effect === 'Volley'))
+      expect(round1.filter((event) => event.effect === 'Strike' && event.actor === 'left:back')).toHaveLength(0)
+      expect(round1.find((event) => event.type === 'hit' && event.actor === 'left:front')).toMatchObject({ amount: 5, health: 93 })
+    }
+  })
+
+  it('defeats the enemy frontliner at once, stops that side volley and skips the pair exchange', () => {
+    const left = { buds: [unit('front', 5, 50), unit('a', 9, 5), unit('b', 9, 5)], commander: captain() }
+    const right = { buds: [unit('r1', 30, 2)], commander: unit('wild', 1, 50) }
+    for (const seed of ['k1', 'k2', 'k3']) {
+      const result = resolveBattle(left, right, seed)
+      const round1 = result.events.filter((event) => event.round === 1)
+      expect(round1.map((event) => [event.type, event.actor, event.effect])).toEqual([
+        ['enter', 'left:front', undefined], ['enter', 'right:r1', undefined],
+        ['hit', 'left:a', 'Volley'], ['defeat', 'right:r1', undefined],
+      ])
+      expect(round1[2]).toMatchObject({ amount: 2, health: 0 })
+      expect(result.events.some((event) => event.target === 'left:front' && event.round === 1)).toBe(false)
+      expect(result.events.find((event) => event.round === 2)).toMatchObject({ type: 'enter', actor: 'right:wild' })
+    }
+  })
+
+  it('still lets the other side volley unless its own frontliner was just defeated', () => {
+    const left = { buds: [unit('lf', 0, 50), unit('ls', 9, 5)], commander: captain() }
+    const right = { buds: [unit('rf', 0, 2), unit('rs', 9, 5)], commander: captain() }
+    const orders = new Set<string>()
+    for (let index = 0; index < 40; index += 1) {
+      const round1 = resolveBattle(left, right, `both-${index}`).events.filter((event) => event.round === 1 && event.effect === 'Volley')
+      orders.add(round1.map((event) => event.actor).join())
+    }
+    // Left kills right's 2-health frontliner: right volleys first only if it acts before that kill, otherwise its frontliner is gone.
+    expect([...orders].sort()).toEqual(['left:ls', 'right:rs,left:ls'])
+  })
+
+  it('never volleys for wild PvE teams (one escort in front of the wild commander) and leaves a solo Tender unchanged', () => {
+    const tender = { buds: [], commander: unit('tender', 4, 16) }
+    const wild = { buds: [unit('escort', 6, 8)], commander: unit('wild', 6, 14) }
+    for (const seed of ['w1', 'w2', 'w3']) {
+      expect(volleys(resolveBattle(tender, wild, seed))).toHaveLength(0)
+      expect(volleys(resolveBattle(wild, tender, seed))).toHaveLength(0)
+      expect(resolveBattle(tender, wild, seed)).toEqual(resolveBattle(tender, wild, seed, { volley: 2 }))
+      expect(resolveBattle(tender, duel('w', 3, 9), seed)).toEqual(resolveBattle(tender, duel('w', 3, 9), seed, { volley: 5 }))
+    }
+  })
+
+  it('is deterministic, adds no random draw and terminates within the round cap', () => {
+    const team: BattleTeam = { buds: [unit('a', 3, 9), unit('b', 4, 9), unit('c', 2, 9)], commander: unit('tender', 8, 20) }
+    for (let index = 0; index < 100; index += 1) {
+      const seed = `vt-${index}`
+      const first = resolveBattle(team, structuredClone(team), seed)
+      expect(resolveBattle(team, structuredClone(team), seed)).toEqual(first)
+      expect(first.rounds).toBeLessThanOrEqual(MAX_BATTLE_ROUNDS)
+    }
+    // Initiative is the only draw: the first-striker sequence is identical whatever the volley rate.
+    const strikers = (volley: number) => resolveBattle(duel('a', 1, 100), duel('b', 1, 100), 'draws', { volley }).events.filter((event) => event.type === 'hit').map((event) => event.actor)
+    expect(strikers(0)).toEqual(strikers(5))
+  })
+
+  it('has no side bias for identical three-Bud teams over 2,000 seeds (within 4 sigma)', () => {
+    const team: BattleTeam = { buds: [unit('a', 3, 8), unit('b', 5, 6), unit('c', 4, 7)], commander: unit('tender', 8, 20) }
+    let leftWins = 0
+    let decided = 0
+    for (let index = 0; index < 2_000; index += 1) {
+      const result = resolveBattle(team, structuredClone(team), `vmirror-${index}`)
+      if (result.winner !== 'draw') decided += 1
+      leftWins += Number(result.winner === 'left')
+    }
+    expect(decided).toBeGreaterThan(1_900)
+    expect(Math.abs(leftWins - decided / 2)).toBeLessThanOrEqual(4 * Math.sqrt(decided) / 2)
   })
 })
 

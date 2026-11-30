@@ -133,6 +133,25 @@ describe('recorded battle playback', () => {
     }
   })
 
+  it('replays support volleys as hits and ends on authoritative health, without spending Guard', () => {
+    const left: BattleTeam = { buds: [{ id: 'f', name: 'F', attack: 3, health: 20 }, { id: 'b', name: 'B', attack: 9, health: 6 }], commander: { id: 'cap', name: 'Cap', attack: 5, health: 12 } }
+    const right: BattleTeam = { buds: [{ id: 'g', name: 'G', attack: 2, health: 30, technique: 'Guard' }, { id: 'h', name: 'H', attack: 8, health: 6 }], commander: { id: 'wild', name: 'Wild', attack: 4, health: 10 } }
+    for (const seed of ['v1', 'v2', 'v3', 'v4', 'v5']) {
+      const result = resolveBattle(left, right, seed)
+      expect(result.version).toBe(2)
+      const volley = result.events.findIndex((event) => event.effect === 'Volley')
+      expect(volley).toBeGreaterThan(-1)
+      const hit = result.events[volley]
+      const mid = battleFrame(result, volley + 1)!
+      expect([...mid.left, ...mid.right].find((unit) => unit.id === hit.target)!.hp).toBe(hit.health)
+      expect(mid.event).toBe(hit)
+      // A volley at a braced target leaves its Guard in place until the frontline exchange.
+      const guard = result.events.slice(0, volley).find((event) => event.effect === 'Guard')
+      if (guard) expect([...mid.left, ...mid.right].find((unit) => unit.id === guard.actor)!.shield).toBe(1)
+      finalHealth(result, result.version)
+    }
+  })
+
   it('copies starting snapshots, emits typed effects, and retains authoritative final health', () => {
     const left = team('tender')
     left.commander.ability = 'Mend'
