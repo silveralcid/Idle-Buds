@@ -140,3 +140,36 @@ test('two Tenders breed and hatch, trade, cooperate, and play a blind ranked mat
     await other.close()
   }
 })
+
+test('a Trail Stew crosses the market and is eaten, with store price and after-tax proceeds in the inspector', async ({ page: alpha, browser }, testInfo) => {
+  await fixture()
+  const other = await browser.newContext({ baseURL: testInfo.project.use.baseURL, viewport: alpha.viewportSize() })
+  const beta = await other.newPage()
+  try {
+    await Promise.all([signIn(alpha, 'alpha'), signIn(beta, 'beta')])
+    await alpha.getByRole('link', { name: 'Inventory', exact: true }).click()
+    await alpha.getByRole('button', { name: 'Inspect Trail Stew' }).click()
+    const standing = alpha.getByLabel('Market standing')
+    await expect(standing.getByText(/Store buys at 3 · sells at 19/)).toBeVisible()
+    await expect(standing.getByText(/Listing 1 at 19: you receive 18 after 5% tax/)).toBeVisible()
+
+    await alpha.getByRole('link', { name: 'Market', exact: true }).click()
+    await alpha.getByRole('button', { name: 'Post listing', exact: true }).click()
+    const form = alpha.getByRole('heading', { name: 'Post a sell listing' }).locator('..')
+    await form.getByRole('combobox', { name: 'Supply', exact: true }).selectOption('trail-stew')
+    await form.getByLabel('Price per unit in coins').fill('15')
+    await expect(form.getByText('You receive 14 after tax (5%).')).toBeVisible()
+    await form.getByRole('button', { name: 'Post listing', exact: true }).click()
+
+    await beta.getByRole('link', { name: 'Market', exact: true }).click()
+    const sale = beta.getByRole('article', { name: 'Trail Stew by alpha' })
+    await expect(sale.getByText(/4 below store price \(19\)/)).toBeVisible()
+    await sale.getByRole('button', { name: 'Buy', exact: true }).click()
+    await beta.getByRole('link', { name: 'Inventory', exact: true }).click()
+    await beta.getByRole('button', { name: 'Inspect Trail Stew' }).click()
+    await beta.getByRole('button', { name: 'Eat Trail Stew' }).click()
+    await expect(beta.getByText(/Meal bonus/).first()).toBeVisible()
+  } finally {
+    await other.close()
+  }
+})

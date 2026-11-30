@@ -507,6 +507,65 @@ describe('multiplayer settlements', () => {
     expect(after.coins).toBe(bView.coins - initial.quantity * initial.buyPrice + initial.sellPrice)
     expect((await world(a)).store.find((line) => line.itemId === 'scrap')?.quantity).toBe(2)
   })
+
+  it('applies a retried store purchase and sale once', async () => {
+    const a = await register('alpha', true)
+    const stock = (await world(a)).store.find((line) => line.itemId === 'trail-stew')!
+    const buy = { type: 'store.buy', itemId: 'trail-stew', quantity: 2 } as const
+    const buyId = randomUUID()
+    const bought = await command(a, buy, buyId)
+    expect(bought.state.coins).toBe(1000 - 2 * stock.buyPrice)
+    expect(bought.state.inventory['trail-stew']).toBe(32)
+    expect(await command(a, buy, buyId)).toEqual(bought)
+    expect((await world(a)).store.find((line) => line.itemId === 'trail-stew')?.quantity).toBe(stock.quantity - 2)
+    const sell = { type: 'store.sell', itemId: 'capture-kit', quantity: 3 } as const
+    const sellId = randomUUID()
+    const sold = await command(a, sell, sellId)
+    expect(sold.state.coins).toBe(bought.state.coins + 3 * 3)
+    expect(sold.state.inventory['capture-kit']).toBe(27)
+    expect(await command(a, sell, sellId)).toEqual(sold)
+    expect((await player(a)).state.inventory['capture-kit']).toBe(27)
+    expect((await world(a)).store.find((line) => line.itemId === 'capture-kit')?.quantity).toBe(9)
+  })
+
+  it('returns a listed Bud unchanged, with its experience, when the listing is cancelled', async () => {
+    const cookie = await register('seller', true)
+    const original = (await player(cookie)).state.buds[0]
+    await command(cookie, { type: 'market.list', asset: { kind: 'bud', instanceId: original.id }, quantity: 1, unitPrice: 100 })
+    const [listing] = (await world(cookie)).listings
+    expect(listing.bud).toEqual(original)
+    const cancelled = await command(cookie, { type: 'market.cancel', listingId: listing.id })
+    const returned = cancelled.state.buds.find((bud) => bud.id === original.id)
+    expect(returned).toEqual(original)
+    expect(returned?.xp).toEqual(original.xp)
+    expect(cancelled.state.storageReservations).toEqual({})
+  })
+
+  it('keeps crafted store lines within 0 to 12 and restocks a bought line on the declared cadence', async () => {
+    const cookie = await register('alpha', true)
+    const level = async (itemId: string) => (await world(cookie)).store.find((line) => line.itemId === itemId)!.quantity
+    for (const itemId of ['capture-kit', 'trail-stew']) {
+      expect(await level(itemId)).toBe(6)
+      await command(cookie, { type: 'store.buy', itemId, quantity: 6 })
+      expect(await level(itemId)).toBe(0)
+      expect((await send(cookie, { type: 'store.buy', itemId, quantity: 1 })).statusCode).toBe(409)
+      now += 300_000 * 3
+      expect(await level(itemId)).toBe(3)
+      now += 300_000 * 100
+      expect(await level(itemId)).toBe(6)
+      await command(cookie, { type: 'store.sell', itemId, quantity: 6 })
+      expect(await level(itemId)).toBe(12)
+      expect((await send(cookie, { type: 'store.sell', itemId, quantity: 1 })).statusCode).toBe(409)
+      now += 300_000 * 100
+      expect(await level(itemId)).toBe(12)
+      await command(cookie, { type: 'store.buy', itemId, quantity: 7 })
+      expect(await level(itemId)).toBe(5)
+      now += 299_999
+      expect(await level(itemId)).toBe(5)
+      now += 1
+      expect(await level(itemId)).toBe(6)
+    }
+  })
 })
 
 describe('community and ranked', () => {

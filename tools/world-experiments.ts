@@ -3,14 +3,20 @@ import { randomUUID } from 'node:crypto'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { Pool } from 'pg'
 import { buildApp } from '../server/app.ts'
-import type { WorldCommand, WorldView } from '../server/world-types.ts'
-import { ITEM_DEFINITIONS } from '../src/data/index.ts'
+import { fillTax, MARKET_TAX, STORE } from '../server/market.ts'
+import type { MarketListing, WorldCommand, WorldView } from '../server/world-types.ts'
+import { FOOD_DURATION, ITEM_DEFINITIONS, RECIPES } from '../src/data/catalog.ts'
+import { BREEDING_MS } from '../src/game/breeding.ts'
 import { RULES_VERSION } from '../src/game/index.ts'
 import type { AdvanceSummary, GameCommand, PlayerView } from '../src/game/types.ts'
 import { assertTestDatabase } from './database-guard.ts'
 import { FIXTURE_PASSWORD, progressedFixture } from './fixtures.ts'
 
-const COHORTS = ['empty', 'low', 'active'] as const
+// empty/low/active are the scripted market-flow cohorts; specialize/self are the scripted crafting arms.
+const COHORTS = ['empty', 'low', 'active', 'specialize', 'self'] as const
+const ARMS = ['specialize', 'self'] as const
+const MILESTONES = ['kitCrafted', 'stewEaten', 'tonicBreeding', 'gearEquipped'] as const
+const ROUND_TRIP_ITEMS = ['scrap', 'greens', 'capture-kit', 'trail-stew'] as const
 const ACCOUNT_NAMES = ['alpha', 'beta'] as const
 const DAY_MS = 86_400_000
 const START = Date.parse('2026-11-26T00:00:00Z')
@@ -25,6 +31,7 @@ type Items = Record<string, number>
 interface StateResponse {
   state: PlayerView
   summary: AdvanceSummary
+  message?: string
 }
 
 interface Ledger {
@@ -38,11 +45,31 @@ interface Ledger {
   gatheredItems: Items
   boughtFromNpc: Items
   soldToNpc: Items
+  // Crafting and consumption: recipe outputs and inputs, meals eaten (Eat or keep-fed) and tonics spent in breeding.
+  craftedItems: Items
+  craftInputs: Items
+  gearCrafted: number
+  eaten: Items
+  tonicsUsed: Items
 }
+
+interface Fill { day: number; kind: string; gross: number; tax: number; taxIfCeil: number; taxIfFloor: number }
 
 function addCounts(target: Items, delta: Items) {
   for (const [id, amount] of Object.entries(delta)) target[id] = (target[id] ?? 0) + amount
 }
+
+function inventoryDelta(before: Items, after: Items) {
+  const delta: Items = {}
+  for (const id of new Set([...Object.keys(before), ...Object.keys(after)])) {
+    const change = (after[id] ?? 0) - (before[id] ?? 0)
+    if (change) delta[id] = change
+  }
+  return delta
+}
+
+const maxEffective = (fills: Fill[], key: 'tax' | 'taxIfCeil' | 'taxIfFloor') =>
+  Math.round(Math.max(0, ...fills.map((fill) => fill[key] / fill.gross)) * 10_000) / 10_000
 
 async function runCohort(pool: Pool, cohort: Cohort) {
   // The runner verifies the connected database before entering the cohorts.
@@ -103,7 +130,11 @@ async function runCohort(pool: Pool, cohort: Cohort) {
     gatherCredits: 0, npcBuybackCredits: 0, npcPurchaseCredits: 0,
     marketFills: 0, marketUnits: 0, marketGrossCredits: 0, marketTaxCredits: 0,
     gatheredItems: {}, boughtFromNpc: {}, soldToNpc: {},
+    craftedItems: {}, craftInputs: {}, gearCrafted: 0, eaten: {}, tonicsUsed: {},
   }
+  const fills: Fill[] = []
+  const milestones: Partial<Record<(typeof MILESTONES)[number], number>> = {}
+  const reach = (name: (typeof MILESTONES)[number]) => { milestones[name] ??= day }
 
   async function npc(account: Name, type: 'store.buy' | 'store.sell', itemId: string) {
     const [before, world] = await Promise.all([get<StateResponse>(account, 'state'), get<WorldView>(account, 'world')])
@@ -124,8 +155,141 @@ async function runCohort(pool: Pool, cohort: Cohort) {
     return after.state.coins
   }
 
+  /** One scripted craft run on the Tender. Inputs, output and gear are checked against the inventory before and after. */
+  async function craft(account: Name, recipeId: string, count = 1) {
+    const recipe = RECIPES[recipeId]
+    const before = await get<StateResponse>(account, 'state')
+    now += await runActivity(account, { kind: 'craft', recipeId, count })
+    const after = await get<StateResponse>(account, 'state')
+    const inputs: Items = {}
+    for (const [id, amount] of Object.entries(recipe.inputs)) inputs[id] = amount * count
+    const expected: Items = {}
+    for (const [id, amount] of Object.entries(inputs)) addCounts(expected, { [id]: -amount })
+    if ('itemId' in recipe.output) {
+      const produced = { [recipe.output.itemId]: recipe.output.quantity * count }
+      addCounts(expected, produced)
+      addCounts(ledger.craftedItems, produced)
+    } else {
+      assert.equal(after.state.equipment.length, before.state.equipment.length + count)
+      ledger.gearCrafted += count
+    }
+    assert.deepEqual(inventoryDelta(before.state.inventory, after.state.inventory), expected, `${cohort} day ${day} ${recipeId}`)
+    addCounts(ledger.craftInputs, inputs)
+    return after.state
+  }
+
+  async function eat(account: Name, itemId: string) {
+    const before = await get<StateResponse>(account, 'state')
+    const after = await command(account, { type: 'eat', itemId })
+    assert.equal((after.state.inventory[itemId] ?? 0), (before.state.inventory[itemId] ?? 0) - 1)
+    assert.ok(after.state.foodUntil > now)
+    addCounts(ledger.eaten, { [itemId]: 1 })
+    reach('stewEaten')
+  }
+
+  /** Tonic-enhanced breeding of the account's first two Buds (a compatible pair in the fixture). */
+  async function breedEnhanced(account: Name) {
+    const before = await get<StateResponse>(account, 'state')
+    const [primary, secondary] = before.state.buds
+    await command(account, { type: 'breed', primaryId: primary.id, secondaryId: secondary.id, enhanced: true })
+    now += BREEDING_MS
+    const after = await get<StateResponse>(account, 'state')
+    assert.equal(after.state.eggs.length, before.state.eggs.length + 1)
+    assert.equal(inventoryDelta(before.state.inventory, after.state.inventory)['brood-tonic'], -1)
+    addCounts(ledger.tonicsUsed, { 'brood-tonic': 1 })
+    reach('tonicBreeding')
+  }
+
+  async function equipLast(account: Name) {
+    const { state } = await get<StateResponse>(account, 'state')
+    const gear = state.equipment[state.equipment.length - 1]
+    assert.equal(gear.definitionId, 'scrap-blade')
+    const after = await command(account, { type: 'equip', slot: gear.slot, gearId: gear.id })
+    assert.equal(after.state.loadout[gear.slot], gear.id)
+    reach('gearEquipped')
+  }
+
+  async function openListing(owner: Name) {
+    const { listings } = await get<WorldView>(owner, 'world')
+    const open = listings.filter((listing) => listing.owner === owner && listing.remaining > 0)
+    assert.equal(open.length, 1)
+    return open[0]
+  }
+
+  /** Fills a listing and records its gross and effective tax from the server's own settlement message. */
+  async function fill(taker: Name, listing: MarketListing, quantity: number, kind: string) {
+    const response = await command(taker, { type: 'market.fill', listingId: listing.id, quantity })
+    const settled = /^Trade settled for (\d+) credits, including (\d+) credits in tax\.$/.exec(response.message ?? '')
+    assert.ok(settled, response.message)
+    const gross = Number(settled[1])
+    const tax = Number(settled[2])
+    assert.equal(gross, quantity * listing.unitPrice)
+    assert.equal(tax, fillTax(gross, false))
+    ledger.marketFills += 1
+    ledger.marketUnits += quantity
+    ledger.marketGrossCredits += gross
+    ledger.marketTaxCredits += tax
+    fills.push({ day, kind, gross, tax, taxIfCeil: fillTax(gross, false, 'ceil'), taxIfFloor: fillTax(gross, false, 'floor') })
+  }
+
+  const list = (account: Name, asset: Extract<WorldCommand, { type: 'market.list' }>['asset'], unitPrice: number) =>
+    command(account, { type: 'market.list', asset, quantity: 1, unitPrice })
+
+  /** Specialize arm: alpha crafts and sells kits-of-trade (tonic, gear); beta cooks. Demand is scripted. */
+  async function specialize() {
+    if (day === 1) {
+      await command('beta', { type: 'setMealPlan', itemId: 'trail-stew', reserve: 0 })
+      await craft('alpha', 'capture-kit')
+      reach('kitCrafted')
+    }
+    if (day % 10 === 1) await npc('beta', 'store.buy', 'greens')
+    // Beta cooks a Trail Stew daily and sells it; alpha buys it and eats it. Beta also eats via keep-fed.
+    await craft('beta', 'trail-stew')
+    await list('beta', { kind: 'item', itemId: 'trail-stew' }, 5)
+    await fill('alpha', await openListing('beta'), 1, 'stew')
+    await eat('alpha', 'trail-stew')
+    // Cash-settled stew-for-Scrap: beta posts a funded Scrap order and alpha fills it from its mining.
+    if (day % 5 === 2) {
+      await command('beta', { type: 'market.order', itemId: 'scrap', quantity: 5, unitPrice: 5 })
+      await fill('alpha', await openListing('beta'), 5, 'scrap')
+    }
+    if (day === 2) {
+      await craft('alpha', 'brood-tonic')
+      await list('alpha', { kind: 'item', itemId: 'brood-tonic' }, 8)
+      await fill('beta', await openListing('alpha'), 1, 'tonic')
+    }
+    if (day === 3) {
+      await npc('alpha', 'store.buy', 'fiber')
+      const crafted = await craft('alpha', 'scrap-blade')
+      const gear = crafted.equipment[crafted.equipment.length - 1]
+      await list('alpha', { kind: 'gear', instanceId: gear.id }, 40)
+      await fill('beta', await openListing('alpha'), 1, 'gear')
+      await equipLast('beta')
+      await breedEnhanced('beta')
+    }
+  }
+
+  /** Self arm: alpha reaches the same milestones alone, with zero listings. */
+  async function selfSufficient() {
+    if (day === 1) {
+      await craft('alpha', 'capture-kit')
+      reach('kitCrafted')
+    }
+    if (day === 2) {
+      await craft('alpha', 'trail-stew')
+      await craft('alpha', 'brood-tonic')
+      await command('alpha', { type: 'setMealPlan', itemId: 'trail-stew', reserve: 0 })
+    }
+    if (day === 3) {
+      await npc('alpha', 'store.buy', 'fiber')
+      await craft('alpha', 'scrap-blade')
+      await equipLast('alpha')
+      await breedEnhanced('alpha')
+    }
+  }
+
   const days = []
-  const roundTripLosses: number[] = []
+  const roundTripLosses: Record<string, number[]> = {}
   let pendingId: string | undefined
   let minnowRestock: { afterPurchase: number; nextDay: number; elapsedMs: number } | undefined
   let freshStart: { marketListings: number; credits: number; craftedCaptureKits: number } | undefined
@@ -156,6 +320,8 @@ async function runCohort(pool: Pool, cohort: Cohort) {
     const openingItems = Object.fromEntries(Object.keys(ITEM_DEFINITIONS).map((id) => [
       id, (alpha.state.inventory[id] ?? 0) + (beta.state.inventory[id] ?? 0),
     ]))
+    const openingGear = alpha.state.equipment.length + beta.state.equipment.length
+    const openingBuds = alpha.state.buds.length + beta.state.buds.length
     const epoch = now
     let minnowPurchaseTime = now
     for (day = 1; day <= 30; day++) {
@@ -170,21 +336,33 @@ async function runCohort(pool: Pool, cohort: Cohort) {
       ])
       now += Math.max(...gatherTime)
       const gathered = await Promise.all(ACCOUNT_NAMES.map((name) => get<StateResponse>(name, 'state')))
-      assert.equal(gathered[0].summary.items.scrap, 4)
-      assert.equal(gathered[1].summary.items.fiber, 4)
-      for (const { summary } of gathered) {
+      for (const [index, { summary }] of gathered.entries()) {
+        // A keep-fed meal shows as a negative food delta; it adds one unit to each of the two cycles.
+        let meals = 0
+        const gains: Items = {}
+        for (const [id, delta] of Object.entries(summary.items)) {
+          if (delta < 0 && Object.hasOwn(FOOD_DURATION, id)) {
+            meals -= delta
+            addCounts(ledger.eaten, { [id]: -delta })
+          } else gains[id] = delta
+        }
+        assert.ok(meals <= 1)
+        if (meals) reach('stewEaten')
+        assert.equal(summary.items[index === 0 ? 'scrap' : 'fiber'], 2 * (2 + meals))
         assert.equal(summary.cycles, 2)
         assert.equal(summary.coins, 2)
         ledger.gatherCredits += summary.coins
-        addCounts(ledger.gatheredItems, summary.items)
+        addCounts(ledger.gatheredItems, gains)
       }
 
       if (day % 7 === 1) {
-        const before = gathered[0].state.coins
-        await npc('alpha', 'store.buy', 'scrap')
-        const after = await npc('alpha', 'store.sell', 'scrap')
-        assert.ok(after < before)
-        roundTripLosses.push(before - after)
+        for (const itemId of ROUND_TRIP_ITEMS) {
+          const before = (await get<StateResponse>('alpha', 'state')).state.coins
+          await npc('alpha', 'store.buy', itemId)
+          const after = await npc('alpha', 'store.sell', itemId)
+          assert.ok(after < before, `${itemId} round trip must lose credits`)
+          ;(roundTripLosses[itemId] ??= []).push(before - after)
+        }
       }
       if (day % 3 === 0) await npc('beta', 'store.sell', 'fiber')
       if (day === 1) {
@@ -216,19 +394,19 @@ async function runCohort(pool: Pool, cohort: Cohort) {
         assert.equal(listings.length, 1)
         assert.equal(listings[0].remaining, 5)
         assert.equal(listings[0].side, sellListing ? 'sell' : 'buy')
+        assert.equal(listings[0].unitPrice, unitPrice)
         pendingId = listings[0].id
-        await command('beta', { type: 'market.fill', listingId: pendingId, quantity: 3 })
-        ledger.marketFills += 1
-        ledger.marketUnits += 3
-        ledger.marketGrossCredits += 3 * unitPrice
-        ledger.marketTaxCredits += 1
+        await fill('beta', listings[0], 3, 'scripted')
       }
+      if (cohort === 'specialize') await specialize()
+      if (cohort === 'self') await selfSufficient()
 
       const [a, b, world] = await Promise.all([
         get<StateResponse>('alpha', 'state'), get<StateResponse>('beta', 'state'), get<WorldView>('alpha', 'world'),
       ])
       assert.equal(world.listings.length, marketDay ? 1 : 0)
       if (marketDay) assert.equal(world.listings[0].remaining, 2)
+      assert.deepEqual(world.store.map((line) => line.itemId), STORE.map((line) => line.itemId))
       for (const line of world.store) {
         assert.ok(line.quantity >= 0 && line.quantity <= line.maxStock)
         assert.ok(line.buyPrice > line.sellPrice)
@@ -246,9 +424,8 @@ async function runCohort(pool: Pool, cohort: Cohort) {
       let creditEscrow = 0
       const itemEscrow: Items = {}
       for (const listing of world.listings) {
-        assert.equal(listing.asset.kind, 'item')
         if (listing.side === 'buy') creditEscrow += listing.remaining * listing.unitPrice
-        else addCounts(itemEscrow, { [listing.asset.itemId]: listing.remaining })
+        else if (listing.asset.kind === 'item') addCounts(itemEscrow, { [listing.asset.itemId]: listing.remaining })
       }
 
       const walletTotal = a.state.coins + b.state.coins
@@ -256,24 +433,52 @@ async function runCohort(pool: Pool, cohort: Cohort) {
         - ledger.npcPurchaseCredits - ledger.marketTaxCredits
       const creditDelta = walletTotal + creditEscrow - expectedCredits
       assert.equal(creditDelta, 0, `${cohort} day ${day} credit conservation`)
+      // Items: gathering and store flows, plus recipe outputs and inputs, meals eaten and tonics spent.
       const itemTotals = Object.fromEntries(Object.keys(openingItems).map((id) => {
         const actual = (a.state.inventory[id] ?? 0) + (b.state.inventory[id] ?? 0) + (itemEscrow[id] ?? 0)
         const expected = openingItems[id] + (ledger.gatheredItems[id] ?? 0)
           + (ledger.boughtFromNpc[id] ?? 0) - (ledger.soldToNpc[id] ?? 0)
+          + (ledger.craftedItems[id] ?? 0) - (ledger.craftInputs[id] ?? 0)
+          - (ledger.eaten[id] ?? 0) - (ledger.tonicsUsed[id] ?? 0)
         assert.equal(actual, expected, `${cohort} day ${day} ${id} conservation`)
         return [id, actual]
       }))
+      // Gear and Bud instances: totals follow crafting alone and every id is unique across wallets and escrow.
+      const gearIds = [...a.state.equipment, ...b.state.equipment, ...world.listings.flatMap((listing) => listing.gear ?? [])].map((gear) => gear.id)
+      const budIds = [...a.state.buds, ...b.state.buds, ...world.listings.flatMap((listing) => listing.bud ?? [])].map((bud) => bud.id)
+      assert.equal(new Set(gearIds).size, gearIds.length, `${cohort} day ${day} gear ids unique`)
+      assert.equal(new Set(budIds).size, budIds.length, `${cohort} day ${day} Bud ids unique`)
+      assert.equal(gearIds.length, openingGear + ledger.gearCrafted, `${cohort} day ${day} gear conservation`)
+      assert.equal(budIds.length, openingBuds, `${cohort} day ${day} Bud conservation`)
       days.push({
         day, time: new Date(now).toISOString(), wallets: { alpha: a.state.coins, beta: b.state.coins },
         creditEscrow, itemEscrow, totalCredits: walletTotal + creditEscrow, expectedCredits, creditDelta,
+        gear: gearIds.length, buds: budIds.length,
         inventory: { alpha: a.state.inventory, beta: b.state.inventory }, itemTotals,
         npcStock: world.store, market: expectedFills, sourcesAndSinks: structuredClone(ledger),
       })
+    }
+
+    const { rows: [posted] } = await pool.query<{ total: number }>('SELECT count(*)::integer AS total FROM market_listings')
+    const sinks = ledger.npcPurchaseCredits + ledger.marketTaxCredits
+    const sources = ledger.gatherCredits + ledger.npcBuybackCredits
+    const sinkShare = { sinks, sources, share: Math.round(sinks / sources * 10_000) / 10_000, taxCredits: ledger.marketTaxCredits, npcPurchaseCredits: ledger.npcPurchaseCredits }
+    if ((ARMS as readonly string[]).includes(cohort)) {
+      for (const name of MILESTONES) assert.ok(milestones[name], `${cohort} arm never reached ${name}`)
+      if (cohort === 'self') assert.equal(posted.total + ledger.marketFills, 0, 'the self-sufficient arm must post no listings')
+      else assert.ok(ledger.marketFills >= 1, 'the specialize arm must complete at least one fill')
     }
     return {
       cohort,
       opening: { credits: openingCredits, items: openingItems },
       freshStart, minnowRestock, npcRoundTripCreditLosses: roundTripLosses,
+      milestoneDays: milestones, listingsPosted: posted.total, sinkShare,
+      tax: {
+        rounding: MARKET_TAX.rounding, fills,
+        maxEffectiveTax: fills.length
+          ? { actual: maxEffective(fills, 'tax'), ceil: maxEffective(fills, 'taxIfCeil'), floor: maxEffective(fills, 'taxIfFloor') }
+          : null,
+      },
       days, commandLog,
     }
   } finally {
@@ -297,21 +502,33 @@ export async function runWorldExperiments(databaseUrl: string) {
       .map(({ day, totalCredits, creditEscrow, itemEscrow, creditDelta, market, sourcesAndSinks }) => ({
         cohort, day, totalCredits, creditEscrow, itemEscrow, creditDelta, market, sourcesAndSinks,
       })))
+    const arms = results.filter(({ cohort }) => (ARMS as readonly string[]).includes(cohort))
+      .map(({ cohort, milestoneDays, listingsPosted, tax, sinkShare }) => ({
+        arm: cohort, milestoneDays, listingsPosted, fills: tax.fills.length, maxEffectiveTax: tax.maxEffectiveTax, sinkShare,
+      }))
     const limitations = [
       'Two deterministic progressed inventories per cohort. The empty cohort also includes an independent fresh account.',
       'Each pair gathers four primary items per player each day. Fills exchange three units at assigned prices. These are scripted flows.',
-      'The clock advances one day per check-in. Currencies and all catalog resources are conserved daily, including open escrow.',
+      'All demand is scripted. In the specialize arm the buyer, price, quantity and day of every stew, tonic, Scrap and gear trade are fixed by the script; no player chooses to buy, so it shows that the loop closes and conserves, not that anyone wants it.',
+      'The self arm repeats the same milestones on the same days with zero listings; milestone days compare scripted schedules, not player speed.',
+      'Stew-for-Scrap is cash-settled: stew sells for credits and a separate funded order buys Scrap. There is no barter command.',
+      'The clock advances one day per check-in. Currencies, all catalog resources (crafting inputs and outputs, meals eaten, tonics used) and gear and Bud identity are conserved daily, including open escrow.',
+      'Capture Kits are crafted but not consumed in battle, and eggs are not hatched, so battle and hatching outputs are outside the ledger.',
       'Measures fixed-fixture currency flow and liquidity. Market price discovery, long-run inflation, diverse behavior and live equilibrium require playtest data.',
       'Unique-instance races and retries are covered separately by the PostgreSQL integration suite.',
     ]
     await mkdir('.repo-local', { recursive: true })
     await writeFile(OUTPUT, JSON.stringify({
-      postgres: target.version, rulesVersion: RULES_VERSION,
+      postgres: target.version, rulesVersion: RULES_VERSION, taxRounding: MARKET_TAX.rounding,
       runtimeMs: Math.round(performance.now() - startTime),
-      limitations, checkpoints, cohorts: results,
+      limitations, arms, checkpoints, cohorts: results,
     }, null, 2) + '\n')
     console.table(checkpoints.map(({ cohort, day, totalCredits, creditEscrow, creditDelta, market }) => ({
       cohort, day, totalCredits, creditEscrow, creditDelta, ...market,
+    })))
+    console.table(arms.map(({ arm, milestoneDays, listingsPosted, fills, maxEffectiveTax, sinkShare }) => ({
+      arm, ...milestoneDays, listingsPosted, fills, maxTaxActual: maxEffectiveTax?.actual, maxTaxCeil: maxEffectiveTax?.ceil,
+      maxTaxFloor: maxEffectiveTax?.floor, sinkShare: sinkShare.share,
     })))
     console.log(`Daily ledger, inventory, NPC stock and command evidence written to ${OUTPUT}`)
   } finally {
