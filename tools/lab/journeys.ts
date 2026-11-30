@@ -1,6 +1,8 @@
 import { advance, createPlayer, levelForXp, OFFLINE_CAP_MS, publicState } from '../../src/game/index.ts'
 import { activityAssigned } from '../../src/game/breeding.ts'
-import { SKILLS } from '../../src/data/catalog.ts'
+import { itemLabel, RECIPES, SKILLS } from '../../src/data/catalog.ts'
+import { itemSources } from '../../src/data/item-index.ts'
+import { sourceShortfall, unmet, workRequirements } from '../../src/game/requirements.ts'
 import type { GameState, PlayerView } from '../../src/game/types.ts'
 import { DECISION_CATEGORIES, journeyActions } from './journey-policy.ts'
 import type { Decision } from './journey-policy.ts'
@@ -34,6 +36,31 @@ const REACHED: Readonly<Record<Milestone, (view: PlayerView) => boolean>> = {
   firstHatch: view => view.stats.hatched > 0,
 }
 const MILESTONES = Object.keys(REACHED) as Milestone[]
+
+/** G04 gear recipes whose acquisition path is observed (never acted on): when the level is met and when every input has a non-market source. */
+const GEAR_PROBE = ['mirror-sling', 'prism-cleaver', 'glass-carapace', 'tide-recurve', 'basalt-maul', 'tide-shell'] as const
+type GearProbe = { levelMs: number | null; inputsMs: number | null }
+
+/** The first thing between the player and crafting this recipe: its work requirements, then an input with no available source. */
+function gearBottleneck(view: PlayerView, recipeId: string): string {
+  const missing = unmet(workRequirements(view, { kind: 'craft', recipeId }))
+  if (missing) return missing.label
+  for (const [itemId, amount] of Object.entries(RECIPES[recipeId].inputs)) {
+    if ((view.inventory[itemId] ?? 0) >= amount) continue
+    const shortfalls = itemSources(itemId).map(source => sourceShortfall(view, source))
+    if (!shortfalls.some(missing => !missing)) return `${itemLabel(itemId)} via ${shortfalls[0]?.label ?? 'no source'}`
+  }
+  return 'none'
+}
+
+function observeGear(view: PlayerView, probe: Record<string, GearProbe>) {
+  for (const id of GEAR_PROBE) {
+    const record = probe[id]
+    if (record.levelMs === null && levelForXp(view.xp.Crafting) >= RECIPES[id].level) record.levelMs = view.lastAt
+    if (record.inputsMs === null && Object.entries(RECIPES[id].inputs).every(([itemId, amount]) => (view.inventory[itemId] ?? 0) >= amount
+      || itemSources(itemId).some(source => !sourceShortfall(view, source)))) record.inputsMs = view.lastAt
+  }
+}
 
 function slug(text: string): string {
   return text.toLowerCase().replaceAll(/[^a-z0-9]+/g, '-').replaceAll(/^-|-$/g, '').slice(0, 48)
@@ -83,7 +110,7 @@ function playSession(context: ScenarioContext, until: number): number {
 const journeyLimits = { maxActions: 1_500, maxEvents: 400_000, maxSimulatedMs: HORIZON_MS + HOUR, maxWallMs: 120_000 }
 
 const freshJourney: ScenarioDefinition = {
-  id: 'fresh-journey', version: 1, fixtureVersion: 1, policyVersion: 2,
+  id: 'fresh-journey', version: 2, fixtureVersion: 1, policyVersion: 2,
   description: 'A new Tender earns every kit, Bud, zone, gear piece and egg through normal commands and elapsed time, with no prepared fixture.',
   question: 'Does a legal public-view player reach the first kit, catch, worker, zones, gear, breeding and hatch, under frequent or daily returns?',
   variants: ['frequent', 'daily'], limits: journeyLimits,
@@ -93,6 +120,7 @@ const freshJourney: ScenarioDefinition = {
     context.check('initial-state-is-fresh-createPlayer', digest(context.inspect()) === fresh, 'No inventory, Buds, XP, gear, unlocks or upgrades before the first command.')
     const reached = Object.fromEntries(MILESTONES.map(id => [id, null])) as Record<Milestone, number | null>
     const rejections = new Map<string, number>()
+    const gearProbe: Record<string, GearProbe> = Object.fromEntries(GEAR_PROBE.map(id => [id, { levelMs: null, inputsMs: null }]))
     const decisionLog: Decision[] = []
     const decisionCounts: Record<string, number> = Object.fromEntries(DECISION_CATEGORIES.map(category => [category, 0]))
     const reasons = new Map<string, number>()
@@ -105,6 +133,7 @@ const freshJourney: ScenarioDefinition = {
     const observe = () => {
       const view = context.observe()
       for (const id of MILESTONES) if (reached[id] === null && REACHED[id](view)) reached[id] = view.lastAt
+      observeGear(view, gearProbe)
       return view
     }
 
@@ -149,6 +178,11 @@ const freshJourney: ScenarioDefinition = {
     context.metric('final.workerUpgrades', view.upgrades.worker)
     for (const skill of SKILLS) context.metric(`level.${skill}`, levelForXp(view.xp[skill]))
     context.metric('goalReached', MILESTONES.every(id => reached[id] !== null))
+    for (const id of GEAR_PROBE) {
+      context.metric(`gear.${id}.levelMs`, gearProbe[id].levelMs)
+      context.metric(`gear.${id}.inputsMs`, gearProbe[id].inputsMs)
+      context.metric(`gear.${id}.bottleneck`, gearBottleneck(view, id))
+    }
     context.note(`Schedule: a check-in every 30 s for ${SESSION_MS / MINUTE} min, then a ${VISIT_CHECK_INS}-check-in visit every ${RETURN_MS[context.variant] / HOUR} h until ${HORIZON_MS / HOUR} h. Milestone times are observed at check-in granularity (30 s inside visits), not exact event times.`)
     context.note(`Decisions: ${JSON.stringify(decisionLog.slice(0, 20))}`)
     context.note(`Rejected commands (kept in the trace): ${JSON.stringify([...rejections])}`)

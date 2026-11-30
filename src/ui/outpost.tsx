@@ -188,7 +188,10 @@ function GearDetails({ gear, state, disabled, run, inCombat }: GamePanelProps & 
   const eligible = !locked
   const equipped = state.loadout[gear.slot] === gear.id
   const full = equipped && !canReceiveGear(state)
+  const definition = GEAR_DEFINITIONS[gear.definitionId]
+  const role = gear.slot === 'weapon' ? `${definition.skill ?? 'Melee'} weapon` : definition.skill === 'Resonance' ? 'Resonance support armor' : 'Vitality armor'
   return <>
+    <small>{role} · bonus range {definition.minBonus}–{definition.maxBonus} · Techniques: {definition.techniques.join(', ')}</small>
     <dl className="stat-line"><div><dt>{gear.slot === 'weapon' ? 'Attack' : 'Health'}</dt><dd>+{gear.bonus}</dd></div>{gear.technique && <div><dt>Technique</dt><dd>{gear.technique}</dd></div>}</dl>
     {gear.maker && <small>Made by {gear.maker}</small>}
     {locked && <small className="attention">Requires {locked.label}</small>}

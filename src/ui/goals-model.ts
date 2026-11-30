@@ -3,7 +3,7 @@ import { isRedundantNode, itemSources, itemUses } from '../data/item-index.ts'
 import { activityAssigned, breedingPreview } from '../game/breeding.ts'
 import { TENDER_ID } from '../game/limits.ts'
 import { itemCount, levelForXp } from '../game/progression.ts'
-import { techniqueRequirements, unmet, upgradeRequirements, workRequirements, zoneRequirements } from '../game/requirements.ts'
+import { sourceShortfall, techniqueRequirements, unmet, upgradeRequirements, workRequirements, zoneRequirements } from '../game/requirements.ts'
 import type { Requirement } from '../game/requirements.ts'
 import type { PlayerView, ProductionSkill, Upgrade, ZoneId } from '../game/types.ts'
 import { itemName } from './view-model.ts'
@@ -26,7 +26,7 @@ export function sourceViews(state: PlayerView, itemId: string): SourceView[] {
     const node = source.kind === 'node'
     const id = node ? source.nodeId : source.recipeId
     const name = node ? NODES[id].name : RECIPES[id].name
-    const missing = unmet(workRequirements(state, node ? { kind: 'gather', nodeId: id } : { kind: 'craft', recipeId: id }))
+    const missing = sourceShortfall(state, source)
     return { label: `${source.skill} · ${name}`, href: route(source.skill, id), available: !missing, ...missing && { requirement: missing.label } }
   })
   return [...views.sort((left, right) => Number(right.available) - Number(left.available)), { label: 'Market', href: '#market', available: true }]
