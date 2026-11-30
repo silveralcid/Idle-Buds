@@ -7,6 +7,7 @@ import {
 } from '../../src/game/index.ts'
 import { addBud, rollGenetics } from '../../src/game/breeding.ts'
 import { sourceFor } from '../../src/game/random.ts'
+import { xpForLevel } from '../../src/game/xp-curve.ts'
 import type { GameCommand, GameState } from '../../src/game/types.ts'
 
 function apply(state: GameState, command: GameCommand, now = state.lastAt) {
@@ -71,16 +72,18 @@ describe('progression and content', () => {
   it('permanently unlocks a portal through either skill mastery or victories', () => {
     let production = createPlayer('Tester', 0, 'miner')
     expect(() => apply(production, { type: 'unlockZone', zoneId: 'glassreach' })).toThrow('combat or production')
+    production.xp.Mining = xpForLevel(10, 'tender')
     production = apply(production, { type: 'startActivity', order: { kind: 'gather', nodeId: 'earth-scrap', count: 6 } })
     production = apply(production, { type: 'unlockZone', zoneId: 'glassreach' }, 24_000)
     expect(production.stats.wins).toBe(0)
     expect(production.unlockedZones).toEqual(['earth', 'glassreach'])
     production = apply(production, { type: 'travel', zoneId: 'glassreach' })
     expect(production.zoneId).toBe('glassreach')
-    expect(() => apply(production, { type: 'startActivity', order: { kind: 'gather', nodeId: 'glass-resin' } })).toThrow('Woodcutting level 3')
+    expect(() => apply(production, { type: 'startActivity', order: { kind: 'gather', nodeId: 'glass-resin' } })).toThrow('Woodcutting level 10')
     expect(apply(production, { type: 'startActivity', order: { kind: 'gather', nodeId: 'glass-quartz' } }).activities.tender.nextAt).toBe(30_000)
 
     let combat = createPlayer('Tester', 0, 'battler')
+    combat.stats.zoneWins.earth = ZONES.glassreach.access!.wins - 5
     combat = apply(combat, { type: 'startActivity', order: { kind: 'battle', zoneId: 'earth', count: 5 } })
     combat = apply(combat, { type: 'unlockZone', zoneId: 'glassreach' }, 60_000)
     expect(combat.xp.Mining).toBe(0)

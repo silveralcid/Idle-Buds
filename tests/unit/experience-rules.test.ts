@@ -3,6 +3,7 @@ import { ITEM_DEFINITIONS } from '../../src/data/catalog.ts'
 import { activityDuration, orderSkill } from '../../src/game/activities.ts'
 import { addBud } from '../../src/game/breeding.ts'
 import { advance, applyCommand, createPlayer, inventoryCapacity, inventorySlotsUsed, MAX_BUDS, MAX_COINS, SAVE_VERSION } from '../../src/game/index.ts'
+import { xpForLevel } from '../../src/game/xp-curve.ts'
 import { addItems, canReceiveItems, takeItems } from '../../src/game/progression.ts'
 import type { GameCommand, GameState, Gear } from '../../src/game/types.ts'
 
@@ -24,13 +25,15 @@ describe('easy activity control', () => {
     state = apply(state, { type: 'startActivity', order: { kind: 'gather', nodeId: 'earth-fiber' } }, 5_000)
     expect(state.inventory.scrap).toBe(1)
     expect(state.activities.tender.nextAt).toBe(10_000)
-    expect(() => apply(state, { type: 'startActivity', order: { kind: 'gather', nodeId: 'glass-quartz' } })).toThrow('Mining level 3')
+    expect(() => apply(state, { type: 'startActivity', order: { kind: 'gather', nodeId: 'glass-quartz' } })).toThrow('Mining level 10')
     expect(state.activities.tender.order).toEqual({ kind: 'gather', nodeId: 'earth-fiber' })
     expect(advance(state, 10_000).state.inventory).toMatchObject({ scrap: 1, fiber: 1 })
   })
 
   it('automatically unlocks qualifying areas and starts remote work without a travel command', () => {
-    let state = apply(player(), { type: 'startActivity', order: { kind: 'gather', nodeId: 'earth-scrap', count: 6 } })
+    const miner = player()
+    miner.xp.Mining = xpForLevel(10, 'tender')
+    let state = apply(miner, { type: 'startActivity', order: { kind: 'gather', nodeId: 'earth-scrap', count: 6 } })
     state = advance(state, 24_000).state
     expect(state.unlockedZones).toEqual(['earth', 'glassreach'])
     state = apply(state, { type: 'startActivity', order: { kind: 'gather', nodeId: 'glass-quartz' } })
@@ -53,7 +56,7 @@ describe('easy activity control', () => {
   it('lets Tender battle repeatedly while the independent Bud produces, with level affecting speed and not eligibility', () => {
     let state = player()
     const miner = bud(state)
-    state.xp.Mining = 48
+    state.xp.Mining = xpForLevel(10, 'tender')
     state = apply(state, { type: 'startActivity', workerId: miner.id, order: { kind: 'gather', nodeId: 'glass-quartz' } })
     const slow = activityDuration(state, miner.id, state.activities[miner.id].order)
     const leveled = structuredClone(state)

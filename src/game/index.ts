@@ -2,7 +2,8 @@ export type * from './types.ts'
 export { advance, applyCommand, createPlayer, publicState } from './state.ts'
 export { budCombatStats, buildFormation, MAX_BATTLE_ROUNDS, resolveBattle } from './battle.ts'
 export { breedingPreview, BREEDING_MS, INCUBATION_MS, isBudCommitted } from './breeding.ts'
-export { budLevelForXp, inventoryCapacity, inventorySlotsUsed, budSlotsUsed, canReceiveItems, canReceiveGear, levelForXp, workerCapacity } from './progression.ts'
+export { budLevelForXp, inventoryCapacity, inventorySlotsUsed, budSlotsUsed, canReceiveItems, canReceiveGear, levelForXp, workerCapacity, upgradeRequirement } from './progression.ts'
+export { convertXp, MAX_XP, xpForLevel, XP_CURVE_V1, XP_CURVE_V2 } from './xp-curve.ts'
 export {
   LEARN_MIN_LEVEL, MAX_BUDS, MAX_CAPTURE_RULES, MAX_COINS, MAX_EGGS, MAX_ORDER_COUNT, MAX_QUEUE,
   OFFLINE_CAP_MS, RULES_VERSION, SAVE_VERSION, RuleError, TENDER_ID,

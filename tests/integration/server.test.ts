@@ -9,6 +9,7 @@ import type { WorldCommand, WorldView } from '../../server/world-types.ts'
 import { NODES } from '../../src/data/index.ts'
 import { OFFLINE_CAP_MS, resolveBattle, inventorySlotsUsed, SAVE_VERSION } from '../../src/game/index.ts'
 import type { AdvanceSummary, BattleResult, BattleTeam, GameCommand, GameState, PlayerView } from '../../src/game/types.ts'
+import { levelForXp, xpForLevel, XP_CURVE_V1 } from '../../src/game/xp-curve.ts'
 import { FIXTURE_PASSWORD, progressedFixture } from '../../tools/fixtures.ts'
 
 const testUrl = process.env.DATABASE_URL
@@ -193,9 +194,9 @@ describe('durable authority and sessions', () => {
     const craft = { type: 'startActivity', order: { kind: 'gather', nodeId: 'glass-quartz' } } as const
     const rejected = await send(a, craft, id)
     expect(rejected.statusCode, rejected.body).toBe(409)
-    await command(a, { type: 'startActivity', order: { kind: 'gather', nodeId: 'earth-scrap', count: 6 } })
-    now += NODES['earth-scrap'].durationMs * 6
-    expect((await player(a)).state.inventory.scrap).toBe(6)
+    // Glassreach quartz now needs Mining 10, so become eligible by a stored level rather than six gathers.
+    await pool.query(`UPDATE players p SET state = jsonb_set(state, '{xp,Mining}', to_jsonb($2::int)) FROM accounts a WHERE p.account_id = a.id AND a.username = $1`,
+      ['alpha', xpForLevel(10, 'tender')])
     const retried = await send(a, craft, id)
     expect(retried.statusCode).toBe(409)
     expect(retried.json()).toEqual(rejected.json())
@@ -228,6 +229,8 @@ describe('experience save and capacity integrity', () => {
     const cookie = await register('legacy', true)
     const fixture = progressedFixture('legacy', now)
     fixture.version = 1
+    // A genuine v1 save stores XP on the shipped curve: level 5 in every skill.
+    for (const skill of Object.keys(fixture.xp) as (keyof GameState['xp'])[]) fixture.xp[skill] = xpForLevel(5, 'tender', XP_CURVE_V1)
     fixture.upgrades.remote = 1
     Reflect.deleteProperty(fixture, 'pendingRewards')
     Reflect.deleteProperty(fixture, 'storageReservations')
@@ -242,6 +245,9 @@ describe('experience save and capacity integrity', () => {
     expect(migrated.state.inventory['portal-compound']).toBe(32)
     expect(migrated.state.coins).toBe(1045)
     expect(migrated.state.upgrades.remote).toBe(0)
+    // Levels survive the curve change; Mining keeps the Hollowtide node its old level 5 reached.
+    expect(levelForXp(migrated.state.xp.Melee)).toBe(5)
+    expect(levelForXp(migrated.state.xp.Mining)).toBe(22)
     await app.close()
     app = await buildApp({ pool, clock: () => now, allowedOrigin: origin })
     expect((await player(cookie)).state).toEqual(migrated.state)

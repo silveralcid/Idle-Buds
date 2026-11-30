@@ -2,17 +2,19 @@ import { randomUUID } from 'node:crypto'
 import { hash } from 'bcryptjs'
 import type { Pool } from 'pg'
 import { createPlayer } from '../src/game/index.ts'
-import { SPECIES, ITEM_DEFINITIONS, SKILLS } from '../src/data/catalog.ts'
+import { SPECIES, ITEM_DEFINITIONS, PRODUCTION_SKILLS, SKILLS } from '../src/data/catalog.ts'
+import { xpForLevel } from '../src/game/xp-curve.ts'
 import { addBud, rollGenetics } from '../src/game/breeding.ts'
 import { eventRandom } from '../src/game/random.ts'
-import type { GameState } from '../src/game/types.ts'
+import type { GameState, ProductionSkill } from '../src/game/types.ts'
 import { assertTestDatabase } from './database-guard.ts'
 
 export const FIXTURE_PASSWORD = 'Local-playtest-only-2026'
 
 export function progressedFixture(name: string, now: number): GameState {
   const state = createPlayer(name, now, `fixture-${name}`)
-  for (const skill of SKILLS) state.xp[skill] = 240
+  // Midgame: every tier-three recipe and node (production level 25) is open; combat stays at level 6 as before.
+  for (const skill of SKILLS) state.xp[skill] = xpForLevel(PRODUCTION_SKILLS.includes(skill as ProductionSkill) ? 25 : 6, 'tender')
   state.coins = 1_000
   state.unlockedZones = ['earth', 'glassreach', 'hollowtide']
   state.discoveries = ['tide-resonator']

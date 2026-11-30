@@ -39,19 +39,19 @@ function slug(text: string): string {
   return text.toLowerCase().replaceAll(/[^a-z0-9]+/g, '-').replaceAll(/^-|-$/g, '').slice(0, 48)
 }
 
-/** Check-in times: the first session, then a short visit at each scheduled return. */
-function schedule(interval: number): number[] {
-  const times: number[] = []
-  for (let at = 0; at <= SESSION_MS; at += CHECK_IN_MS) times.push(at)
+/** Check-in times: the first session, then a short visit at each scheduled return. The last check-in of each is a departure. */
+function schedule(interval: number): { at: number; departing: boolean }[] {
+  const times: { at: number; departing: boolean }[] = []
+  for (let at = 0; at <= SESSION_MS; at += CHECK_IN_MS) times.push({ at, departing: at + CHECK_IN_MS > SESSION_MS })
   for (let at = interval; at <= HORIZON_MS; at += interval) {
-    for (let visit = 0; visit < VISIT_CHECK_INS; visit += 1) times.push(at + visit * CHECK_IN_MS)
+    for (let visit = 0; visit < VISIT_CHECK_INS; visit += 1) times.push({ at: at + visit * CHECK_IN_MS, departing: visit === VISIT_CHECK_INS - 1 })
   }
   return times
 }
 
 /** One policy check-in: observe, decide from the public view, act through normal commands. */
-function playCheckIn(context: ScenarioContext, rejections: Map<string, number>, decisionLog: Decision[]) {
-  const plan = journeyActions(context.observe())
+function playCheckIn(context: ScenarioContext, rejections: Map<string, number>, decisionLog: Decision[], departing = false) {
+  const plan = journeyActions(context.observe(), {}, { departing })
   let accepted = 0
   let rejected = 0
   for (const command of plan.commands) {
@@ -83,7 +83,7 @@ function playSession(context: ScenarioContext, until: number): number {
 const journeyLimits = { maxActions: 1_500, maxEvents: 400_000, maxSimulatedMs: HORIZON_MS + HOUR, maxWallMs: 120_000 }
 
 const freshJourney: ScenarioDefinition = {
-  id: 'fresh-journey', version: 1, fixtureVersion: 1, policyVersion: 1,
+  id: 'fresh-journey', version: 1, fixtureVersion: 1, policyVersion: 2,
   description: 'A new Tender earns every kit, Bud, zone, gear piece and egg through normal commands and elapsed time, with no prepared fixture.',
   question: 'Does a legal public-view player reach the first kit, catch, worker, zones, gear, breeding and hatch, under frequent or daily returns?',
   variants: ['frequent', 'daily'], limits: journeyLimits,
@@ -108,7 +108,7 @@ const freshJourney: ScenarioDefinition = {
       return view
     }
 
-    for (const at of schedule(RETURN_MS[context.variant])) {
+    for (const { at, departing } of schedule(RETURN_MS[context.variant])) {
       if (at > 0 && at > context.observe().lastAt) context.advanceTo(at)
       checkIns += 1
       for (const activity of Object.values(observe().activities)) {
@@ -119,7 +119,7 @@ const freshJourney: ScenarioDefinition = {
           if (/missing required inputs/i.test(reason)) inputShortageObservations += 1
         } else if (activity.status === 'complete' || activity.status === 'paused') stoppedWork += 1
       }
-      const result = playCheckIn(context, rejections, decisionLog)
+      const result = playCheckIn(context, rejections, decisionLog, departing)
       actions += result.accepted + result.rejected
       rejectedActions += result.rejected
       for (const decision of result.decisions) decisionCounts[decision.category] += 1

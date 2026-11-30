@@ -80,6 +80,9 @@ export function advance(previous: GameState, now: number, budgetMs = OFFLINE_CAP
   requireRule(now >= previous.lastAt, 'Server time cannot move backward.')
   const cutoff = Math.min(previous.lastAt + budgetMs, now)
   const state = migrateState(previous)
+  // A save-format migration is not earned XP: report XP deltas from the migrated starting point.
+  const startXp = { ...state.xp }
+  const startBudXp = new Map(state.buds.map((bud) => [bud.id, bud.xp]))
   refreshActivities(state, previous.lastAt)
   const stopped: AdvanceSummary['stopped'] = []
   let cycles = 0
@@ -110,13 +113,12 @@ export function advance(previous: GameState, now: number, budgetMs = OFFLINE_CAP
   }
   const xp: AdvanceSummary['xp'] = {}
   for (const skill of SKILLS) {
-    const delta = state.xp[skill] - previous.xp[skill]
+    const delta = state.xp[skill] - startXp[skill]
     if (delta) xp[skill] = delta
   }
   const budXp: AdvanceSummary['budXp'] = {}
-  const previousBudXp = new Map(previous.buds.map((bud) => [bud.id, bud.xp]))
   for (const bud of state.buds) {
-    const delta = bud.xp - (previousBudXp.get(bud.id) ?? 0)
+    const delta = bud.xp - (startBudXp.get(bud.id) ?? 0)
     if (delta) budXp[bud.id] = delta
   }
   return {

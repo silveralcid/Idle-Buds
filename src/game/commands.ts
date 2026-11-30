@@ -2,7 +2,7 @@ import { FOOD_DURATION, GEAR_DEFINITIONS, SPECIES, UPGRADES, ZONES } from '../da
 import { getBud, pauseActivity, queueActivity, resumeActivity, startActivity, stopActivity, travel } from './activities.ts'
 import { activityAssigned, hatchEgg, isBudCommitted, startBreeding } from './breeding.ts'
 import { LEARN_MIN_LEVEL, requireRule, TENDER_ID } from './limits.ts'
-import { budLevelForXp, canReceiveGear, hasItems, levelForXp, spendCoins, takeItems, unlockEligibleZones } from './progression.ts'
+import { budLevelForXp, canReceiveGear, hasItems, levelForXp, spendCoins, takeItems, unlockEligibleZones, upgradeRequirement } from './progression.ts'
 import type { GameCommand, GameState, ZoneId } from './types.ts'
 
 export function unlockZone(state: GameState, zoneId: ZoneId): void {
@@ -34,11 +34,11 @@ export function executeCommand(state: GameState, command: GameCommand, now: numb
       const current = state.upgrades[command.upgrade]
       requireRule(current < upgrade.maxLevel, 'This upgrade is at its limit.')
       requireRule(command.upgrade !== 'worker' || state.stats.catches > 0, 'Earn your first capture to unlock Bud work.')
-      requireRule(levelForXp(state.xp[upgrade.skill]) >= upgrade.level + current, `Requires ${upgrade.skill} level ${upgrade.level + current}.`)
-      const multiplier = current + 1
-      const items = Object.fromEntries(Object.entries(upgrade.items).map(([id, quantity]) => [id, quantity * multiplier]))
+      const need = upgradeRequirement(upgrade, current)
+      requireRule(levelForXp(state.xp[upgrade.skill]) >= need.level, `Requires ${upgrade.skill} level ${need.level}.`)
+      const items = need.items
       requireRule(hasItems(state, items), 'Missing required upgrade materials.')
-      spendCoins(state, upgrade.coins * multiplier)
+      spendCoins(state, need.coins)
       takeItems(state, items)
       state.upgrades[command.upgrade] += 1
       return `${upgrade.name} upgraded.`
