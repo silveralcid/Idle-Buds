@@ -1,4 +1,4 @@
-export const RULES_VERSION = 1
+export const RULES_VERSION = 2
 export const SAVE_VERSION = 3
 export const MAX_COINS = 1_000_000_000
 export const MAX_BUDS = 100

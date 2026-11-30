@@ -8,6 +8,8 @@ export type Tier = 1 | 2 | 3
 export type IVs = Record<'attack' | 'health' | 'gather' | 'craft', number>
 export type Trait = 'Stalwart' | 'Keen' | 'Diligent' | 'Precise'
 export type Technique = 'Guard' | 'Strike' | 'Mend'
+/** Battle ability effects: techniques plus the version-2 Command aura. */
+export type BattleEffect = Technique | 'Command'
 export type Sex = 'Female' | 'Male' | 'Asexual'
 export type Upgrade = 'tool' | 'worker' | 'storage' | 'remote'
 export type GearSlot = 'weapon' | 'armor'
@@ -110,7 +112,7 @@ export interface BattleEvent {
   amount?: number
   /** Authoritative resulting target HP for hits and healing. */
   health?: number
-  effect?: Technique
+  effect?: BattleEffect
   text: string
 }
 

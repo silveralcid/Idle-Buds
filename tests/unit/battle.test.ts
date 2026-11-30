@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { advance, applyCommand, buildFormation, createPlayer, MAX_BATTLE_ROUNDS, resolveBattle } from '../../src/game/index.ts'
+import { advance, applyCommand, battleRoster, buildFormation, COMMAND_AURA, createPlayer, MAX_BATTLE_ROUNDS, resolveBattle, RULES_VERSION } from '../../src/game/index.ts'
+import { SPECIES, ZONES } from '../../src/data/catalog.ts'
 import { addBud } from '../../src/game/breeding.ts'
 import type { BattleTeam, BattleUnit, GameState } from '../../src/game/types.ts'
 
@@ -16,19 +17,95 @@ function battle(state: GameState, at = 0) {
 }
 
 describe('the shared battle engine', () => {
-  it('produces the same ordered replay without mutating snapshots and handles shared defeat', () => {
-    const left = duel('A', 2, 2)
-    const right = duel('B', 2, 2)
+  it('produces the same ordered replay without mutating snapshots', () => {
+    const left = { buds: [unit('bud', 3, 6)], commander: unit('tender', 8, 20) }
+    const right = duel('wild', 4, 9)
+    const snapshot = structuredClone({ left, right })
     const result = resolveBattle(left, right, 'golden')
     expect(result).toEqual(resolveBattle(left, right, 'golden'))
-    expect(result).toMatchObject({ winner: 'draw', rounds: 1 })
-    expect(result.events.map((event) => event.type)).toEqual(['enter', 'enter', 'hit', 'hit', 'defeat', 'defeat', 'end'])
-    expect(left.commander).toEqual(unit('A', 2, 2))
+    expect({ left, right }).toEqual(snapshot)
+    expect(result.initial).toEqual(snapshot)
+    expect(result.version).toBe(RULES_VERSION)
+  })
+
+  it('never ends in a mutual knockout and a defeated unit never strikes back, for both initiative outcomes', () => {
+    const seen = new Set<string>()
+    for (let index = 0; index < 40; index += 1) {
+      const result = resolveBattle(duel('A', 2, 2), duel('B', 2, 2), `ko-${index}`)
+      const firstHit = result.events.find((event) => event.type === 'hit')!
+      seen.add(firstHit.actor!)
+      // The first striker defeats the other immediately: one hit, one defeat, no second hit.
+      expect(result.events.map((event) => event.type)).toEqual(['enter', 'enter', 'hit', 'defeat', 'end'])
+      expect(result.rounds).toBe(1)
+      expect(result.winner).toBe(firstHit.actor === 'left:A' ? 'left' : 'right')
+    }
+    expect([...seen].sort()).toEqual(['left:A', 'right:B'])
+  })
+
+  it('makes the Tender a reserve fighter at half stats when it leads a Bud, with Strike added after halving', () => {
+    expect(battleRoster({ buds: [unit('bud', 3, 6)], commander: unit('tender', 9, 21) }, 'left', 2).map((entry) => [entry.id, entry.attack, entry.health]))
+      .toEqual([['left:bud', 4, 6], ['left:tender', 4, 10]])
+    const solo = duel('tender', 9, 21)
+    expect(battleRoster(solo, 'left', 2)).toEqual([{ ...solo.commander, id: 'left:tender' }])
+    // The floor is one; version-1 stats are untouched.
+    expect(battleRoster({ buds: [unit('bud', 1, 1)], commander: unit('tender', 0, 1) }, 'left', 2)[1]).toMatchObject({ attack: 1, health: 1 })
+    expect(battleRoster({ buds: [unit('bud', 3, 6)], commander: unit('tender', 9, 21) }, 'left', 1).map((entry) => [entry.attack, entry.health]))
+      .toEqual([[3, 6], [9, 21]])
+    // Wild and other non-Tender commanders are never halved and give no aura.
+    for (const id of ['wild', 'escort', 'captain']) {
+      expect(battleRoster({ buds: [unit('bud', 3, 6)], commander: unit(id, 9, 21) }, 'right', 2).map((entry) => [entry.attack, entry.health]))
+        .toEqual([[3, 6], [9, 21]])
+    }
+
+    const left = { buds: [unit('bud', 0, 1)], commander: { ...unit('tender', 8, 20), technique: 'Strike' as const } }
+    const result = resolveBattle(left, duel('wild', 3, 100), 'strike-after-halving')
+    const tenderHits = result.events.filter((event) => event.type === 'hit' && event.actor === 'left:tender')
+    expect(tenderHits.slice(0, 2).map((event) => event.amount)).toEqual([5, 4])
+    expect(result.events.find((event) => event.target === 'left:tender')).toMatchObject({ health: 7 })
+  })
+
+  it('emits one Command ability per Bud of a Tender, capped at the stat limit, from a single exported rate', () => {
+    expect(COMMAND_AURA).toBe(0.15)
+    const left = { buds: [unit('a', 4, 9), unit('b', 98, 9)], commander: unit('tender', 20, 30) }
+    const right = { buds: [unit('w', 5, 9)], commander: unit('wild', 5, 9) }
+    const result = resolveBattle(left, right, 'aura')
+    const commands = result.events.filter((event) => event.effect === 'Command')
+    expect(commands.map((event) => [event.actor, event.target, event.amount, event.round])).toEqual([
+      ['left:tender', 'left:a', 3, 1], ['left:tender', 'left:b', 2, 1],
+    ])
+    expect(result.events.findIndex((event) => event.effect === 'Command')).toBe(0)
+    expect(result.initial?.left.buds[0].attack).toBe(4)
+    const stronger = resolveBattle(left, right, 'aura', { aura: 0.25 })
+    expect(stronger.events.filter((event) => event.effect === 'Command').map((event) => event.amount)).toEqual([5, 2])
+    // Only a Tender-led team gets the aura.
+    const captain = resolveBattle({ buds: left.buds, commander: unit('captain', 20, 30) }, right, 'aura')
+    expect(captain.events.some((event) => event.effect === 'Command')).toBe(false)
+    expect(resolveBattle(duel('tender', 20, 30), right, 'aura').events.some((event) => event.effect === 'Command')).toBe(false)
+    expect(() => resolveBattle(left, right, 'aura', { aura: -1 })).toThrow('Invalid command aura.')
+  })
+
+  it('validates raw input stats before reserve or aura adjustments', () => {
+    expect(() => resolveBattle({ buds: [unit('a', 101, 9)], commander: unit('tender', 4, 16) }, duel('wild', 1, 1), 'x')).toThrow('Invalid battle stats.')
+    expect(() => resolveBattle({ buds: [unit('a', 1, 9)], commander: unit('tender', 4, 0) }, duel('wild', 1, 1), 'x')).toThrow('Invalid battle stats.')
+  })
+
+  it('ends the battle when the Tender is defeated, and a defeated unit never acts again', () => {
+    const left = { buds: [unit('guard', 1, 2)], commander: unit('tender', 2, 4) }
+    const result = resolveBattle(left, duel('wild', 5, 100), 'lifetime')
+    expect(result.winner).toBe('right')
+    const defeats = result.events.filter((event) => event.type === 'defeat')
+    expect(defeats.map((event) => event.actor)).toEqual(['left:guard', 'left:tender'])
+    expect(result.events.at(-2)).toMatchObject({ type: 'defeat', actor: 'left:tender' })
+    expect(result.events.at(-1)?.type).toBe('end')
+    for (const defeat of defeats) {
+      const at = result.events.indexOf(defeat)
+      expect(result.events.slice(at + 1).some((event) => event.actor === defeat.actor)).toBe(false)
+    }
   })
 
   it('protects the commander behind its Buds, supports once, and then enters the frontline', () => {
     const left = { buds: [unit('guard', 1, 5)], commander: { ...unit('commander', 6, 10), ability: 'Mend' as const } }
-    const result = resolveBattle(left, duel('rival', 3, 6), 'commander')
+    const result = resolveBattle(left, duel('rival', 3, 20), 'commander')
     const support = result.events.find((event) => event.actor === 'left:commander' && event.type === 'ability')
     const firstHit = result.events.find((event) => event.type === 'hit' && event.target === 'left:commander')
     const budDefeat = result.events.find((event) => event.type === 'defeat' && event.actor === 'left:guard')
@@ -39,13 +116,82 @@ describe('the shared battle engine', () => {
     expect(result.winner).toBe('left')
   })
 
-  it('terminates stalled fights and allows effects to change deterministic outcomes', () => {
+  it('applies first strike in order and loses the Strike of a unit defeated before it acts', () => {
+    const left = { buds: [], commander: { ...unit('striker', 1, 3), technique: 'Strike' as const } }
+    const right = duel('brute', 3, 3)
+    const orders = new Set<string>()
+    for (let index = 0; index < 40; index += 1) {
+      const result = resolveBattle(left, right, `strike-${index}`)
+      const first = result.events.find((event) => event.type === 'hit')!
+      orders.add(first.actor!)
+      const strikes = result.events.filter((event) => event.effect === 'Strike')
+      if (first.actor === 'right:brute') {
+        // Defeated before acting: its Strike is lost and it never hits.
+        expect(strikes).toHaveLength(0)
+        expect(result.events.filter((event) => event.type === 'hit')).toHaveLength(1)
+        expect(result.rounds).toBe(1)
+      } else {
+        expect(strikes).toHaveLength(1)
+        expect(result.events.indexOf(strikes[0])).toBe(result.events.indexOf(first) - 1)
+        expect(first.amount).toBe(2)
+      }
+      expect(result.winner).toBe('right')
+    }
+    expect(orders.size).toBe(2)
+  })
+
+  it('lets an unarmed solo Tender beat every Earth species under both initiative outcomes', () => {
+    const tender = duel('tender', 4, 16)
+    for (const speciesId of Object.keys(ZONES.earth.encounters)) {
+      const species = SPECIES[speciesId]
+      const wild = { buds: [], commander: { id: 'wild', name: species.name, speciesId, attack: species.attack, health: species.health, affinity: species.affinity, ability: species.ability } }
+      const first = new Set<string>()
+      for (let index = 0; index < 30; index += 1) {
+        const result = resolveBattle(tender, wild, `earth-${index}`)
+        first.add(result.events.find((event) => event.type === 'hit')!.actor!)
+        expect(result.winner, `${speciesId} ${index}`).toBe('left')
+      }
+      expect(first.size).toBe(2)
+    }
+  })
+
+  it('has no side bias for identical teams over 2,000 seeds (within 4 sigma)', () => {
+    const team = { buds: [unit('bud', 3, 8)], commander: unit('tender', 8, 20) }
+    let leftWins = 0
+    let decided = 0
+    for (let index = 0; index < 2_000; index += 1) {
+      const result = resolveBattle(team, structuredClone(team), `mirror-${index}`)
+      if (result.winner !== 'draw') decided += 1
+      leftWins += Number(result.winner === 'left')
+    }
+    expect(decided).toBeGreaterThan(1_900)
+    expect(Math.abs(leftWins - decided / 2)).toBeLessThanOrEqual(4 * Math.sqrt(decided) / 2)
+  })
+
+  it('terminates within the round cap, including a zero-attack stall', () => {
     const stalled = resolveBattle(duel('zero', 0, 2), duel('zero', 0, 2), 'stalled')
     expect(stalled).toMatchObject({ winner: 'draw', rounds: MAX_BATTLE_ROUNDS })
+    expect(stalled.events.at(-1)).toMatchObject({ type: 'end', round: MAX_BATTLE_ROUNDS })
+    const armyOfZero = { buds: [unit('b', 0, 5), unit('c', 0, 5)], commander: unit('captain', 0, 5) }
+    expect(resolveBattle(armyOfZero, structuredClone(armyOfZero), 'stalled-army')).toMatchObject({ winner: 'draw', rounds: MAX_BATTLE_ROUNDS })
+    for (let index = 0; index < 100; index += 1) {
+      const team = { buds: [unit('b', 1, 100)], commander: unit('tender', 1, 100) }
+      expect(resolveBattle(team, structuredClone(team), `cap-${index}`).rounds).toBeLessThanOrEqual(MAX_BATTLE_ROUNDS)
+    }
+  })
+
+  it('allows effects to change deterministic outcomes', () => {
     const left = { buds: [], commander: { ...unit('farmer', 1, 2), technique: 'Strike' as const } }
     const right = duel('rival', 1, 2)
-    expect(resolveBattle(left, right, 'baseline', { effects: false }).winner).toBe('draw')
-    expect(resolveBattle(left, right, 'baseline').winner).toBe('left')
+    let withEffects = 0
+    let without = 0
+    for (let index = 0; index < 60; index += 1) {
+      withEffects += Number(resolveBattle(left, right, `fx-${index}`).winner === 'left')
+      const plain = resolveBattle(left, right, `fx-${index}`, { effects: false })
+      expect(plain.events.some((event) => event.effect === 'Strike')).toBe(false)
+      without += Number(plain.winner === 'left')
+    }
+    expect(withEffects).toBeGreaterThan(without)
   })
 
   it('gives participation XP to all assigned Buds and freezes changes through a running order', () => {

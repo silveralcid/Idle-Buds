@@ -1,6 +1,6 @@
 export type * from './types.ts'
 export { advance, applyCommand, createPlayer, publicState } from './state.ts'
-export { budCombatStats, buildFormation, MAX_BATTLE_ROUNDS, resolveBattle } from './battle.ts'
+export { battleRoster, budCombatStats, buildFormation, COMMAND_AURA, MAX_BATTLE_ROUNDS, resolveBattle } from './battle.ts'
 export { breedingPreview, BREEDING_MS, INCUBATION_MS, isBudCommitted } from './breeding.ts'
 export { budLevelForXp, inventoryCapacity, inventorySlotsUsed, budSlotsUsed, canReceiveItems, canReceiveGear, levelForXp, workerCapacity, upgradeRequirement } from './progression.ts'
 export { convertXp, MAX_XP, xpForLevel, XP_CURVE_V1, XP_CURVE_V2 } from './xp-curve.ts'

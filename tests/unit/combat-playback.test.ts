@@ -1,9 +1,70 @@
 import { describe, expect, it } from 'vitest'
 import { battleFrame } from '../../src/game/battle-playback.ts'
-import { resolveBattle } from '../../src/game/battle.ts'
+import { battleRoster, resolveBattle } from '../../src/game/battle.ts'
 import type { BattleResult, BattleTeam } from '../../src/game/types.ts'
 
 const team = (id: string): BattleTeam => ({ buds: [], commander: { id, name: id, attack: 4, health: 10 } })
+
+/**
+ * A battle rules version 1 result recorded by the shipped version-1 resolver (simultaneous exchange)
+ * before version 2 existed. Saved results and ranked history like this must replay exactly as recorded.
+ */
+const V1_GOLDEN: BattleResult = {
+  version: 1, winner: 'left', rounds: 6,
+  initial: {
+    left: { buds: [{id:'b1',name:'Pebble',attack:5,health:9,ability:'Guard'}, {id:'b2',name:'Sprig',attack:3,health:6}], commander: {id:'tender',name:'Tender',attack:6,health:14,ability:'Mend',technique:'Strike'} },
+    right: { buds: [{id:'w1',name:'Wolf',attack:4,health:8,technique:'Strike'}], commander: {id:'wild',name:'Wild',attack:5,health:12} },
+  },
+  events: [
+    {type:'enter',round:1,actor:'left:b1',text:'Pebble enters the frontline.'},
+    {type:'ability',round:1,actor:'left:b1',effect:'Guard',amount:1,text:'Pebble braces for the first hit.'},
+    {type:'enter',round:1,actor:'right:w1',text:'Wolf enters the frontline.'},
+    {type:'hit',round:1,actor:'left:b1',target:'right:w1',amount:5,health:3,text:'Pebble deals 5 damage to Wolf.'},
+    {type:'ability',round:1,actor:'right:w1',effect:'Strike',amount:1,text:'Wolf uses Strike.'},
+    {type:'hit',round:1,actor:'right:w1',target:'left:b1',amount:4,health:5,text:'Wolf deals 4 damage to Pebble.'},
+    {type:'ability',round:1,actor:'left:tender',target:'left:b1',amount:2,effect:'Mend',health:7,text:'Tender restores 2 health to Pebble.'},
+    {type:'hit',round:2,actor:'right:w1',target:'left:b1',amount:4,health:3,text:'Wolf deals 4 damage to Pebble.'},
+    {type:'hit',round:2,actor:'left:b1',target:'right:w1',amount:5,health:0,text:'Pebble deals 5 damage to Wolf.'},
+    {type:'defeat',round:2,actor:'right:w1',text:'Wolf is defeated.'},
+    {type:'enter',round:3,actor:'right:wild',text:'Wild enters the frontline.'},
+    {type:'hit',round:3,actor:'left:b1',target:'right:wild',amount:5,health:7,text:'Pebble deals 5 damage to Wild.'},
+    {type:'hit',round:3,actor:'right:wild',target:'left:b1',amount:5,health:0,text:'Wild deals 5 damage to Pebble.'},
+    {type:'defeat',round:3,actor:'left:b1',text:'Pebble is defeated.'},
+    {type:'enter',round:4,actor:'left:b2',text:'Sprig enters the frontline.'},
+    {type:'hit',round:4,actor:'right:wild',target:'left:b2',amount:5,health:1,text:'Wild deals 5 damage to Sprig.'},
+    {type:'hit',round:4,actor:'left:b2',target:'right:wild',amount:3,health:4,text:'Sprig deals 3 damage to Wild.'},
+    {type:'hit',round:5,actor:'right:wild',target:'left:b2',amount:5,health:0,text:'Wild deals 5 damage to Sprig.'},
+    {type:'hit',round:5,actor:'left:b2',target:'right:wild',amount:3,health:1,text:'Sprig deals 3 damage to Wild.'},
+    {type:'defeat',round:5,actor:'left:b2',text:'Sprig is defeated.'},
+    {type:'enter',round:6,actor:'left:tender',text:'Tender enters the frontline.'},
+    {type:'hit',round:6,actor:'right:wild',target:'left:tender',amount:5,health:9,text:'Wild deals 5 damage to Tender.'},
+    {type:'ability',round:6,actor:'left:tender',effect:'Strike',amount:1,text:'Tender uses Strike.'},
+    {type:'hit',round:6,actor:'left:tender',target:'right:wild',amount:7,health:0,text:'Tender deals 7 damage to Wild.'},
+    {type:'defeat',round:6,actor:'right:wild',text:'Wild is defeated.'},
+    {type:'end',round:6,text:'Left team wins.'},
+  ],
+}
+
+/** The authoritative final health of each unit: the last recorded health, else the starting health. */
+function authoritativeHealth(result: BattleResult, expectedStart: Map<string, number>): Map<string, number> {
+  const health = new Map(expectedStart)
+  for (const event of result.events) {
+    if (event.target && event.health !== undefined && (event.type === 'hit' || event.effect === 'Mend')) health.set(event.target, event.health)
+    if (event.type === 'defeat' && event.actor) health.set(event.actor, 0)
+  }
+  return health
+}
+
+function finalHealth(result: BattleResult, version: number): void {
+  const frame = battleFrame(result, result.events.length)!
+  const start = new Map<string, number>()
+  for (const side of ['left', 'right'] as const) {
+    for (const unit of battleRoster(result.initial![side], side, version)) start.set(unit.id, unit.health)
+  }
+  const expected = authoritativeHealth(result, start)
+  expect(frame.finished).toBe(true)
+  for (const unit of [...frame.left, ...frame.right]) expect(unit.hp, unit.id).toBe(expected.get(unit.id))
+}
 
 describe('recorded battle playback', () => {
   it('projects recorded damage and healing without re-resolving or mutating the result', () => {
@@ -33,15 +94,43 @@ describe('recorded battle playback', () => {
     expect(result).toEqual(saved)
   })
 
-  it('advances the frontline only at the recorded defeat, preserving shared attacks', () => {
+  it('advances the frontline only at the recorded defeat, with no counter from the defeated unit', () => {
     const left: BattleTeam = { buds: [{ id: 'bud', name: 'Bud', attack: 10, health: 1 }], commander: team('tender').commander }
-    const result = resolveBattle(left, { buds: [], commander: { id: 'wild', name: 'Wild', attack: 1, health: 10 } }, 'shared')
-    const hitIndex = result.events.findIndex((event) => event.type === 'hit' && event.target === 'left:bud')
-    const defeatIndex = result.events.findIndex((event) => event.type === 'defeat' && event.actor === 'left:bud')
-    expect(result.events.filter((event) => event.type === 'hit')).toHaveLength(2)
-    expect(battleFrame(result, hitIndex + 1)?.left.find((unit) => !unit.defeated)?.id).toBe('left:bud')
-    expect(battleFrame(result, defeatIndex + 1)?.left.find((unit) => !unit.defeated)?.id).toBe('left:tender')
-    expect(battleFrame(result, result.events.length)?.right[0].hp).toBe(0)
+    const right: BattleTeam = { buds: [], commander: { id: 'wild', name: 'Wild', attack: 1, health: 20 } }
+    for (const seed of ['a', 'b', 'c', 'd', 'e', 'f']) {
+      const result = resolveBattle(left, right, seed)
+      const hitIndex = result.events.findIndex((event) => event.type === 'hit' && event.target === 'left:bud')
+      const defeatIndex = result.events.findIndex((event) => event.type === 'defeat' && event.actor === 'left:bud')
+      expect(defeatIndex).toBe(hitIndex + 1)
+      expect(battleFrame(result, hitIndex + 1)?.left.find((unit) => !unit.defeated)?.id).toBe('left:bud')
+      expect(battleFrame(result, defeatIndex + 1)?.left.find((unit) => !unit.defeated)?.id).toBe('left:tender')
+      finalHealth(result, result.version)
+    }
+  })
+
+  it('replays a recorded version-1 result exactly with raw stats and ends on authoritative health', () => {
+    const saved = structuredClone(V1_GOLDEN)
+    const frame = battleFrame(V1_GOLDEN, 0)!
+    // Version 1 never halves the Tender or applies the aura.
+    expect(frame.left.map((unit) => [unit.id, unit.attack, unit.health])).toEqual([['left:b1', 5, 9], ['left:b2', 3, 6], ['left:tender', 6, 14]])
+    expect(frame.right.map((unit) => [unit.id, unit.attack, unit.health])).toEqual([['right:w1', 4, 8], ['right:wild', 5, 12]])
+    finalHealth(V1_GOLDEN, 1)
+    expect(battleFrame(V1_GOLDEN, V1_GOLDEN.events.length)?.right.every((unit) => unit.defeated)).toBe(true)
+    expect(V1_GOLDEN).toEqual(saved)
+  })
+
+  it('shows effective stats for version-2 results and ends on their authoritative health', () => {
+    const tender = { id: 'tender', name: 'Tender', attack: 8, health: 21, ability: 'Mend' as const, technique: 'Strike' as const }
+    const left: BattleTeam = { buds: [{ id: 'b1', name: 'B1', attack: 4, health: 9 }, { id: 'b2', name: 'B2', attack: 3, health: 7 }], commander: tender }
+    const right: BattleTeam = { buds: [{ id: 'w1', name: 'W1', attack: 5, health: 10 }], commander: { id: 'wild', name: 'Wild', attack: 6, health: 12 } }
+    for (const seed of ['p', 'q', 'r', 's']) {
+      const result = resolveBattle(left, right, seed)
+      expect(result.version).toBe(2)
+      const start = battleFrame(result, 0)!
+      expect(start.left.map((unit) => [unit.attack, unit.health])).toEqual([[5, 9], [4, 7], [4, 10]])
+      expect(start.right.map((unit) => [unit.attack, unit.health])).toEqual([[5, 10], [6, 12]])
+      finalHealth(result, result.version)
+    }
   })
 
   it('copies starting snapshots, emits typed effects, and retains authoritative final health', () => {

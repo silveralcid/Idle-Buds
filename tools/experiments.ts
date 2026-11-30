@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { performance } from 'node:perf_hooks'
 import { writeFile, mkdir } from 'node:fs/promises'
-import { advance, applyCommand, buildFormation, createPlayer, MAX_BATTLE_ROUNDS, resolveBattle } from '../src/game/index.ts'
+import { advance, applyCommand, buildFormation, COMMAND_AURA, createPlayer, MAX_BATTLE_ROUNDS, resolveBattle, RULES_VERSION } from '../src/game/index.ts'
 import { NODES, SPECIES } from '../src/data/catalog.ts'
 import { addBud, rollGenetics } from '../src/game/breeding.ts'
 import { sourceFor } from '../src/game/random.ts'
@@ -99,14 +99,14 @@ function relativeWinner(result: BattleResult, swap: boolean) {
   return (result.winner === 'left') !== swap ? 'wins' : 'losses'
 }
 
-function checkedBattle(left: BattleTeam, right: BattleTeam, seed: string, effects = true) {
-  const result = resolveBattle(left, right, seed, { effects })
+function checkedBattle(left: BattleTeam, right: BattleTeam, seed: string, effects = true, aura?: number) {
+  const result = resolveBattle(left, right, seed, { effects, aura })
   assert.ok(result.rounds <= MAX_BATTLE_ROUNDS)
-  assert.deepEqual(resolveBattle(left, right, seed, { effects }), result)
+  assert.deepEqual(resolveBattle(left, right, seed, { effects, aura }), result)
   return result
 }
 
-function combat() {
+function combatStyles() {
   const weapon: Gear = { id: 'lab-weapon', definitionId: 'tide-resonator', slot: 'weapon', bonus: 5, technique: 'Strike' }
   const armor: Gear = { id: 'lab-armor', definitionId: 'fiber-vest', slot: 'armor', bonus: 5, technique: 'Guard' }
   const styles = {
@@ -119,6 +119,11 @@ function combat() {
       { speciesId: 'coilbit', attack: 0, health: 3 }, { speciesId: 'pebbleback', attack: 0, health: 6 },
     ], [weapon]),
   }
+  return styles
+}
+
+function combat() {
+  const styles = combatStyles()
   const entries = Object.entries(styles)
   const strengths = Object.fromEntries(entries.map(([name, team]) => [name, teamStrength(team)]))
   assert.equal(new Set(Object.values(strengths)).size, 1)
@@ -151,7 +156,7 @@ function combat() {
   }
   return {
     note: 'Three prepared styles with three assets each, equal Tender XP and equal ranked strength. Asset acquisition time and market price are uncontrolled. Seeds can change event order while preserving win/loss outcomes. Wins and losses are from the first style’s perspective.',
-    disposition: 'Keep the implemented effects as the playtest variant. These pairings qualify replay and position symmetry. Human play and a larger set of compositions are needed for a balance decision.',
+    disposition: 'Keep the implemented effects as the playtest variant. These pairings qualify replay and position symmetry under sequential first-strike battle rules; the combat-candidates section compares the Command aura rates. Human play and a larger set of compositions are needed for a balance decision.',
     strengths, rows,
   }
 }
@@ -191,7 +196,7 @@ async function production() {
   }
 }
 
-function rankedCoverage() {
+function rankedCoverage(aura?: number) {
   const formationCount = 100
   const snapshots = Array.from({ length: formationCount }, (_, index) => {
     const random = sourceFor('ranked-lab', 'formation', index)
@@ -221,6 +226,7 @@ function rankedCoverage() {
   let mostCandidates = 0
   let positionDisagreements = 0
   const results = { wins: 0, losses: 0, draws: 0 }
+  let nonTerminating = 0
   const noMatch = []
   for (const challenger of snapshots) {
     // Same static bands as the server. Real matchmaking also checks blocks,
@@ -243,8 +249,11 @@ function rankedCoverage() {
     minimumRatio = Math.min(minimumRatio, ratio)
     assert.ok(ratio >= 0.65)
     const seed = `ranked-${challenger.index}`
-    const left = relativeWinner(checkedBattle(challenger.team, opponent.team, seed), false)
-    const right = relativeWinner(checkedBattle(opponent.team, challenger.team, seed), true)
+    const first = checkedBattle(challenger.team, opponent.team, seed, true, aura)
+    const second = checkedBattle(opponent.team, challenger.team, seed, true, aura)
+    nonTerminating += Number(first.rounds >= MAX_BATTLE_ROUNDS && first.winner === 'draw') + Number(second.rounds >= MAX_BATTLE_ROUNDS && second.winner === 'draw')
+    const left = relativeWinner(first, false)
+    const right = relativeWinner(second, true)
     results[left] += 1
     positionDisagreements += Number(left !== right)
     matched += 1
@@ -254,19 +263,61 @@ function rankedCoverage() {
     disposition: 'Exercise rated matching during the internal playtest. A varied synthetic denominator with a known isolation case establishes coverage for this fixture only.',
     snapshots: formationCount, matched, noMatch, strengthBySlots, fewestCandidates, mostCandidates,
     smallestSelectedStrengthRatio: Number(minimumRatio.toFixed(3)), positionDisagreements, results,
+    drawRate: matched ? results.draws / matched : 0, nonTerminating,
   }
+}
+
+// C01 candidate comparison (battle rules version 2): C1 aura 0.15, C2 aura 0.25. Proxy fixtures, not acquisition cost.
+function combatCandidates() {
+  const styles = combatStyles()
+  const entries = Object.entries(styles)
+  const mirrorSeeds = 2_000
+  return [0.15, 0.25].map((aura) => {
+    const matchups = []
+    let nonTerminating = 0
+    for (const [index, [firstStyle, first]] of entries.entries()) {
+      for (const [secondStyle, second] of entries.slice(index + 1)) {
+        const share = { firstWins: 0, secondWins: 0, draws: 0 }
+        for (let seed = 0; seed < 100; seed += 1) {
+          for (const swap of [false, true]) {
+            const result = swap ? checkedBattle(second, first, `combat-${seed}`, true, aura) : checkedBattle(first, second, `combat-${seed}`, true, aura)
+            nonTerminating += Number(result.rounds >= MAX_BATTLE_ROUNDS && result.winner === 'draw')
+            const outcome = relativeWinner(result, swap)
+            share[outcome === 'wins' ? 'firstWins' : outcome === 'losses' ? 'secondWins' : 'draws'] += 1
+          }
+        }
+        matchups.push({ firstStyle, secondStyle, battles: 200, firstWinShare: share.firstWins / 200, secondWinShare: share.secondWins / 200, drawShare: share.draws / 200 })
+      }
+    }
+    const ranked = rankedCoverage(aura)
+    const mirror = entries.map(([style, team]) => {
+      let leftWins = 0
+      let rightWins = 0
+      let draws = 0
+      for (let seed = 0; seed < mirrorSeeds; seed += 1) {
+        const result = checkedBattle(team, structuredClone(team), `mirror-${seed}`, true, aura)
+        nonTerminating += Number(result.rounds >= MAX_BATTLE_ROUNDS && result.winner === 'draw')
+        if (result.winner === 'left') leftWins += 1
+        else if (result.winner === 'right') rightWins += 1
+        else draws += 1
+      }
+      return { style, seeds: mirrorSeeds, leftWinShare: leftWins / mirrorSeeds, rightWinShare: rightWins / mirrorSeeds, drawShare: draws / mirrorSeeds }
+    })
+    nonTerminating += ranked.nonTerminating
+    return { candidate: aura === 0.15 ? 'C1' : 'C2', aura, defaultAura: COMMAND_AURA, matchups, rankedDrawRate: ranked.drawRate, rankedBattles: ranked.matched, mirror, nonTerminating }
+  })
 }
 
 const started = performance.now()
 const results = {
-  rulesVersion: 1, onboarding: onboarding(), offline: offline(), combat: combat(), breeding: breeding(),
-  production: await production(), rankedCoverage: rankedCoverage(),
+  rulesVersion: RULES_VERSION, onboarding: onboarding(), offline: offline(), combat: combat(), breeding: breeding(),
+  production: await production(), rankedCoverage: rankedCoverage(), combatCandidates: combatCandidates(),
 }
 await mkdir('.repo-local', { recursive: true })
 await writeFile('.repo-local/experiments.json', JSON.stringify({ ...results, runtimeMs: performance.now() - started }, null, 2) + '\n')
 console.log(JSON.stringify({
   onboarding: { ...results.onboarding, outcomes: undefined },
   offline: results.offline, combat: results.combat, breeding: results.breeding, production: results.production,
-  rankedCoverage: results.rankedCoverage,
+  rankedCoverage: results.rankedCoverage, combatCandidates: results.combatCandidates,
   runtimeMs: Math.round(performance.now() - started),
 }, null, 2))

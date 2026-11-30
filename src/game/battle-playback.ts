@@ -1,3 +1,4 @@
+import { battleRoster } from './battle.ts'
 import type { BattleEvent, BattleResult, BattleTeam, BattleUnit } from './types.ts'
 
 export interface PlaybackUnit extends BattleUnit {
@@ -17,8 +18,8 @@ export interface PlaybackFrame {
 /** Projects a recorded result only. It never resolves combat or grants rewards. */
 export function battleFrame(result: BattleResult, eventCount: number): PlaybackFrame | null {
   if (!result.initial) return null
-  const units = (team: BattleTeam, side: string): PlaybackUnit[] => [...team.buds, team.commander].map((unit, index) => ({
-    ...unit, id: `${side}:${unit.id}`, hp: unit.health, shield: 0, defeated: false, commander: index === team.buds.length,
+  const units = (team: BattleTeam, side: string): PlaybackUnit[] => battleRoster(team, side, result.version).map((unit, index, roster) => ({
+    ...unit, hp: unit.health, shield: 0, defeated: false, commander: index === roster.length - 1,
   }))
   const left = units(result.initial.left, 'left')
   const right = units(result.initial.right, 'right')
