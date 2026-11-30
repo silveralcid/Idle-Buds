@@ -1,18 +1,18 @@
 # Idle Buds agent instructions
 
-Compact shared router for humans, Codex and Claude. Detailed rules have one owner; provider adapters point here.
+Shared router for humans, Codex and Claude. Provider adapters point here; detailed rules have one owner.
 
 ## Start with the actual task
 
-Inspect live Git state and relevant files. Read [START-HERE](START-HERE.md), [authority and scope](docs/design/AUTHORITY.md), and the applicable owner in [docs/INDEX](docs/INDEX.md). For routine tasks, load only the affected sections. `python3 tools/repo.py context --topic implementation` prints paths, not document bodies. Inspect nested instructions before editing a new subtree.
+Inspect live Git state. Read [START-HERE](START-HERE.md), [authority and scope](docs/design/AUTHORITY.md), and the applicable owner in [docs/INDEX](docs/INDEX.md). For routine tasks, load only the affected sections. `python3 tools/repo.py context --topic implementation` prints paths, not document bodies. Inspect nested instructions before editing a new subtree.
 
-The [Constitution](docs/project/CONSTITUTION.md) governs work. The owner's November 26, 2026 instruction explicitly authorizes Blueprint v2 MVP gameplay implementation, local verification and merge to main; see [Current Release Specification](docs/project/CURRENT-RELEASE.md) and authority. This scoped authorization does not assert that BEAT BAES shipped or authorize public deployment, paid services or added release scope.
+The [Constitution](docs/project/CONSTITUTION.md) and later scoped decisions in [authority](docs/design/AUTHORITY.md) govern work. For the owner's November 30 autonomous continuation, use [AUTONOMOUS-ROADMAP](docs/project/AUTONOMOUS-ROADMAP.md), [master issue #6](https://github.com/silveralcid/Idle-Buds/issues/6) and the [Cloud build prompt](docs/prompts/cloud-autonomous-build.md). The [Current Release Specification](docs/project/CURRENT-RELEASE.md) owns the authorized envelope. Earlier Sol/Miyu, no-issues and one-PR instructions describe their historical milestones, not this continuation. No BEAT BAES release or public deployment is implied.
 
 ## Authority
 
-The [Bible](docs/design/design-bible.md) owns current design intent, including provisional decisions and open questions. The [Idea Incubator](docs/design/idea-incubator.md) owns capture, qualification and promotion. Design promotion, release scope, implementation and release are separate decisions. The Current Release Specification owns the authorized MVP envelope; current implementation evidence is recorded separately. Historical research, archive code and art boards are reference material, not requirements. Preserve source attribution and approval status. Apply explicit later decisions over stale checkpoints as described in [authority](docs/design/AUTHORITY.md).
+The [Bible](docs/design/design-bible.md) owns current design intent, including provisional decisions and open questions. The [Idea Incubator](docs/design/idea-incubator.md) owns capture, qualification and promotion. Design promotion, release scope, implementation and release are separate decisions. The Current Release Specification owns the authorized release envelope; current implementation evidence is recorded separately. Historical research, archive code and art boards are reference material, not requirements. Preserve source attribution and approval status. Apply explicit later decisions over stale checkpoints as described in [authority](docs/design/AUTHORITY.md).
 
-The repository is the source of truth. Drive originals are historical backups; ongoing work must not require Drive or upstream checkouts. Never load the whole design/research corpus for a small task.
+The repository is authoritative. Drive originals are historical backups; ongoing work must not require Drive or upstream checkouts. Never load the whole design/research corpus for a small task.
 
 ## Core build philosophies
 
@@ -31,9 +31,9 @@ Use [game lifecycle](docs/game/development-lifecycle.md), [game testing](docs/ga
 
 ## Delivery and quality
 
-Follow [delivery](docs/agents/delivery.md), [code quality](docs/engineering/CODE-QUALITY.md), [testing](docs/engineering/TESTING.md) and [definition of done](docs/agents/definition-of-done.md). Use an isolated branch/worktree, preserve unrelated work, avoid force pushes/history rewrites, and respect protections. The current MVP task has explicit commit/push/merge authorization. Respect branch protections and relevant verification; unrelated merges still require their own authorization.
+Follow [delivery](docs/agents/delivery.md), [code quality](docs/engineering/CODE-QUALITY.md), [testing](docs/engineering/TESTING.md) and [definition of done](docs/agents/definition-of-done.md). Use an isolated branch/worktree, preserve unrelated work, avoid force pushes/history rewrites, and respect protections. Follow current scoped build/test/integration authorization in the roadmap and delivery owner. Respect branch protections, verification and issue dependencies; historical merge permission does not authorize unrelated work.
 
-Run the narrowest useful checks during edits and all relevant registered checks before delivery. [Verification](docs/engineering/VERIFICATION.md) and `.repo/project.json` own the commands. GitHub Actions is disabled by owner direction; do not enable or run hosted workflows without explicit approval. Run verification locally or on the owner's authorized rig. Report exact local results, historical CI, human acceptance and unavailable coverage separately. Null/unrun checks are not passes. Fix concrete failures without weakening acceptance.
+Run the narrowest useful checks during edits and all relevant registered checks before delivery. [Verification](docs/engineering/VERIFICATION.md) and `.repo/project.json` own the commands. GitHub Actions is disabled by owner direction; do not enable or run hosted workflows without explicit approval. Run verification in the authorized Cloud environment, locally or on the owner's rig. Report exact local results, historical CI, human acceptance and unavailable coverage separately. Null/unrun checks are not passes. Fix concrete failures without weakening acceptance.
 
 ## Context, coordination and trust
 

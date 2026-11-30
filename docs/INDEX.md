@@ -4,7 +4,7 @@ One **canonical owner per topic**. This is a pointer table, not a duplicate spec
 
 | Topic | Canonical owner |
 |---|---|
-| Governance and limited current exception | [Constitution](project/CONSTITUTION.md), [authority](design/AUTHORITY.md) |
+| Governance and current scoped authorization | [Constitution](project/CONSTITUTION.md), [authority](design/AUTHORITY.md) |
 | Approved game design and remaining questions | [Game Design Bible](design/design-bible.md) |
 | Captured ideas, qualification and promotions | [Idea Incubator](design/idea-incubator.md) |
 | Historical design decisions and research | [Design history](research/design-history.md) |
@@ -12,7 +12,10 @@ One **canonical owner per topic**. This is a pointer table, not a duplicate spec
 | Source coverage and migration provenance | [Drive migration](migration/google-drive.md), [universal standards](migration/universal-standards.md), [game standards](migration/game-standards.md), [research migration](migration/research.md) |
 | Imported game and engineering research | [Source snapshot and qualifications](research/upstream/README.md) |
 | Project purpose, scope, audience, success criteria | [Project brief](project/BRIEF.md) |
-| Authorized MVP scope and execution | [Current release](project/CURRENT-RELEASE.md), [implementation report](evidence/mvp-implementation-2026-11-26.md), [Miyu handoff](project/MIYU-HANDOFF.md) |
+| Authorized release scope | [Current release](project/CURRENT-RELEASE.md), [authority](design/AUTHORITY.md) |
+| Current autonomous execution and backlog | [Autonomous roadmap](project/AUTONOMOUS-ROADMAP.md), [master issue #6](https://github.com/silveralcid/Idle-Buds/issues/6) |
+| Claude Cloud continuation prompt | [Cloud autonomous build](prompts/cloud-autonomous-build.md) |
+| Historical MVP implementation and handoff | [Implementation report](evidence/mvp-implementation-2026-11-26.md), [Miyu handoff](project/MIYU-HANDOFF.md) |
 | Architectural boundaries and interface owners | [Architecture overview](architecture/OVERVIEW.md) |
 | Shared Codex and Claude operating rules | [AGENTS.md](../AGENTS.md) |
 | Core build philosophies and reuse-first default | [AGENTS.md](../AGENTS.md#core-build-philosophies) |

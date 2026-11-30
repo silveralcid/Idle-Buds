@@ -1,3 +1,5 @@
+> November 30, 2026: the owner authorized repository reconciliation and autonomous gameplay buildout with GitHub tasks and continuous integration. The bounded [current scope](CURRENT-RELEASE.md) and [authority](../design/AUTHORITY.md) record this additional exception. The original Constitution below remains preserved as history; no BEAT BAES release is asserted.
+
 > Canonical Constitution. Original adopted text is preserved below. Later scoped owner authorization is documented in [authority and scope](../design/AUTHORITY.md): November 25 consolidation, followed by November 26 MVP gameplay implementation and merge. Neither is a claim that BEAT BAES has released.
 
 # Game Development Constitution

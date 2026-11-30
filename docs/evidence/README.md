@@ -2,11 +2,17 @@
 
 Keep lightweight, sanitized, dated reports of things people or agents **actually did**. These records do not set requirements or guarantee later behavior. Place artifacts by purpose:
 
-Current game implementation: [Experience MVP, November 26](experience-mvp-2026-11-26.md), building on the [original MVP baseline](mvp-implementation-2026-11-26.md).
+Latest reconciliation: [November 30 repository and evidence reconciliation](audits/reconciliation-2026-11-30.md). This records cleanup, imported findings, corrections and actual checks; it does not imply a new gameplay test run. Current execution belongs to the [autonomous roadmap](../project/AUTONOMOUS-ROADMAP.md) and [master issue #6](https://github.com/silveralcid/Idle-Buds/issues/6).
 
-Current experiment tooling: [API/MCP lab, November 26](experiment-lab-2026-11-26.md), including current production comparisons, protocol/HTTP qualification and replay limits.
+Recorded game implementation: [Experience MVP, November 26](experience-mvp-2026-11-26.md), building on the [original MVP baseline](mvp-implementation-2026-11-26.md). Results apply to their stated sources and environments.
 
-Current repository assessment: [High-ROI audit, November 26](audits/high-roi-audit-2026-11-26.md), including the store storage correction, verified evidence and explicitly deferred work.
+Recorded experiment tooling: [API/MCP lab, November 26](experiment-lab-2026-11-26.md), including production comparisons, protocol/HTTP qualification and replay limits for that source.
+
+Historical exploratory pacing evidence: [content-longevity probe, November 29](content-longevity-probe-2026-11-29.md). One scripted policy reached all three zones and 15 species in about 1.5–1.7 simulated hours across three seeds. Node-22 runs, combined-variant attribution, incomplete migration work and breeding-model limits are explicit; they are not supported-runtime qualification or human retention evidence.
+
+Historical exploratory combat evidence: [combat variant sweep, November 29](combat-variant-sweep-2026-11-29.md). Generated teams showed seed-independent baseline outcomes and a concentration advantage; acquisition paths, comprehensive PvE, supported-runtime checks and human acceptance remain distinct. Current approval and execution are owned elsewhere.
+
+Earlier repository assessment: [High-ROI audit, November 26](audits/high-roi-audit-2026-11-26.md), including the store storage correction, source-specific verification and explicitly deferred work.
 
 - [`tests/`](tests/): unit, integration, end-to-end, regression, and test-suite runs.
 - [`benchmarks/`](benchmarks/): performance measurements with pinned baseline, workload and environment.

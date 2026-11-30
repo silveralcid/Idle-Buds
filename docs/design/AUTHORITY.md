@@ -8,7 +8,19 @@
 4. The [Idea Incubator](idea-incubator.md) owns captured ideas and qualification/promotion history. A recorded promotion applies only to its explicitly approved portion.
 5. The [design history and research log](../research/design-history.md), [art boards](../reference/art/README.md), imported research and [legacy archive](../archive/README.md) provide evidence and references. They do not create product requirements.
 
-The [Current Release Specification](../project/CURRENT-RELEASE.md) records the owner-authorized local/private MVP envelope. Implementation authorization and measured acceptance remain separate: merged code does not establish that every engineering gate has passed.
+The [Current Release Specification](../project/CURRENT-RELEASE.md) records the current local/private gameplay envelope. The [autonomous roadmap](../project/AUTONOMOUS-ROADMAP.md) and linked GitHub issues own execution order and acceptance. Implementation authorization and measured acceptance remain separate: merged code does not establish that every engineering gate has passed.
+
+## Owner-authorized autonomous gameplay buildout (November 30, 2026)
+
+After the usage/ROI audit, Silver requested cleanup, consolidation and reconciliation, as many GitHub tasks as needed, and a prompt for Claude Cloud to work through them with continuous integration, automated buildout and self-testing. The priority is actual player value over hardening/refactoring, with Melvor Idle and Super Auto Pets as functional references and eventual reuse for other idle/clicker games. The requested operating budget is approximately half of the weekly Claude allowance.
+
+This instruction authorizes this repository's reconciliation and issue creation, then scoped gameplay implementation, local/Cloud dependency setup and tests, branches, commits, PRs and routine integration of verified work into `silveralcid/Idle-Buds:main`. The request for continuous, hands-off integration supplies the scoped integration authority; it does not authorize bypassing branch protections or merging unverified unrelated changes. The [current scope](../project/CURRENT-RELEASE.md) makes the broad direction reviewable and bounded. Its numerical/design defaults are implementation judgments selected for this instruction, not claims that the owner individually selected every formula.
+
+The new issue queue replaces the earlier milestone's one-PR/no-issues restriction and the Sol/Miyu-only continuation instruction. Earlier HOLD entries do not require repeated approval for explicitly selected work in the current scope. Choose and test reversible rules within that envelope, update the owning Bible section when behavior changes, and continue the next unblocked issue. Unselected ideas retain their earlier status. Human fun, physical-device results and retention require observed evidence, but missing human feedback does not block engineering work on this queue.
+
+Use original systems/content and the existing React/Fastify/PostgreSQL application and experiment lab. No public deployment, paid services, production account reset, forced loss of earned progress, competitor assets/code import or unrelated project work is included. GitHub Actions remains disabled under the existing owner instruction; continuous verification runs in the authorized Cloud/local environment. A master-template proof follows the integrated game milestone and is limited to a small alternate content fixture, not an engine rewrite. This exception does not assert that BEAT BAES has released.
+
+The [Cloud execution prompt](../prompts/cloud-autonomous-build.md) owns the bounded work loop, budget/checkpoint behavior and reporting. A prompt or issue is not a receipt that Claude or a recurring schedule has started.
 
 ## Owner-authorized experiment lab (November 26, 2026)
 
