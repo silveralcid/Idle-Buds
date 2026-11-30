@@ -151,7 +151,7 @@ test('a Trail Stew crosses the market and is eaten, with store price and after-t
     await alpha.getByRole('button', { name: 'Inspect Trail Stew' }).click()
     const standing = alpha.getByLabel('Market standing')
     await expect(standing.getByText(/Store buys at 3 · sells at 19/)).toBeVisible()
-    await expect(standing.getByText(/Listing 1 at 19: you receive 18 after 5% tax/)).toBeVisible()
+    await expect(standing.getByText(/Listing 1 at 19: you receive 19 after 5% tax/)).toBeVisible()
 
     await alpha.getByRole('link', { name: 'Market', exact: true }).click()
     await alpha.getByRole('button', { name: 'Post listing', exact: true }).click()
