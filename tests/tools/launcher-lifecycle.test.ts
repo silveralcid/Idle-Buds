@@ -1,7 +1,7 @@
 import { spawn } from 'node:child_process'
 import type { ChildProcess } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
-import { mkdtemp, readFile, rm, symlink } from 'node:fs/promises'
+import { chmod, mkdtemp, readFile, rm, symlink } from 'node:fs/promises'
 import { createServer, createConnection } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
@@ -77,6 +77,8 @@ async function forceCleanup(server: ReturnType<typeof processResult> | undefined
 
 async function workspace() {
   const directory = await mkdtemp(join(tmpdir(), 'idle-buds-lifecycle-'))
+  // Match a normal checkout's traversable mode; a root caller's database account must enter it.
+  await chmod(directory, 0o755)
   // Only new disposable directories are used; existing development saves are never touched.
   await symlink(join(root, 'server'), join(directory, 'server'), 'junction')
   await symlink(join(root, 'migrations'), join(directory, 'migrations'), 'junction')

@@ -52,6 +52,23 @@ def config_errors(root: Path) -> list[str]:
             errors.append(f'Command {name}: {exc}')
         if command.get('mutates_external', False) is not False:
             errors.append(f'Command {name}: external mutations are not supported by the verification runner')
+    env = cfg.get('environment')
+    if env is not None:
+        if not isinstance(env, dict):
+            errors.append('project.json: environment must be an object')
+        else:
+            for key in set(env) - {'probes', 'env_presence'}:
+                errors.append(f'project.json: environment has unknown key {key}')
+            probes = env.get('probes', {})
+            if not isinstance(probes, dict):
+                errors.append('project.json: environment.probes must be an object of name to argv')
+            else:
+                for name, argv in probes.items():
+                    if not isinstance(argv, list) or not argv or not all(isinstance(x, str) and x and '\x00' not in x for x in argv):
+                        errors.append(f'Environment probe {name}: argv must be a nonempty string array')
+            names = env.get('env_presence', [])
+            if not isinstance(names, list) or not all(isinstance(x, str) and re.fullmatch(r'[A-Z_][A-Z0-9_]*', x) for x in names):
+                errors.append('project.json: environment.env_presence must be a list of uppercase variable names')
     areas = load_json(safe_path(root, '.repo/areas.json'))
     if not isinstance(areas, dict) or areas.get('schema_version') != 1 or not isinstance(areas.get('areas'), list):
         return errors + ['areas.json must have schema_version=1 and an areas array']

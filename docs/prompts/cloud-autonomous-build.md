@@ -14,7 +14,7 @@ Read `AGENTS.md`, `START-HERE.md`, [AUTHORITY](../design/AUTHORITY.md), [CURRENT
 2. Check issue #6 and recent PR activity for an active writer. Use one implementation/integration owner. A posted claim is coordination, not an atomic lock; an overlapping scheduled job must exit rather than start a second writer. Never interrupt or reset another workspace to obtain ownership.
 3. Resume the existing scoped branch when appropriate; otherwise create an isolated branch from fresh main. Choose the first open dependency-ready roadmap issue. Read linked dependency evidence and write a concise claim/checkpoint with issue, branch and next outcome.
 4. Observe subscription usage if the actual environment exposes it. Record the weekly reset identifier and starting/ending used percentages in the existing issue #6 checkpoint. Follow the budget rule below; do not invent a quota API or request credentials.
-5. Inspect package scripts and environment prerequisites before setup. Use Node 24 and the existing local/disposable PostgreSQL and browser arrangements. If the environment lacks a capability, record the actual error and use an already-authorized compatible host when available. Do not add infrastructure to hide a host problem.
+5. Inspect package scripts and environment prerequisites before setup. Use Node 24 and the existing local/disposable PostgreSQL and browser arrangements; in Claude Cloud apply the [qualified environment setup](../engineering/DEVELOPMENT.md#claude-cloud-verification-environment). If the environment lacks a capability, record the actual error and use an already-authorized compatible host when available. Do not add infrastructure to hide a host problem.
 
 ## Per-issue build, test and integrate loop
 

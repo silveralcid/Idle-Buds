@@ -4,6 +4,23 @@
   "project_kind": "web-game",
   "integration_branch": "main",
   "release_branch": null,
+  "environment": {
+    "probes": {
+      "node": [
+        "node",
+        "--version"
+      ],
+      "npm": [
+        "npm",
+        "--version"
+      ]
+    },
+    "env_presence": [
+      "PLAYWRIGHT_EXECUTABLE_PATH",
+      "DATABASE_URL",
+      "IDLE_BUDS_LAN_BROWSER_BLOCKED"
+    ]
+  },
   "commands": {
     "setup": {
       "argv": [
