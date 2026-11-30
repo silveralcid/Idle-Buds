@@ -464,6 +464,23 @@ describe('multiplayer settlements', () => {
     expect((await world(seller)).listings).toHaveLength(0)
   })
 
+  it('refuses to list a breeding parent, frees it at completion and never serves unhatched genetics', async () => {
+    const cookie = await register('breeder', true)
+    const [primary, secondary] = (await player(cookie)).state.buds
+    await command(cookie, { type: 'breed', primaryId: primary.id, secondaryId: secondary.id })
+    for (const parent of [primary, secondary]) {
+      expect((await send(cookie, { type: 'market.list', asset: { kind: 'bud', instanceId: parent.id }, quantity: 1, unitPrice: 100 })).statusCode).toBe(409)
+    }
+    now += 90_000
+    const { state } = await player(cookie)
+    expect(state.breeding).toBeNull()
+    expect(state.eggs).toHaveLength(1)
+    const raw = (await app.inject({ method: 'GET', url: '/api/state', headers: { cookie } })).body
+    expect(raw).not.toContain('eggGenetics')
+    expect(Object.keys(state.eggs[0]).sort()).toEqual(['id', 'readyAt', 'source', 'speciesId'])
+    await command(cookie, { type: 'market.list', asset: { kind: 'bud', instanceId: primary.id }, quantity: 1, unitPrice: 100 })
+  })
+
   it('keeps resource fill/cancel races and fallback stock consistent', async () => {
     const a = await register('alpha', true)
     const b = await register('beta', true)
