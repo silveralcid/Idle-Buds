@@ -4,6 +4,7 @@ import { orderSkill } from '../../src/game/activities.ts'
 import { advance, applyCommand, createPlayer, inventoryCapacity, inventorySlotsUsed, MAX_COINS, OFFLINE_CAP_MS, workerCapacity } from '../../src/game/index.ts'
 import { sourceFor } from '../../src/game/random.ts'
 import type { ActivityOrder, GameCommand, GameState, Gear, PlayerView } from '../../src/game/types.ts'
+import { JOURNEY_SCENARIOS } from './journeys.ts'
 import { POLICIES, POLICY_IDS, policyActions } from './policies.ts'
 import type { PolicyId } from './policies.ts'
 import type { ScenarioContext, ScenarioDefinition } from './types.ts'
@@ -337,7 +338,7 @@ const sequences: ScenarioDefinition = {
   },
 }
 
-export const SCENARIOS: readonly ScenarioDefinition[] = [production, inventory, replacement, offline, onboarding, progression, sequences]
+export const SCENARIOS: readonly ScenarioDefinition[] = [production, inventory, replacement, offline, onboarding, progression, sequences, ...JOURNEY_SCENARIOS]
 
 export function getScenario(id: string): ScenarioDefinition {
   const scenario = SCENARIOS.find(candidate => candidate.id === id)

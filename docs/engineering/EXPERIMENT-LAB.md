@@ -42,6 +42,18 @@ A stopped or incomplete run is not a pass. CLI exit codes are `0` for a passed r
 | `first-bud-working` | Can normal resource acquisition, crafting and combat lead to an independently working first Bud? |
 | `policy-progression` | What do casual, generalist, producer and battler policies accomplish under explicit schedules and budgets? |
 | `action-sequences` | Do bounded seeded combinations preserve core activity and ownership invariants? |
+| `fresh-journey` | From `createPlayer`, does a public-view player earn the first kit, Bud, worker, zones, gear, breeding and hatch with `frequent` (4 h) or `daily` returns? |
+| `advancement-parity` | Do one-shot and partitioned background advancement agree under, over and with a renewing foreground return of the 24 h cap? |
+
+Tuning, selection and holdout: `baseline` is the declared tuning set; `holdout` is untouched until a candidate is selected.
+
+```bash
+npm run lab -- run fresh-journey --seeds baseline --variant daily   # tune on baseline
+npm run lab -- select <baseline-run-id>   # records scenario, variant, versions, limits, source
+npm run lab -- run fresh-journey --seeds holdout --variant daily    # refused without a matching selection; report separately
+```
+
+`fresh-journey` checks in every 30 s for 45 min, then makes 5-check-in visits every 4 h or 24 h up to 24 h. Milestones are observed at check-in granularity. Any source, version, variant or limit change needs a new selection.
 
 Prepared fixtures are synthetic capabilities, not proof that a fresh player can afford the same roster or upgrades. Policies receive public state only. Scenario assertions can inspect the full synthetic state. Reported simulation time excludes human navigation, reading and decision time.
 
@@ -57,7 +69,7 @@ node --env-file-if-exists=.env tools/mcp.ts
 
 Use `node` directly in the client configuration. An npm wrapper may print banners to stdout, which must contain only MCP protocol messages. Diagnostic output goes to stderr. The server uses local stdio; this does not publish an endpoint a remote chat service can reach.
 
-Restart a persistent MCP process after changing runtime source or installing different dependencies. The runner records the source loaded at startup and refuses to attribute cached old modules to changed files. For long lab requests, configure the host's tool timeout above the scenario's wall-time cap plus startup/report overhead (90 seconds covers the current 60-second cap). Cancellation is cooperative between synchronous cases; wall-time checks also occur between engine steps.
+Restart a persistent MCP process after changing runtime source or installing different dependencies. The runner records the source loaded at startup and refuses to attribute cached old modules to changed files. For long lab requests, configure the host's tool timeout above the scenario's wall-time cap plus startup/report overhead (150 seconds covers the largest current cap, `fresh-journey`'s 120 seconds). Cancellation is cooperative between synchronous cases; wall-time checks also occur between engine steps.
 
 | Environment variable | Purpose |
 |---|---|

@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { mkdir, readFile, rename, stat, writeFile, realpath } from 'node:fs/promises'
+import { lstat, mkdir, readdir, readFile, rename, stat, writeFile, realpath } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { setImmediate } from 'node:timers/promises'
 import { performance } from 'node:perf_hooks'
@@ -10,9 +10,9 @@ import type { MetricValue, RunLimits, RunRequest, RunStatus, ScenarioContext, Sc
 import { captureProvenance, digest, REPOSITORY_ROOT, stableJson } from './provenance.ts'
 import { getScenario } from './scenarios.ts'
 import { renderReport } from './report.ts'
-import type { AssertionResult, CaseReport, ComparisonReport, MetricAggregate, ReplayReport, RunReport, TraceEntry } from './report.ts'
+import type { AssertionResult, CaseReport, ComparisonReport, MetricAggregate, ReplayReport, RunReport, SelectionRecord, TraceEntry } from './report.ts'
 
-export type { CaseReport, ComparisonReport, ReplayReport, RunReport } from './report.ts'
+export type { CaseReport, ComparisonReport, ReplayReport, RunReport, SelectionRecord } from './report.ts'
 export { summarizeReport } from './report.ts'
 export interface RunOptions { artifactRoot?: string; signal?: AbortSignal }
 const MAX_TRACE_ENTRIES = 4_096
@@ -26,6 +26,7 @@ const SEED_SETS: Readonly<Record<string, readonly string[]>> = {
   baseline: Array.from({ length: 5 }, (_, index) => `idle-buds-lab-baseline-${index}`),
   holdout: Array.from({ length: 5 }, (_, index) => `idle-buds-lab-holdout-${index}`),
 }
+/** `baseline` is the declared tuning set. `holdout` is produced only for a candidate selected on baseline. */
 export function listSeedSets() { return Object.entries(SEED_SETS).map(([id, seeds]) => ({ id, count: seeds.length })) }
 
 class Halt extends Error {
@@ -224,16 +225,63 @@ async function atomicWrite(path: string, content: string) {
   await rename(temporary, path)
 }
 
+const SELECTION_ID = /^sel-[A-Za-z0-9_-]{1,100}$/
+function selectionDirectory(options: RunOptions): string { return join(root(options), 'selections') }
+
+/** Newest selection for exactly this candidate: scenario, variant, versions, limits and runtime source. */
+async function findSelection(definition: ScenarioDefinition, variant: string, limits: RunLimits, sourceDigest: string, options: RunOptions): Promise<SelectionRecord | undefined> {
+  let names: string[]
+  try { names = await readdir(selectionDirectory(options)) } catch { return undefined }
+  const matches: SelectionRecord[] = []
+  for (const name of names.filter(entry => SELECTION_ID.test(entry.replace(/\.json$/, '')) && entry.endsWith('.json'))) {
+    const path = join(selectionDirectory(options), name)
+    const info = await lstat(path)
+    if (!info.isFile() || info.size > MAX_REPORT_BYTES) continue
+    let record: SelectionRecord
+    try { record = JSON.parse(await readFile(path, 'utf8')) as SelectionRecord } catch { continue }
+    if (record?.schemaVersion === 1 && record.selectionId === name.slice(0, -5) && record.scenarioId === definition.id
+      && record.scenarioVersion === definition.version && record.fixtureVersion === definition.fixtureVersion && record.policyVersion === definition.policyVersion
+      && record.variant === variant && stableJson(record.limits) === stableJson(limits) && record.sourceDigest === sourceDigest) matches.push(record)
+  }
+  return matches.sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.selectionId.localeCompare(a.selectionId))[0]
+}
+
+/** Record that a baseline (tuning) run is the candidate to confirm on the untouched holdout seeds. */
+export async function selectCandidate(runId: string, options: RunOptions = {}): Promise<SelectionRecord> {
+  const provenance = await captureProvenance()
+  if (provenance.sourceDigest !== LOADED_PROVENANCE.sourceDigest) throw new Error(RESTART_MESSAGE)
+  const report = await readReport(runId, options)
+  if (report.seedSetId !== 'baseline') throw new Error('Only a run on the baseline tuning seed set can be selected. Holdout and smoke runs cannot.')
+  if (report.status === 'cancelled') throw new Error('A cancelled run cannot be selected.')
+  if (report.provenance.sourceDigest !== provenance.sourceDigest) {
+    throw new Error('The tuning run used different runtime source. Rerun the baseline set on the current source before selecting it.')
+  }
+  const createdAt = new Date().toISOString()
+  const record: SelectionRecord = {
+    schemaVersion: 1, selectionId: 'sel-' + createdAt.replaceAll(/[-:.]/g, '') + '-' + randomUUID(), createdAt,
+    scenarioId: report.scenarioId, scenarioVersion: report.scenarioVersion, fixtureVersion: report.fixtureVersion, policyVersion: report.policyVersion,
+    variant: report.variant, limits: report.limits, tuningRunId: report.runId, sourceDigest: report.provenance.sourceDigest,
+  }
+  await mkdir(selectionDirectory(options), { recursive: true, mode: 0o700 })
+  await atomicWrite(join(selectionDirectory(options), record.selectionId + '.json'), JSON.stringify(record, null, 2) + '\n')
+  return record
+}
+
 export async function runScenario(request: RunRequest, options: RunOptions = {}): Promise<RunReport> {
   const provenance = await captureProvenance()
   if (provenance.sourceDigest !== LOADED_PROVENANCE.sourceDigest) throw new Error(RESTART_MESSAGE)
   const { definition, seedSetId, variant, limits } = validateRequest(request)
+  const selected = seedSetId === 'holdout' ? await findSelection(definition, variant, limits, provenance.sourceDigest, options) : undefined
+  if (seedSetId === 'holdout' && !selected) {
+    throw new Error(`Holdout seeds require a selected candidate for ${definition.id}/${variant} with these limits and the current source. `
+      + `Run the baseline tuning set, then npm run lab -- select <run-id>, before running holdout.`)
+  }
   const startedAt = new Date().toISOString()
   const runId = startedAt.replaceAll(/[-:.]/g, '') + '-' + randomUUID()
   const directory = join(root(options), runId)
   await mkdir(root(options), { recursive: true, mode: 0o700 })
   await mkdir(directory, { mode: 0o700 })
-  await atomicWrite(join(directory, 'started.json'), JSON.stringify({ runId, startedAt, request, provenance, status: 'running' }, null, 2) + '\n')
+  await atomicWrite(join(directory, 'started.json'), JSON.stringify({ runId, startedAt, request, provenance, ...(selected ? { selection: { id: selected.selectionId, tuningRunId: selected.tuningRunId } } : {}), status: 'running' }, null, 2) + '\n')
   const started = performance.now()
   const cases: CaseReport[] = []
   for (const seed of SEED_SETS[seedSetId]) {
@@ -255,6 +303,7 @@ export async function runScenario(request: RunRequest, options: RunOptions = {})
       failedAssertions: cases.reduce((sum, value) => sum + value.assertions.filter(assertion => !assertion.passed).length, 0),
     },
     metrics: aggregateMetrics(cases), cases,
+    ...(selected ? { selection: { id: selected.selectionId, tuningRunId: selected.tuningRunId } } : {}),
     artifacts: { report: join(directory, 'report.json'), markdown: join(directory, 'report.md'), trace: join(directory, 'trace.json') },
   }
   if (sourceChanged) for (const result of cases) result.notes.push('Runtime source changed during this run; evidence is inconclusive.')
@@ -275,7 +324,9 @@ export async function readReport(runId: string, options: RunOptions = {}): Promi
   if (!info.isFile() || info.size > MAX_REPORT_BYTES) throw new Error('Invalid or excessive lab report.')
   const report = JSON.parse(await readFile(path, 'utf8')) as RunReport
   if (report.schemaVersion !== 1 || report.runId !== runId || !Array.isArray(report.cases) || report.cases.length > 5
-    || report.cases.some(value => !Array.isArray(value.trace) || value.trace.length > MAX_TRACE_ENTRIES)) throw new Error('Invalid lab report shape.')
+    || report.cases.some(value => !Array.isArray(value.trace) || value.trace.length > MAX_TRACE_ENTRIES)
+    || (report.selection !== undefined && (typeof report.selection?.id !== 'string' || typeof report.selection.tuningRunId !== 'string'))
+    || (report.seedSetId === 'holdout' && report.selection === undefined)) throw new Error('Invalid lab report shape.')
   return report
 }
 
