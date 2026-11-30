@@ -2,3 +2,5 @@
 *.sh text eol=lf
 *.cmd text eol=crlf
 *.bat text eol=crlf
+# Migration and research evidence is validated byte-for-byte; keep LF in every checkout, including Windows autocrlf.
+docs/** text=auto eol=lf
