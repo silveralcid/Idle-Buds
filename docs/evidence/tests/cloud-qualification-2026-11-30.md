@@ -51,7 +51,7 @@ Browser coverage that passed includes a fresh Tender gathering, crafting, catchi
 
 - **BLOCKED: LAN browser verification.** The container's only external interface is `192.0.2.2/24` (RFC 5737 TEST-NET-1). With the explicit flag the case reports skipped with a `BLOCKED` reason and the receipt records the flag; without it, it fails. It runs on any host with a private interface. Rig fallback is recorded in the development setup.
 - Chrome for Testing 158 is one major behind the browser revision Playwright 1.65.1 pins (159). All non-LAN journeys passed with it; this is not qualification of the pinned revision.
-- `npm run experiments` (rules-only fixed-budget experiments) and `npm run play`'s persistent launcher were not separately exercised here beyond the lifecycle tests that start, stop, restart and preserve saves through the real launcher.
+- Delivered head `ce8c0ef` (tree `4fa4e46`, clean): all eight registered checks PASS in receipt `20261130T154010Z-51434637` (Vitest 104/104; browser 20 passed, 2 LAN `BLOCKED`); `npm run test:restore`, `npm run experiments:world` and `npm run experiments` also exit 0 there. `npm run play`'s persistent launcher was exercised only through the lifecycle tests that start, stop, restart and preserve saves via the real launcher.
 - Physical phones/controllers, Windows hosts and human enjoyment are not covered. GitHub Actions remains disabled; no hosted CI was run.
 
 ## Raw artifacts (ignored/restricted) and durable links
