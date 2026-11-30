@@ -1,11 +1,12 @@
 import { useState } from 'react'
-import { GATHER_BONUS_DROP, RECIPES, SPECIES } from '../data/index.ts'
+import { GATHER_BONUS_DROP, GEAR_DEFINITIONS, RECIPES, SPECIES } from '../data/index.ts'
+import { gearBonusOdds, masteryBreakpoints } from '../game/mastery.ts'
 import { levelForXp, workerCapacity } from '../game/progression.ts'
 import { activityAssigned } from '../game/breeding.ts'
 import { activityDuration, orderSkill } from '../game/activities.ts'
 import { MAX_ORDER_COUNT, TENDER_ID } from '../game/limits.ts'
-import { queueRequirements, unmet, workRequirements } from '../game/requirements.ts'
-import type { Activity, ActivityOrder, Bud, PlayerView, ProductionSkill } from '../game/types.ts'
+import { equipRequirements, queueRequirements, unmet, workRequirements } from '../game/requirements.ts'
+import type { Activity, ActivityOrder, Bud, Gear, PlayerView, ProductionSkill } from '../game/types.ts'
 import { Amounts, BudMark, Empty } from './shared.tsx'
 import { activityName, budName, budOptionLabel, duration, itemName, number } from './view-model.ts'
 import { GetLinks, UsedIn } from './item-links.tsx'
@@ -119,6 +120,7 @@ export function ProductionPanel({ skill, focus, ...props }: GamePanelProps & { s
           <div className="production-specimen"><ItemMark id={selected.itemId} large /><div><h2>{selected.label}</h2><small>{number(state.inventory[selected.itemId] ?? state.equipment.filter((gear) => gear.definitionId === selected.itemId).length)} owned</small></div></div>
           <div className="production-rewards"><div><small>Output</small><strong>×{output}</strong></div><div><small>Cycle</small><strong>{duration(selected.durationMs)}</strong></div><div><small>XP</small><strong>+{selected.xp}</strong></div></div>
           {selected.inputs && <div className="stack tight"><h3>Ingredients</h3><Amounts items={selected.inputs} inventory={state.inventory} />{Object.keys(selected.inputs).map((id) => <GetLinks key={id} state={state} itemId={id} />)}</div>}
+          {selected.gear && <GearQuality state={state} gearId={selected.itemId} level={level} />}
           <div className="stack tight"><h3>Used in</h3><UsedIn state={state} itemId={selected.itemId} /></div>
           {gather ? <div className="bonus-drop"><ItemMark id={GATHER_BONUS_DROP.itemId} /><span>{itemName(GATHER_BONUS_DROP.itemId)}<small>{GATHER_BONUS_DROP.chance * 100}% chance · +{GATHER_BONUS_DROP.quantity}</small></span></div>
             : <OrderControls {...props} key={selected.key} order={selected.order} startLabel={`Make ${selected.label}`} locked={selected.requirement} maker={selected.gear} />}
@@ -139,6 +141,20 @@ export function ProductionPanel({ skill, focus, ...props }: GamePanelProps & { s
         })}</div>
       </section>
     </div>
+  </div>
+}
+
+function GearQuality({ state, gearId, level }: { state: PlayerView; gearId: string; level: number }) {
+  const definition = GEAR_DEFINITIONS[gearId]
+  const next = masteryBreakpoints(gearId).find((entry) => entry.level > level)
+  const equip = equipRequirements(state, { definitionId: gearId } as Gear)[0]
+  return <div className="stack tight" aria-label="Gear quality">
+    <h3>Gear quality</h3>
+    <small>Bonus odds at Crafting {level}</small>
+    <ul className="gear-odds row">{gearBonusOdds(gearId, level).map((odds) => <li key={odds.bonus} className="tag">+{odds.bonus} {odds.percent}%</li>)}</ul>
+    <small>{next ? `At Crafting ${next.level} the +${next.bonus} roll is no longer possible` : 'Best odds reached'}</small>
+    {equip && <small>Equip requires {equip.label}</small>}
+    <small>Techniques: {definition.techniques.join(', ')}</small>
   </div>
 }
 

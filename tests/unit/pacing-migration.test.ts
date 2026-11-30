@@ -226,6 +226,15 @@ describe('save migration 2 to 3', () => {
   })
 })
 
+/** Node and recipe ids at save v3 (main 72859b8). Later additions are exempt from the level-1 rule; keep this list literal. */
+const V3_CONTENT_IDS = [
+  'earth-scrap', 'earth-fiber', 'earth-minnow', 'earth-greens', 'glass-quartz', 'glass-resin', 'glass-skater', 'glass-bloom', 'glass-scrap',
+  'tide-basalt', 'tide-wood', 'tide-eel', 'tide-kelp', 'tide-greens', 'capture-kit', 'prism-kit', 'tide-kit', 'trail-stew', 'mirror-stew',
+  'tide-stew', 'portal-compound', 'prism-compound', 'tide-compound', 'brood-tonic', 'scrap-blade', 'bolt-slinger', 'portal-tuner',
+  'fiber-vest', 'prism-vest', 'tide-resonator',
+]
+const G04_CONTENT_IDS = ['mirror-sling', 'prism-cleaver', 'glass-carapace', 'tide-recurve', 'basalt-maul', 'tide-shell']
+
 describe('frozen migration requirement maps', () => {
   it('end on the current catalog requirements so a later retune needs a new migration step', () => {
     const mapped = new Set<string>()
@@ -239,7 +248,8 @@ describe('frozen migration requirement maps', () => {
       }
     }
     for (const [id, content] of [...Object.entries(NODES), ...Object.entries(RECIPES)]) {
-      if (!mapped.has(id)) expect(content.level, `${id} changed without a migration entry`).toBe(1)
+      expect([...V3_CONTENT_IDS, ...G04_CONTENT_IDS], `${id} is new content: list it deliberately`).toContain(id)
+      if (V3_CONTENT_IDS.includes(id) && !mapped.has(id)) expect(content.level, `${id} changed without a migration entry`).toBe(1)
     }
     for (const [id, access] of Object.entries(V3_UPGRADE_ACCESS) as [Exclude<Upgrade, 'remote'>, typeof V3_UPGRADE_ACCESS['tool']][]) {
       expect(access.skill).toBe(UPGRADES[id].skill)

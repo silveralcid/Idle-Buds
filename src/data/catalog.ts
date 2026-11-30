@@ -102,7 +102,16 @@ export const RECIPES: Readonly<Record<string, Recipe>> = {
   'fiber-vest': { name: 'Fiber Vest', skill: 'Crafting', level: 2, durationMs: 7_000, xp: 14, inputs: { fiber: 3, scrap: 1 }, output: { gearId: 'fiber-vest' } },
   'prism-vest': { name: 'Prism Vest', skill: 'Crafting', level: 12, durationMs: 7_000, xp: 19, inputs: { quartz: 2, fiber: 3, 'portal-compound': 1 }, output: { gearId: 'prism-vest' } },
   'tide-resonator': { name: 'Tide Resonator', skill: 'Crafting', level: 25, durationMs: 9_000, xp: 28, inputs: { basalt: 2, driftwood: 2, 'tide-compound': 1, scrap: 3 }, output: { gearId: 'tide-resonator' }, discovery: 'tide-resonator' },
+  'mirror-sling': { name: 'Mirror Sling', skill: 'Crafting', level: 12, durationMs: 7_000, xp: 18, inputs: { resin: 3, fiber: 2, skater: 1 }, output: { gearId: 'mirror-sling' } },
+  'prism-cleaver': { name: 'Prism Cleaver', skill: 'Crafting', level: 13, durationMs: 7_000, xp: 19, inputs: { quartz: 3, scrap: 2, resin: 1 }, output: { gearId: 'prism-cleaver' } },
+  'glass-carapace': { name: 'Glass Carapace', skill: 'Crafting', level: 14, durationMs: 7_000, xp: 20, inputs: { quartz: 2, resin: 2, fiber: 3 }, output: { gearId: 'glass-carapace' } },
+  'tide-recurve': { name: 'Tide Recurve', skill: 'Crafting', level: 22, durationMs: 9_000, xp: 27, inputs: { driftwood: 3, eel: 1, resin: 2 }, output: { gearId: 'tide-recurve' } },
+  'basalt-maul': { name: 'Basalt Maul', skill: 'Crafting', level: 23, durationMs: 9_000, xp: 28, inputs: { basalt: 3, driftwood: 1, scrap: 4 }, output: { gearId: 'basalt-maul' } },
+  'tide-shell': { name: 'Tide Shell', skill: 'Crafting', level: 24, durationMs: 9_000, xp: 28, inputs: { basalt: 2, 'tide-kelp': 2, 'prism-compound': 1 }, output: { gearId: 'tide-shell' } },
 }
+
+/** Crafting mastery: each Crafting level past 1 shifts a gear roll up by perLevel, to a cap. */
+export const CRAFT_MASTERY = { perLevel: 0.01, cap: 0.4 } as const
 
 export interface GearDefinition {
   name: string
@@ -121,6 +130,12 @@ export const GEAR_DEFINITIONS: Readonly<Record<string, GearDefinition>> = {
   'fiber-vest': { name: 'Fiber Vest', slot: 'armor', level: 1, minBonus: 2, maxBonus: 5, techniques: ['Guard'] },
   'prism-vest': { name: 'Prism Vest', slot: 'armor', skill: 'Resonance', level: 1, minBonus: 1, maxBonus: 4, techniques: ['Mend', 'Guard'] },
   'tide-resonator': { name: 'Tide Resonator', slot: 'weapon', skill: 'Resonance', level: 3, minBonus: 3, maxBonus: 5, techniques: ['Strike', 'Mend'] },
+  'mirror-sling': { name: 'Mirror Sling', slot: 'weapon', skill: 'Ranged', level: 10, minBonus: 2, maxBonus: 4, techniques: ['Strike', 'Mend'] },
+  'prism-cleaver': { name: 'Prism Cleaver', slot: 'weapon', skill: 'Melee', level: 10, minBonus: 3, maxBonus: 5, techniques: ['Strike', 'Guard'] },
+  'glass-carapace': { name: 'Glass Carapace', slot: 'armor', level: 10, minBonus: 4, maxBonus: 7, techniques: ['Guard'] },
+  'tide-recurve': { name: 'Tide Recurve', slot: 'weapon', skill: 'Ranged', level: 22, minBonus: 4, maxBonus: 6, techniques: ['Strike', 'Mend'] },
+  'basalt-maul': { name: 'Basalt Maul', slot: 'weapon', skill: 'Melee', level: 22, minBonus: 5, maxBonus: 7, techniques: ['Strike', 'Guard'] },
+  'tide-shell': { name: 'Tide Shell', slot: 'armor', skill: 'Resonance', level: 22, minBonus: 3, maxBonus: 6, techniques: ['Mend', 'Guard'] },
 }
 
 function species(

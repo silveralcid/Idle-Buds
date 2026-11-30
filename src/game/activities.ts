@@ -6,6 +6,7 @@ import {
   awardGear, awardItems, budLevelForXp, canReceiveGear, canReceiveItems, claimPendingRewards, earnCoins, earnXp,
   hasItems, levelForXp, MAX_XP, takeItems, workerCapacity,
 } from './progression.ts'
+import { masteryShift } from './mastery.ts'
 import { queueRequirements, requireMet, unlockEligibleZones, workRequirements } from './requirements.ts'
 import { eventRandom, instanceId, pick } from './random.ts'
 import type { Activity, ActivityOrder, Bud, GameState, PlayerView, ProductionSkill, ZoneId } from './types.ts'
@@ -205,7 +206,7 @@ function craft(state: GameState, activity: Activity, order: Extract<ActivityOrde
     const definition = GEAR_DEFINITIONS[recipe.output.gearId]
     const random = eventRandom(state, 'gear')
     const range = definition.maxBonus - definition.minBonus + 1
-    const masteryRoll = Math.min(0.2, (levelForXp(state.xp.Crafting) - 1) * 0.01)
+    const masteryRoll = masteryShift(levelForXp(state.xp.Crafting))
     const bonusRoll = Math.min(range - 1, Math.floor((random() + masteryRoll) * range))
     awardGear(state, lane, {
       id: instanceId(state, 'gear'), definitionId: recipe.output.gearId, slot: definition.slot,
