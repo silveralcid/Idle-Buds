@@ -29,7 +29,7 @@ const ORDER_QUANTITY = 12
 const ORDER_UNIT_PRICE = 3
 const ORDER_COST = ORDER_QUANTITY * ORDER_UNIT_PRICE
 // Mirrors server/market.ts: tax is ceil(5%) of gross, never more than gross - 1.
-const EXPECTED_TAX = Math.min(ORDER_COST - 1, Math.ceil(ORDER_COST * 5 / 100))
+const EXPECTED_TAX = fillTax(ORDER_COST, false)
 
 let now: number
 let app: Awaited<ReturnType<typeof buildApp>>

@@ -31,11 +31,16 @@ describe('general store', () => {
 })
 
 describe('fill tax', () => {
-  it('rounds up by default and never takes the whole fill', () => {
-    expect(MARKET_TAX.rounding).toBe('ceil')
-    expect([1, 2, 9, 19, 20, 100].map((gross) => fillTax(gross, false))).toEqual([0, 1, 1, 1, 1, 5])
-    expect([1, 2, 9, 19, 20, 100].map((gross) => fillTax(gross, true))).toEqual([0, 1, 1, 1, 1, 3])
-    expect(fillTax(30, false)).toBe(2)
+  it('uses the selected round-down rule (E01 C2) by default', () => {
+    expect(MARKET_TAX.rounding).toBe('floor')
+    expect([1, 2, 9, 19, 20, 100].map((gross) => fillTax(gross, false))).toEqual([0, 0, 0, 0, 1, 5])
+    expect(fillTax(30, false)).toBe(1)
+  })
+
+  it('the former round-up rule (C0/C1) never takes the whole fill', () => {
+    expect([1, 2, 9, 19, 20, 100].map((gross) => fillTax(gross, false, 'ceil'))).toEqual([0, 1, 1, 1, 1, 5])
+    expect([1, 2, 9, 19, 20, 100].map((gross) => fillTax(gross, true, 'ceil'))).toEqual([0, 1, 1, 1, 1, 3])
+    expect(fillTax(30, false, 'ceil')).toBe(2)
   })
 
   it('rounds down without ever exceeding the rate', () => {

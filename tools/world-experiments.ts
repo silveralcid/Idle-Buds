@@ -76,7 +76,8 @@ async function runCohort(pool: Pool, cohort: Cohort) {
   await pool.query('TRUNCATE accounts, clans, store_stock CASCADE')
   let now = START
   let day = 0
-  const app = await buildApp({ pool, allowedOrigin: ORIGIN, clock: () => now })
+  // Thirty simulated days run in seconds of wall time; per-minute wall-clock request limits are not what this measures.
+  const app = await buildApp({ pool, allowedOrigin: ORIGIN, clock: () => now, requestLimit: 1_000_000 })
   const cookies = new Map<string, string>()
   const commandLog: { day: number; account: string; id: string; command: Command; walletAfter: number }[] = []
 

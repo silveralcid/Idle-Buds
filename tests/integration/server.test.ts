@@ -368,7 +368,7 @@ describe('multiplayer settlements', () => {
     const id = randomUUID()
     const fill = { type: 'market.fill', listingId: listing.id, quantity: 3 } as const
     const first = await command(b, fill, id)
-    expect(first.state.coins).toBe(1028)
+    expect(first.state.coins).toBe(1029) // 1000 + 30 gross − 1 tax (rounded down)
     expect(first.state.inventory.fiber).toBe(27)
     expect(await command(b, fill, id)).toEqual(first)
     expect((await world(a)).listings[0].remaining).toBe(5)
@@ -379,8 +379,8 @@ describe('multiplayer settlements', () => {
     expect((await world(a)).listings).toHaveLength(0)
     expect((await send(b, fill)).statusCode).toBe(404)
     const { rows: fills } = await pool.query('SELECT gross, tax, quantity FROM market_fills')
-    expect(fills).toEqual([{ gross: 30, tax: 2, quantity: 3 }])
-    expect(cancelled.state.coins + (await player(b)).state.coins).toBe(1998)
+    expect(fills).toEqual([{ gross: 30, tax: 1, quantity: 3 }])
+    expect(cancelled.state.coins + (await player(b)).state.coins).toBe(1999)
   })
 
   it('keeps several remote trades within one offline limit and delivers the return summary once', async () => {
@@ -431,7 +431,7 @@ describe('multiplayer settlements', () => {
     const bought = await command(b, { type: 'market.fill', listingId: listing.id, quantity: 1 })
     expect(bought.state.equipment).toEqual([gear])
     expect(bought.state.coins).toBe(930)
-    expect((await player(a)).state.coins).toBe(before.state.coins + 66)
+    expect((await player(a)).state.coins).toBe(before.state.coins + 67) // 70 gross − 3 tax (rounded down)
   })
 
   it('awards exactly one owner after 100 concurrent unique Bud fills', async () => {

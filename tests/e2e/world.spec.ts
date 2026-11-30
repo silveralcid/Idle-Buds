@@ -158,7 +158,7 @@ test('a Trail Stew crosses the market and is eaten, with store price and after-t
     const form = alpha.getByRole('heading', { name: 'Post a sell listing' }).locator('..')
     await form.getByRole('combobox', { name: 'Supply', exact: true }).selectOption('trail-stew')
     await form.getByLabel('Price per unit in coins').fill('15')
-    await expect(form.getByText('You receive 14 after tax (5%).')).toBeVisible()
+    await expect(form.getByText('You receive 15 after tax (5%).')).toBeVisible()
     await form.getByRole('button', { name: 'Post listing', exact: true }).click()
 
     await beta.getByRole('link', { name: 'Market', exact: true }).click()

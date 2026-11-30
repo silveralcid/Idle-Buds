@@ -18,9 +18,9 @@ describe('economyView', () => {
     expect(view.bestBuy?.id).toBe('e')
     expect(view.openUnits).toBe(5)
   })
-  it('nets proceeds after rounded-up tax, never below one coin', () => {
+  it('nets proceeds after rounded-down tax, so a small fill is never taxed above the rate', () => {
     expect(view.taxRate).toBe(5)
-    expect([view.net(10, 1), view.net(19, 1), view.net(100, 1), view.net(1, 1), view.net(0, 3)]).toEqual([9, 18, 95, 1, 0])
+    expect([view.net(10, 1), view.net(19, 1), view.net(20, 1), view.net(100, 1), view.net(1, 1), view.net(0, 3)]).toEqual([10, 19, 19, 95, 1, 0])
     expect(fillTax(20, false)).toBe(1)
     expect(economyView({ name: 'me' }, world([], true), 'scrap').net(100, 1)).toBe(97)
   })
