@@ -92,6 +92,22 @@ export function ReturnSummary({ state, summary, dismiss }: { state: PlayerView; 
 
 interface InventoryEntry { key: string; itemId: string; label: string; count: number; kind: 'materials' | 'consumables' | 'equipment'; gear?: Gear }
 
+function KeepFed({ state, now, disabled, run, itemId, label, stock }: GamePanelProps & { itemId: string; label: string; stock: number }) {
+  const plan = state.mealPlan
+  const active = plan?.itemId === itemId
+  const [reserve, setReserve] = useState(String(active ? plan.reserve : 0))
+  const keep = Math.min(10_000, Math.max(0, Math.floor(Number(reserve)) || 0))
+  const above = Math.max(0, stock - (active ? plan.reserve : keep))
+  return <div className="stack tight" aria-label="Keep fed">
+    <h3>Keep fed</h3>
+    {state.foodUntil > now && <small>Meal bonus · {duration(state.foodUntil - now)} left</small>}
+    <label>Keep at least<input type="number" min="0" max="10000" step="1" value={reserve} disabled={active} onChange={(event) => setReserve(event.target.value)} /></label>
+    {active ? <button disabled={disabled} onClick={() => void run({ type: 'setMealPlan', itemId: null })}>Stop keeping fed</button>
+      : <button className="primary" disabled={disabled} aria-label={`Keep fed with ${label}`} onClick={() => void run({ type: 'setMealPlan', itemId, reserve: keep })}>Keep fed with {label}</button>}
+    <small>{number(above)} above the reserve. Covers about {duration(above * FOOD_DURATION[itemId])} of gathering. When supplies run out, gathering continues without the bonus.</small>
+  </div>
+}
+
 export function InventoryPanel(props: GamePanelProps & { focus: string | null }) {
   const { state, now, disabled, run } = props
   const capacity = inventoryCapacity(state)
@@ -137,6 +153,7 @@ export function InventoryPanel(props: GamePanelProps & { focus: string | null })
             {selected.gear ? <GearDetails {...props} gear={selected.gear} inCombat={inCombat} /> : <>
               <p className="muted">{ITEM_DEFINITIONS[selected.itemId]?.description}</p>
               {selected.itemId in FOOD_DURATION && <button className="primary" disabled={disabled || state.foodUntil > now} onClick={() => void run({ type: 'eat', itemId: selected.itemId })}>Eat {selected.label}</button>}
+              {selected.itemId in FOOD_DURATION && <KeepFed {...props} itemId={selected.itemId} label={selected.label} stock={selected.count} />}
               {selected.itemId in CAPTURE_ITEMS && <a href="#combat">Set capture rules</a>}
               {selected.itemId === 'brood-tonic' && <a href="#nursery">Use in nursery</a>}
               <a href="#market">Trade in market</a>

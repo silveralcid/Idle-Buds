@@ -1,4 +1,4 @@
-import { GATHER_BONUS_DROP, GEAR_DEFINITIONS, NODES, RECIPES, SPECIES, ZONES } from '../data/catalog.ts'
+import { FOOD_DURATION, GATHER_BONUS_DROP, GEAR_DEFINITIONS, NODES, RECIPES, SPECIES, ZONES } from '../data/catalog.ts'
 import { activityAssigned } from './breeding.ts'
 import { completeEncounter } from './encounters.ts'
 import { requireRule, RuleError, TENDER_ID } from './limits.ts'
@@ -7,6 +7,7 @@ import {
   hasItems, levelForXp, MAX_XP, takeItems, workerCapacity,
 } from './progression.ts'
 import { masteryShift } from './mastery.ts'
+import { mealRenewal } from './meals.ts'
 import { queueRequirements, requireMet, unlockEligibleZones, workRequirements } from './requirements.ts'
 import { eventRandom, instanceId, pick } from './random.ts'
 import type { Activity, ActivityOrder, Bud, GameState, PlayerView, ProductionSkill, ZoneId } from './types.ts'
@@ -188,6 +189,11 @@ function awardWorkXp(state: GameState, workerId: string, skill: ProductionSkill,
 function gather(state: GameState, activity: Activity, nodeId: string, at: number): void {
   const node = NODES[nodeId]
   const tender = activity.workerId === TENDER_ID
+  const meal = tender ? mealRenewal(state, at) : null
+  if (meal) {
+    takeItems(state, { [meal]: 1 })
+    state.foodUntil = at + FOOD_DURATION[meal]
+  }
   const quantity = 1 + (tender ? state.upgrades.tool + Number(state.foodUntil > at) : 0)
   const lane = activityLane(activity.workerId, activity.order)
   awardItems(state, lane, node.itemId, quantity)

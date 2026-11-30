@@ -1,4 +1,4 @@
-import { NODES, SPECIES } from '../../src/data/catalog.ts'
+import { FOOD_DURATION, NODES, SPECIES } from '../../src/data/catalog.ts'
 import { activityAssigned, addBud, rollGenetics } from '../../src/game/breeding.ts'
 import { orderSkill } from '../../src/game/activities.ts'
 import { advance, applyCommand, createPlayer, inventoryCapacity, inventorySlotsUsed, MAX_COINS, OFFLINE_CAP_MS, workerCapacity } from '../../src/game/index.ts'
@@ -12,6 +12,8 @@ import type { ScenarioContext, ScenarioDefinition } from './types.ts'
 
 const HOUR = 3_600_000
 const DAY = OFFLINE_CAP_MS
+const STEW_STOCK = 10
+const STEW_RESERVE = 2
 const limits = { maxActions: 200, maxEvents: 150_000, maxSimulatedMs: 2 * DAY, maxWallMs: 60_000 }
 
 function workerFixture(seed: string, workers = 2): GameState {
@@ -376,7 +378,42 @@ const queuedBatch: ScenarioDefinition = {
   },
 }
 
-export const SCENARIOS: readonly ScenarioDefinition[] = [production, inventory, replacement, offline, onboarding, progression, sequences, queuedBatch, ...JOURNEY_SCENARIOS]
+const mealPlan: ScenarioDefinition = {
+  id: 'meal-plan', version: 1, fixtureVersion: 1, policyVersion: 1,
+  description: 'A Tender gathers unattended for 8 hours holding 10 trail stews, with or without a keep-fed plan that reserves 2.',
+  question: 'Does keep-fed add exactly the bonus cycles of the meals it eats, respect the reserve, and end cleanly when supplies run out?',
+  variants: ['prepared', 'unprepared'], limits: { ...limits, maxEvents: 10_000, maxSimulatedMs: 8 * HOUR },
+  create(seed) {
+    const state = createPlayer('Lab Tender', 0, seed)
+    state.inventory = { 'trail-stew': STEW_STOCK }
+    return state
+  },
+  run(context) {
+    const before = context.observe()
+    const prepared = context.variant === 'prepared'
+    if (prepared) act(context, { type: 'setMealPlan', itemId: 'trail-stew', reserve: STEW_RESERVE }, 'plan-set')
+    act(context, { type: 'startActivity', order: { kind: 'gather', nodeId: 'earth-scrap' } }, 'gather-started')
+    context.advanceTo(8 * HOUR)
+    const after = context.observe()
+    const cycles = 8 * HOUR / NODES['earth-scrap'].durationMs
+    const eaten = STEW_STOCK - (after.inventory['trail-stew'] ?? 0)
+    const bonusCycles = after.stats.gathered - before.stats.gathered - cycles
+    const expectedEaten = prepared ? STEW_STOCK - STEW_RESERVE : 0
+    context.check('meals-eaten-respect-reserve', eaten === expectedEaten, `${eaten} eaten; expected ${expectedEaten}.`)
+    context.check('output-gain-equals-bonus-cycles', bonusCycles === eaten * FOOD_DURATION['trail-stew'] / NODES['earth-scrap'].durationMs)
+    context.check('bonus-ends-and-gathering-continues', after.activities.tender.status === 'running' && after.foodUntil <= after.lastAt)
+    context.metric('mealsEaten', eaten)
+    context.metric('bonusCycles', bonusCycles)
+    context.metric('outputDifference', bonusCycles)
+    context.metric('stockEnd', after.inventory['trail-stew'] ?? 0)
+    context.metric('reserve', prepared ? STEW_RESERVE : 0)
+    context.metric('goalReached', eaten === expectedEaten)
+    finalMetrics(context, before)
+    context.note('Same fixture and absence in both variants; the prepared plan is the only difference. Output counts items, not market value.')
+  },
+}
+
+export const SCENARIOS: readonly ScenarioDefinition[] = [production, inventory, replacement, offline, onboarding, progression, sequences, queuedBatch, mealPlan, ...JOURNEY_SCENARIOS]
 
 export function getScenario(id: string): ScenarioDefinition {
   const scenario = SCENARIOS.find(candidate => candidate.id === id)

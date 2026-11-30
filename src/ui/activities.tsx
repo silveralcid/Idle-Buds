@@ -114,6 +114,7 @@ export function ProductionPanel({ skill, focus, ...props }: GamePanelProps & { s
       <div className="production-detail stack">
         <section className="surface stack" aria-label="Tender activity">
           <div className="spread"><h2>Tender</h2><span className="status-light" data-running={Boolean(tenderHere && tender.nextAt !== null)}>{tenderHere && activityAssigned(tender) ? 'Assigned' : 'Ready'}</span></div>
+          {gather && state.mealPlan && <small className="muted">{(state.inventory[state.mealPlan.itemId] ?? 0) > state.mealPlan.reserve ? `Keep fed: ${itemName(state.mealPlan.itemId)} · ${number((state.inventory[state.mealPlan.itemId] ?? 0) - state.mealPlan.reserve)} above reserve` : `Keep fed: out of ${itemName(state.mealPlan.itemId)}; gathering continues without the bonus`}</small>}
           {tenderHere ? <Assignment {...props} activity={tender} /> : <p className="muted">{tender && activityAssigned(tender) ? `Working on ${activityName(tender.order)}` : 'Choose an activity.'}</p>}
         </section>
         {selected && <section className="surface production-focus stack" aria-label={`${selected.label} details`}>
