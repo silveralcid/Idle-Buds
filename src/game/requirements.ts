@@ -1,11 +1,12 @@
 import { DISCOVERIES, GEAR_DEFINITIONS, itemLabel, NODES, PRODUCTION_SKILLS, RECIPES, UPGRADES, ZONES } from '../data/catalog.ts'
-import { LEARN_MIN_LEVEL, requireRule } from './limits.ts'
+import { LEARN_MIN_LEVEL, MAX_QUEUE, requireRule, TENDER_ID } from './limits.ts'
 import { budLevelForXp, itemCount, levelForXp, upgradeRequirement } from './progression.ts'
+import { activityAssigned } from './breeding.ts'
 import type { ActivityOrder, Bud, GameState, Gear, PlayerView, Skill, Upgrade, ZoneId } from './types.ts'
 
 /** The single owner of every "can the player do this" rule. Commands throw `message`; the UI shows `label` plus progress. */
 export interface Requirement {
-  kind: 'level' | 'items' | 'coins' | 'catch' | 'zone' | 'wins' | 'discovery' | 'budLevel' | 'anyOf' | 'limit'
+  kind: 'level' | 'items' | 'coins' | 'catch' | 'zone' | 'wins' | 'discovery' | 'budLevel' | 'anyOf' | 'limit' | 'queue'
   met: boolean
   /** Short target text without progress, e.g. 'Mining Lv 10' or 'Scrap ×5'. */
   label: string
@@ -63,6 +64,22 @@ export function workRequirements(state: PlayerView, order: Extract<ActivityOrder
     kind: 'discovery' as const, met: state.discoveries.includes(discovery), label: DISCOVERIES[discovery]?.label ?? 'Discover this recipe',
     message: 'Discover this recipe before crafting it.', discovery,
   }] : []]
+}
+
+const workSkill = (order: ActivityOrder) => order.kind === 'battle' ? null : order.kind === 'gather' ? NODES[order.nodeId].skill : RECIPES[order.recipeId].skill
+
+/** Queue-specific rules, in command order; eligibility of the order itself stays with workRequirements. */
+export function queueRequirements(state: PlayerView, workerId: string, order: ActivityOrder): Requirement[] {
+  const active = state.activities[workerId]
+  const assigned = !!active && activityAssigned(active)
+  const sameSkill = workerId === TENDER_ID || !assigned || workSkill(active.order) === workSkill(order)
+  return [
+    { kind: 'queue', met: assigned, label: 'Start an order first', message: 'Start an activity before queuing another.' },
+    { kind: 'queue', met: !assigned || active.remainingCount !== null, label: 'Current order is continuous: make it finite or replace it', message: 'Choose a finite order before adding to its queue.' },
+    { kind: 'queue', met: order.count !== null && (order.count !== undefined || order.kind === 'craft'), label: 'Choose a quantity to queue', message: 'Queued orders need a finite cycle count.' },
+    { kind: 'queue', met: sameSkill, label: 'Same skill as the current work', message: 'A Bud’s queue stays within its assigned skill.' },
+    { kind: 'queue', met: !assigned || active.queue.length < MAX_QUEUE, label: `Queue full (${MAX_QUEUE})`, message: 'This work queue is full.', current: active?.queue.length ?? 0, amount: MAX_QUEUE },
+  ]
 }
 
 export function recipeInputRequirements(state: PlayerView, recipeId: string): Requirement[] {

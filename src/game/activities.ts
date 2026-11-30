@@ -1,12 +1,12 @@
 import { GATHER_BONUS_DROP, GEAR_DEFINITIONS, NODES, RECIPES, SPECIES, ZONES } from '../data/catalog.ts'
 import { activityAssigned } from './breeding.ts'
 import { completeEncounter } from './encounters.ts'
-import { MAX_QUEUE, requireRule, RuleError, TENDER_ID } from './limits.ts'
+import { requireRule, RuleError, TENDER_ID } from './limits.ts'
 import {
   awardGear, awardItems, budLevelForXp, canReceiveGear, canReceiveItems, claimPendingRewards, earnCoins, earnXp,
   hasItems, levelForXp, MAX_XP, takeItems, workerCapacity,
 } from './progression.ts'
-import { requireMet, unlockEligibleZones, workRequirements } from './requirements.ts'
+import { queueRequirements, requireMet, unlockEligibleZones, workRequirements } from './requirements.ts'
 import { eventRandom, instanceId, pick } from './random.ts'
 import type { Activity, ActivityOrder, Bud, GameState, PlayerView, ProductionSkill, ZoneId } from './types.ts'
 
@@ -117,14 +117,26 @@ export function startActivity(state: GameState, workerId: string, order: Activit
 
 export function queueActivity(state: GameState, workerId: string, order: ActivityOrder): string {
   ensureEligible(state, workerId, order)
-  const active = state.activities[workerId]
-  requireRule(active && activityAssigned(active), 'Start an activity before queuing another.')
-  requireRule(active.remainingCount !== null, 'Choose a finite order before adding to its queue.')
-  requireRule(order.count !== null && (order.count !== undefined || order.kind === 'craft'), 'Queued orders need a finite cycle count.')
-  requireRule(workerId === TENDER_ID || orderSkill(active.order) === orderSkill(order), 'A Bud’s queue stays within its assigned skill.')
-  requireRule(active.queue.length < MAX_QUEUE, 'This work queue is full.')
-  active.queue.push(order)
+  requireMet(queueRequirements(state, workerId, order))
+  state.activities[workerId].queue.push(order)
   return 'Activity queued.'
+}
+
+/** Reorders or drops waiting orders only; the current order, its progress and rewards are untouched. */
+export function removeQueued(state: GameState, workerId: string, index: number): string {
+  workerBud(state, workerId)
+  const active = state.activities[workerId]
+  requireRule(active && index < active.queue.length, 'That queued order is no longer waiting.')
+  active.queue.splice(index, 1)
+  return 'Queued order removed.'
+}
+
+export function moveQueued(state: GameState, workerId: string, index: number, to: number): string {
+  workerBud(state, workerId)
+  const active = state.activities[workerId]
+  requireRule(active && index !== to && index < active.queue.length && to < active.queue.length, 'Choose another position in this queue.')
+  active.queue.splice(to, 0, ...active.queue.splice(index, 1))
+  return 'Queue reordered.'
 }
 
 export function pauseActivity(state: GameState, workerId: string, at: number): string {

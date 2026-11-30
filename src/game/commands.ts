@@ -1,5 +1,5 @@
 import { FOOD_DURATION, SPECIES, UPGRADES, ZONES } from '../data/catalog.ts'
-import { getBud, pauseActivity, queueActivity, resumeActivity, startActivity, stopActivity, travel } from './activities.ts'
+import { getBud, moveQueued, pauseActivity, queueActivity, removeQueued, resumeActivity, startActivity, stopActivity, travel } from './activities.ts'
 import { activityAssigned, hatchEgg, isBudCommitted, startBreeding } from './breeding.ts'
 import { requireRule, TENDER_ID } from './limits.ts'
 import { canReceiveGear, spendCoins, takeItems, upgradeRequirement } from './progression.ts'
@@ -20,6 +20,8 @@ export function executeCommand(state: GameState, command: GameCommand, now: numb
   switch (command.type) {
     case 'startActivity': return startActivity(state, command.workerId ?? TENDER_ID, command.order, now)
     case 'queueActivity': return queueActivity(state, command.workerId ?? TENDER_ID, command.order)
+    case 'removeQueued': return removeQueued(state, command.workerId ?? TENDER_ID, command.index)
+    case 'moveQueued': return moveQueued(state, command.workerId ?? TENDER_ID, command.index, command.to)
     case 'pauseActivity': return pauseActivity(state, command.workerId ?? TENDER_ID, now)
     case 'resumeActivity': return resumeActivity(state, command.workerId ?? TENDER_ID, now)
     case 'stopActivity': return stopActivity(state, command.workerId ?? TENDER_ID)

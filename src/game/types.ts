@@ -211,6 +211,8 @@ export interface AdvanceSummary {
 export type GameCommand =
   | { type: 'startActivity'; order: ActivityOrder; workerId?: string }
   | { type: 'queueActivity'; order: ActivityOrder; workerId?: string }
+  | { type: 'removeQueued'; workerId?: string; index: number }
+  | { type: 'moveQueued'; workerId?: string; index: number; to: number }
   | { type: 'pauseActivity' | 'resumeActivity' | 'stopActivity'; workerId?: string }
   | { type: 'travel' | 'unlockZone'; zoneId: ZoneId }
   | { type: 'buyUpgrade'; upgrade: Upgrade }

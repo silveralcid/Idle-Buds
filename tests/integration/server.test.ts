@@ -203,6 +203,29 @@ describe('durable authority and sessions', () => {
     expect((await command(a, craft)).state.activities.tender.order).toEqual(craft.order)
   })
 
+  it('applies a queue removal once per command ID and rejects a stale position under a new ID', async () => {
+    const cookie = await register('queuer')
+    const fixture = progressedFixture('queuer', now)
+    fixture.activities = {}
+    fixture.xp.Crafting = xpForLevel(3, 'tender')
+    fixture.inventory = { scrap: 30, fiber: 30 }
+    await pool.query('UPDATE players p SET state = $2 FROM accounts a WHERE p.account_id = a.id AND a.username = $1', ['queuer', fixture])
+    await command(cookie, { type: 'startActivity', order: { kind: 'craft', recipeId: 'capture-kit', count: 2 } })
+    await command(cookie, { type: 'queueActivity', order: { kind: 'craft', recipeId: 'fiber-vest' } })
+    await command(cookie, { type: 'queueActivity', order: { kind: 'craft', recipeId: 'scrap-blade' } })
+    const queued = await command(cookie, { type: 'queueActivity', order: { kind: 'craft', recipeId: 'capture-kit' } })
+    expect(queued.state.activities.tender.queue).toHaveLength(3)
+    const id = randomUUID()
+    const remove = { type: 'removeQueued', index: 0 } as const
+    const removed = await command(cookie, remove, id)
+    expect(removed.state.activities.tender.queue.map((order) => order.kind === 'craft' && order.recipeId)).toEqual(['scrap-blade', 'capture-kit'])
+    expect(await command(cookie, remove, id)).toEqual(removed)
+    expect((await player(cookie)).state.activities.tender.queue).toHaveLength(2)
+    const stale = await send(cookie, { type: 'removeQueued', index: 2 })
+    expect(stale.statusCode, stale.body).toBe(409)
+    expect((await player(cookie)).state.activities.tender.queue).toHaveLength(2)
+  })
+
   it('rejects forged authority fields, treats equivalent JSON retries alike, and rejects UUID reuse for different commands', async () => {
     const a = await register('alpha')
     const id = randomUUID()
