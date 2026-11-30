@@ -490,6 +490,17 @@ class FixtureTests(unittest.TestCase):
         self.assertEqual(code,1)
         self.assertEqual(receipt['checks'][0]['status'],'BLOCKED')
 
+    def test_windows_resolves_bare_command_through_pathext(self):
+        with unittest.mock.patch.object(workflow.os, 'name', 'nt'), \
+                unittest.mock.patch.object(workflow.shutil, 'which', return_value=r'C:\node\npm.CMD') as which:
+            self.assertEqual(workflow.resolve_executable(['npm', 'run', 'lint']), [r'C:\node\npm.CMD', 'run', 'lint'])
+            which.assert_called_once_with('npm')
+            self.assertEqual(workflow.resolve_executable([r'C:\py\python.exe', '-V']), [r'C:\py\python.exe', '-V'])
+        with unittest.mock.patch.object(workflow.os, 'name', 'nt'), unittest.mock.patch.object(workflow.shutil, 'which', return_value=None):
+            self.assertEqual(workflow.resolve_executable(['missing-tool']), ['missing-tool'])
+        with unittest.mock.patch.object(workflow.os, 'name', 'posix'):
+            self.assertEqual(workflow.resolve_executable(['npm', 'test']), ['npm', 'test'])
+
     def test_verify_timeout_is_blocked(self):
         self.command(['{python}','-c','import time; time.sleep(5)'],timeout=1)
         receipt,code,_=workflow.execute_verification(self.root,workflow.verification_plan(self.root,names=['test']))
@@ -577,8 +588,9 @@ class FixtureTests(unittest.TestCase):
         receipt = core.load_json(self.root / report['local_receipt'])
         log = core.text(self.root / receipt['checks'][1]['log_path'])
         self.assertIn('no such table: items', log)
-        import sqlite3
-        with sqlite3.connect(self.root / 'store.sqlite') as db:
+        import contextlib, sqlite3
+        # sqlite3's context manager only commits; close explicitly so Windows can delete the fixture.
+        with contextlib.closing(sqlite3.connect(self.root / 'store.sqlite')) as db, db:
             db.execute('CREATE TABLE items (name TEXT NOT NULL)')
             db.execute('INSERT INTO items VALUES (?)', ('sample',))
         recovered = self.cli('verify', 'run', '--name', 'test', '--name', 'integration', '--execute')
