@@ -1,9 +1,10 @@
 import { useState } from 'react'
-import { GATHER_BONUS_DROP, SPECIES } from '../data/index.ts'
+import { GATHER_BONUS_DROP, RECIPES, SPECIES } from '../data/index.ts'
 import { levelForXp, workerCapacity } from '../game/progression.ts'
 import { activityAssigned } from '../game/breeding.ts'
 import { activityDuration, orderSkill } from '../game/activities.ts'
 import { MAX_ORDER_COUNT, TENDER_ID } from '../game/limits.ts'
+import { queueRequirements, unmet, workRequirements } from '../game/requirements.ts'
 import type { Activity, ActivityOrder, Bud, PlayerView, ProductionSkill } from '../game/types.ts'
 import { Amounts, BudMark, Empty } from './shared.tsx'
 import { activityName, budName, budOptionLabel, duration, itemName, number } from './view-model.ts'
@@ -37,7 +38,19 @@ export function Assignment({ activity, state, now, disabled, run }: GamePanelPro
         <button className="small quiet" disabled={disabled} onClick={() => void run({ type: 'stopActivity', workerId: activity.workerId })}>Stop</button>
       </div>}
     </div>
-    {activity.queue.length > 0 && <details className="assignment-queue"><summary>{activity.queue.length} queued</summary><ol className="clean-list">{activity.queue.map((order, index) => <li key={index}>{activityName(order)} × {number(order.count ?? 1)}</li>)}</ol></details>}
+    {activity.queue.length > 0 && <ol className="assignment-queue clean-list" aria-label={`${budName(state, activity.workerId)} queue`}>{activity.queue.map((order, index) => {
+      const name = activityName(order), count = order.count ?? 1, last = index === activity.queue.length - 1
+      const inputs = order.kind === 'craft' ? Object.fromEntries(Object.entries(RECIPES[order.recipeId].inputs).map(([id, amount]) => [id, amount * count])) : null
+      return <li key={index} className="queue-entry stack tight">
+        <div className="spread"><span><small>{index + 1}.</small> <strong>{name} × {number(count)}</strong></span>
+          <span className="row">
+            <button className="small quiet" aria-label={`Move ${name} up`} disabled={disabled || index === 0} onClick={() => void run({ type: 'moveQueued', workerId: activity.workerId, index, to: index - 1 })}>Up</button>
+            <button className="small quiet" aria-label={`Move ${name} down`} disabled={disabled || last} onClick={() => void run({ type: 'moveQueued', workerId: activity.workerId, index, to: index + 1 })}>Down</button>
+            <button className="small quiet" aria-label={`Remove ${name} from queue`} disabled={disabled} onClick={() => void run({ type: 'removeQueued', workerId: activity.workerId, index })}>Remove</button>
+          </span></div>
+        {inputs && <Amounts items={inputs} inventory={state.inventory} />}
+      </li>
+    })}</ol>}
     {activity.status === 'blocked' && activity.stopReason?.includes('Inventory full') && <a className="assignment-storage" href="#inventory">Manage inventory</a>}
   </div>
 }
@@ -49,6 +62,17 @@ function CraftQuantity({ continuous, setContinuous, count, setCount }: {
     <label>Make<select value={continuous ? 'continuous' : 'quantity'} onChange={(event) => setContinuous(event.target.value === 'continuous')}><option value="quantity">Quantity</option><option value="continuous">Continuously</option></select></label>
     {!continuous && <label>Quantity<input type="number" min={1} max={MAX_ORDER_COUNT} value={count} onChange={(event) => setCount(Math.max(1, Math.min(MAX_ORDER_COUNT, Number(event.target.value) || 1)))} /></label>}
   </div>
+}
+
+function QueueButton({ state, disabled, run, workerId, order }: Pick<GamePanelProps, 'state' | 'disabled' | 'run'> & { workerId: string; order: ActivityOrder }) {
+  // Queueing only means something behind assigned work; starting fresh uses Make.
+  if (order.kind !== 'craft' || !activityAssigned(state.activities[workerId])) return null
+  const reason = unmet([...workRequirements(state, order), ...queueRequirements(state, workerId, order)])?.label
+  const name = activityName(order)
+  return <>
+    <button aria-label={`Queue ${name}`} disabled={disabled || Boolean(reason)} onClick={() => void run({ type: 'queueActivity', workerId, order })}>Queue after current</button>
+    {reason && <small className="attention">{reason}</small>}
+  </>
 }
 
 export function OrderControls({ state, disabled, run, order, startLabel, locked, startBlocked, workers, maker }: GamePanelProps & {
@@ -67,6 +91,8 @@ export function OrderControls({ state, disabled, run, order, startLabel, locked,
     {order.kind === 'craft' && <CraftQuantity {...{ continuous, setContinuous, count, setCount }} />}
     {maker && <label className="check"><input type="checkbox" checked={markMaker} onChange={(event) => setMarkMaker(event.target.checked)} /> Maker signature</label>}
     <button className="primary" aria-label={startLabel} disabled={disabled || Boolean(locked) || (active && order.kind !== 'craft')} onClick={() => void run({ type: 'startActivity', order: namedAction, workerId })}>{active && order.kind !== 'craft' ? 'Active' : startLabel}</button>
+    {!locked && <QueueButton {...{ state, disabled, run, workerId }} order={namedAction} />}
+    {order.kind === 'craft' && activityAssigned(current) && <small>Make now replaces the current order and its queue.</small>}
     {(locked || startBlocked) && <small className="attention">{locked ?? startBlocked}</small>}
   </div>
 }
@@ -159,6 +185,7 @@ export function BudWorkPicker({ bud, options, compact = false, ...props }: GameP
     {selected?.order.kind === 'craft' && <CraftQuantity {...{ continuous, setContinuous, count, setCount }} />}
     {selected && <small className="bud-efficiency">{duration(activityDuration(state, bud.id, selected.order))} per cycle · +{selected.xp} Bud XP</small>}
     <button className="primary" disabled={disabled || occupied || noSlot || Boolean(active)} onClick={() => { if (order) void run({ type: 'startActivity', workerId: bud.id, order }) }}>{active ? 'Assigned' : `Assign ${budName(state, bud.id)}`}</button>
+    {order && <QueueButton {...{ state, disabled: disabled || occupied, run }} workerId={bud.id} order={order} />}
     {occupied && <small>In {state.formation.includes(bud.id) ? 'formation' : 'breeding'}.</small>}
     {noSlot && <small>All {workerCapacity(state)} Bud work slots are used. <a href="#inventory">Upgrade capacity</a></small>}
     {otherWorker && !compact && <small>Replaces {budName(state, otherWorker.workerId)} in {selected!.skill}.</small>}

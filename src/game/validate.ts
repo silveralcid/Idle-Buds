@@ -1,5 +1,5 @@
 import { AFFINITIES, CAPTURE_ITEMS, FOOD_DURATION, NODES, RECIPES, SPECIES, UPGRADES, ZONES } from '../data/catalog.ts'
-import { MAX_CAPTURE_RULES, MAX_ORDER_COUNT, requireRule } from './limits.ts'
+import { MAX_CAPTURE_RULES, MAX_ORDER_COUNT, MAX_QUEUE, requireRule } from './limits.ts'
 import type { GameCommand } from './types.ts'
 
 const TECHNIQUES = ['Guard', 'Strike', 'Mend']
@@ -40,6 +40,10 @@ function order(value: unknown): boolean {
   }
 }
 
+function position(value: unknown): boolean {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 && value < MAX_QUEUE
+}
+
 function captureFilter(value: unknown): boolean {
   if (!record(value) || !keys(value, ['condition', 'itemId', 'value'])) return false
   if (value.itemId !== 'skip' && !definedId(CAPTURE_ITEMS, value.itemId)) return false
@@ -63,6 +67,8 @@ function command(value: Record<string, unknown>): boolean {
   switch (value.type) {
     case 'startActivity':
     case 'queueActivity': return matches('order', 'workerId') && worker && order(value.order)
+    case 'removeQueued': return matches('workerId', 'index') && worker && position(value.index)
+    case 'moveQueued': return matches('workerId', 'index', 'to') && worker && position(value.index) && position(value.to)
     case 'pauseActivity':
     case 'resumeActivity':
     case 'stopActivity': return matches('workerId') && worker

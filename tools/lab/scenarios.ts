@@ -3,6 +3,7 @@ import { activityAssigned, addBud, rollGenetics } from '../../src/game/breeding.
 import { orderSkill } from '../../src/game/activities.ts'
 import { advance, applyCommand, createPlayer, inventoryCapacity, inventorySlotsUsed, MAX_COINS, OFFLINE_CAP_MS, workerCapacity } from '../../src/game/index.ts'
 import { sourceFor } from '../../src/game/random.ts'
+import { xpForLevel } from '../../src/game/xp-curve.ts'
 import type { ActivityOrder, GameCommand, GameState, Gear, PlayerView } from '../../src/game/types.ts'
 import { JOURNEY_SCENARIOS } from './journeys.ts'
 import { POLICIES, POLICY_IDS, policyActions } from './policies.ts'
@@ -338,7 +339,44 @@ const sequences: ScenarioDefinition = {
   },
 }
 
-export const SCENARIOS: readonly ScenarioDefinition[] = [production, inventory, replacement, offline, onboarding, progression, sequences, ...JOURNEY_SCENARIOS]
+const queuedBatch: ScenarioDefinition = {
+  id: 'queued-batch', version: 1, fixtureVersion: 1, policyVersion: 1,
+  description: 'A Tender queues three finite crafting orders, reorders one, leaves, and returns to finished work.',
+  question: 'Do queued finite orders run in the arranged order and consume exactly their inputs without restarts?',
+  variants: ['single-return', 'frequent-returns'], limits: { ...limits, maxEvents: 200, maxSimulatedMs: HOUR },
+  create(seed) {
+    const state = createPlayer('Lab Tender', 0, seed)
+    state.xp.Crafting = xpForLevel(3, 'tender')
+    state.inventory = { scrap: 12, fiber: 5 }
+    return state
+  },
+  run(context) {
+    const before = context.observe()
+    const craft = (recipeId: string, count?: number): ActivityOrder => ({ kind: 'craft', recipeId, ...count ? { count } : {} })
+    act(context, { type: 'startActivity', order: craft('capture-kit', 2) }, 'first-order-started')
+    act(context, { type: 'queueActivity', order: craft('fiber-vest') }, 'vest-queued')
+    act(context, { type: 'queueActivity', order: craft('scrap-blade') }, 'blade-queued')
+    act(context, { type: 'moveQueued', index: 1, to: 0 }, 'blade-moved-first')
+    context.check('queue-order-arranged', context.observe().activities.tender.queue.map(order => order.kind === 'craft' ? order.recipeId : '').join() === 'scrap-blade,fiber-vest')
+    const visits = context.variant === 'frequent-returns' ? 6 : 1
+    for (let visit = 1; visit <= visits; visit += 1) context.advanceTo(visit * 60_000 / visits)
+    const after = context.observe()
+    context.check('completion-order-follows-queue', after.equipment.map(item => item.definitionId).join() === 'scrap-blade,fiber-vest')
+    context.check('four-crafts-completed', after.stats.crafted - before.stats.crafted === 4)
+    context.check('inputs-conserved-exactly', after.inventory.scrap === 1 && after.inventory.fiber === 1, 'Inputs spent must equal recipe inputs times counts.')
+    context.check('outputs-present', after.inventory['capture-kit'] === 2 && after.equipment.length === 2)
+    context.check('order-complete-with-empty-queue', after.activities.tender.status === 'complete' && after.activities.tender.queue.length === 0)
+    context.check('no-pending-rewards', Object.keys(after.pendingRewards).length === 0)
+    context.metric('checkIns', visits + 1)
+    context.metric('setupActions', 4)
+    context.metric('manualRestarts', 0)
+    context.metric('goalReached', after.stats.crafted - before.stats.crafted === 4 && after.activities.tender.status === 'complete')
+    finalMetrics(context, before)
+    context.note('Fixture holds exactly the inputs for the three orders plus one surplus of each. Check-in cadence changes observation points only.')
+  },
+}
+
+export const SCENARIOS: readonly ScenarioDefinition[] = [production, inventory, replacement, offline, onboarding, progression, sequences, queuedBatch, ...JOURNEY_SCENARIOS]
 
 export function getScenario(id: string): ScenarioDefinition {
   const scenario = SCENARIOS.find(candidate => candidate.id === id)

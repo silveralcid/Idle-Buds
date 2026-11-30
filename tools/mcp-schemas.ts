@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { AFFINITIES, CAPTURE_ITEMS, FOOD_DURATION, NODES, RECIPES, SPECIES, UPGRADES, ZONES } from '../src/data/catalog.ts'
-import { MAX_CAPTURE_RULES, MAX_ORDER_COUNT } from '../src/game/limits.ts'
+import { MAX_CAPTURE_RULES, MAX_ORDER_COUNT, MAX_QUEUE } from '../src/game/limits.ts'
 
 const identifier = z.string().regex(/^[A-Za-z0-9_-]{1,128}$/)
 const uuid = z.string().regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i)
@@ -28,6 +28,8 @@ const asset = z.discriminatedUnion('kind', [
 /** Descriptive protocol schema; the existing decodeCommand remains the authoritative validator. */
 export const commandSchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.enum(['startActivity', 'queueActivity']), order, workerId }),
+  z.strictObject({ type: z.literal('removeQueued'), workerId, index: z.number().int().min(0).max(MAX_QUEUE - 1) }),
+  z.strictObject({ type: z.literal('moveQueued'), workerId, index: z.number().int().min(0).max(MAX_QUEUE - 1), to: z.number().int().min(0).max(MAX_QUEUE - 1) }),
   z.strictObject({ type: z.enum(['pauseActivity', 'resumeActivity', 'stopActivity']), workerId }),
   z.strictObject({ type: z.enum(['travel', 'unlockZone']), zoneId: defined(ZONES) }),
   z.strictObject({ type: z.literal('buyUpgrade'), upgrade: defined(UPGRADES) }),
