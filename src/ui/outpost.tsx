@@ -4,10 +4,11 @@ import { activityAssigned } from '../game/breeding.ts'
 import { canReceiveGear, inventoryCapacity, inventorySlotsUsed, upgradeRequirement, workerCapacity } from '../game/progression.ts'
 import { equipRequirements, unmet, upgradeRequirements } from '../game/requirements.ts'
 import { TENDER_ID } from '../game/limits.ts'
+import type { WorldView } from '../../server/world-types.ts'
 import type { AdvanceSummary, Gear, GearSlot, PlayerView, Upgrade } from '../game/types.ts'
 import { nextGoals, openingGuide } from './goals-model.ts'
 import type { Goal } from './goals-model.ts'
-import { SourceList, UsedIn } from './item-links.tsx'
+import { MarketStanding, SourceList, UsedIn } from './item-links.tsx'
 import { Amounts, Empty } from './shared.tsx'
 import { budName, duration, itemName, number } from './view-model.ts'
 import type { GamePanelProps } from './shared.tsx'
@@ -108,7 +109,7 @@ function KeepFed({ state, now, disabled, run, itemId, label, stock }: GamePanelP
   </div>
 }
 
-export function InventoryPanel(props: GamePanelProps & { focus: string | null }) {
+export function InventoryPanel(props: GamePanelProps & { focus: string | null; world?: WorldView | null }) {
   const { state, now, disabled, run } = props
   const capacity = inventoryCapacity(state)
   const used = inventorySlotsUsed(state)
@@ -158,6 +159,7 @@ export function InventoryPanel(props: GamePanelProps & { focus: string | null })
               {selected.itemId === 'brood-tonic' && <a href="#nursery">Use in nursery</a>}
               <a href="#market">Trade in market</a>
             </>}
+            {props.world && <MarketStanding state={state} world={props.world} itemId={selected.itemId} gear={Boolean(selected.gear)} />}
             <div className="stack tight"><h3>Sources</h3><SourceList state={state} itemId={selected.itemId} /></div>
             <div className="stack tight"><h3>Used in</h3><UsedIn state={state} itemId={selected.itemId} /></div>
           </> : <div className="empty-inspector"><span aria-hidden="true">▣</span><p>Select an item to inspect it.</p></div>}

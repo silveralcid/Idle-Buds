@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { GEAR_DEFINITIONS, ITEM_DEFINITIONS, SPECIES } from '../data/index.ts'
 import { canReceiveItems, isBudCommitted } from '../game/index.ts'
 import type { MarketAsset, MarketListing, StoreLine, WorldView } from '../../server/world-types.ts'
+import { economyView, listingComparison } from './market-model.ts'
 import { Empty } from './shared.tsx'
 import { itemName, number, speciesName } from './view-model.ts'
 import type { GamePanelProps } from './shared.tsx'
@@ -15,13 +16,13 @@ export function MarketPanel({ world, ...props }: GamePanelProps & { world: World
     {world.tradingUnlocked && !world.budTradeUnlocked && <p className="banner">Catch your first wild Bud to unlock buying Buds from other Tenders.</p>}
     <div className="segmented" aria-label="Market view">{views.map((entry) => <button key={entry} aria-pressed={entry === view} onClick={() => setView(entry)}>{entry}</button>)}</div>
     {view === 'Listings' && <Listings world={world} {...props} />}
-    {view === 'Post listing' && <OfferForm key="sell" buy={false} {...props} disabled={props.disabled || !world.tradingUnlocked} />}
-    {view === 'Fund buy order' && <OfferForm key="buy" buy {...props} disabled={props.disabled || !world.tradingUnlocked} />}
+    {view === 'Post listing' && <OfferForm key="sell" buy={false} world={world} {...props} disabled={props.disabled || !world.tradingUnlocked} />}
+    {view === 'Fund buy order' && <OfferForm key="buy" buy world={world} {...props} disabled={props.disabled || !world.tradingUnlocked} />}
     {view === 'General store' && <div className="grid">{world.store.map((line) => <StoreCard key={line.itemId} line={line} {...props} />)}</div>}
   </div>
 }
 
-function OfferForm({ buy, state, disabled, run }: GamePanelProps & { buy: boolean }) {
+function OfferForm({ buy, world, state, disabled, run }: GamePanelProps & { buy: boolean; world: WorldView }) {
   const [kind, setKind] = useState<MarketAsset['kind']>('item')
   const [id, setId] = useState('')
   const [quantity, setQuantity] = useState(1)
@@ -33,6 +34,7 @@ function OfferForm({ buy, state, disabled, run }: GamePanelProps & { buy: boolea
   const chosen = options.some((option) => option.id === id) ? id : ''
   const amount = kind === 'item' ? quantity : 1
   const total = amount * unitPrice
+  const economy = kind === 'item' && chosen ? economyView(state, world, chosen) : null
   const missing = buy ? total > state.coins : kind === 'item' && Boolean(chosen) && amount > (state.inventory[id] ?? 0)
   return <form className="surface stack" onSubmit={async (event) => {
     event.preventDefault()
@@ -53,6 +55,8 @@ function OfferForm({ buy, state, disabled, run }: GamePanelProps & { buy: boolea
       <label>Price per unit in coins<input type="number" min="1" max="1000000" required value={unitPrice || ''} onChange={(event) => setUnitPrice(Number(event.target.value))} /></label>
     </div>
     <div className="row"><button className="primary" disabled={disabled || !chosen || missing}>{buy ? 'Place buy order' : 'Post listing'}</button><small>{number(total)} coins {buy ? 'reserved' : 'before tax'}</small></div>
+    {!buy && economy && total > 0 && <p aria-live="polite">You receive {number(economy.net(unitPrice, amount))} after tax ({economy.taxRate}%).</p>}
+    {economy && <p className="muted" aria-label="Price band">{[economy.store && `Store: buys at ${economy.store.sellPrice}, sells at ${economy.store.buyPrice}`, economy.cheapestSell && `cheapest listing ${economy.cheapestSell.unitPrice}`, economy.bestBuy && `best buy order ${economy.bestBuy.unitPrice}`].filter(Boolean).join(' · ') || 'No store line or open offers for this supply yet.'}</p>}
     {missing && <p className="attention">{buy ? 'You need more coins to fund this quantity.' : 'You need more units to list this quantity.'}</p>}
   </form>
 }
@@ -75,6 +79,7 @@ function ListingCard({ listing, world, state, disabled, run }: GamePanelProps & 
   const buying = listing.side === 'sell'
   const mine = listing.owner === state.name
   const total = quantity * listing.unitPrice
+  const compare = asset.kind === 'item' && buying && !mine ? listingComparison(economyView(state, world, asset.itemId), listing.unitPrice) : []
   const reason = !world.tradingUnlocked ? 'Player trading is locked.' : quantity > listing.remaining ? 'Fewer units are available.'
     : buying && asset.kind === 'bud' && !world.budTradeUnlocked ? 'Catch your first wild Bud before buying one.'
       : buying && total > state.coins ? 'You need more coins.'
@@ -82,6 +87,7 @@ function ListingCard({ listing, world, state, disabled, run }: GamePanelProps & 
   return <article className="surface stack" aria-label={`${name} by ${listing.owner}`}>
     <div className="spread"><h3>{name}</h3><span className="tag">{buying ? 'For sale' : 'Buy order'}</span></div>
     <p>{number(listing.remaining)} available · {number(listing.unitPrice)} coins each · {mine ? 'Posted by you' : listing.owner}</p>
+    {compare.length > 0 && <p className="muted">{number(listing.unitPrice)} each is {compare.join(' and ')}.</p>}
     {bud && <p className="muted">{SPECIES[bud.speciesId].affinity} · {bud.sex} · {bud.trait} · IVs {Object.entries(bud.ivs).map(([key, value]) => `${key} ${value}`).join(', ')}</p>}
     {gear && <p className="muted">+{gear.bonus} {gear.slot === 'weapon' ? 'Attack' : 'Health'}{gear.technique && ` · ${gear.technique}`}{gear.maker && ` · Made by ${gear.maker}`}</p>}
     {mine ? <button disabled={disabled} onClick={() => void run({ type: 'market.cancel', listingId: listing.id })}>Cancel {buying ? 'listing' : 'order'}</button> :

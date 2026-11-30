@@ -50,3 +50,11 @@ export function itemUses(itemId: string, catalog: ContentCatalog = CATALOG): Ite
   if (itemId === 'brood-tonic') uses.push({ kind: 'breeding' })
   return uses
 }
+
+/** repeat: consumed by play and wanted again; permanent: unique gear kept once made; input: a material or compound feeding recipes and upgrades. */
+export type ItemRole = 'repeat' | 'permanent' | 'input'
+const REPEAT_ITEMS = ['capture-kit', 'prism-kit', 'tide-kit', 'trail-stew', 'mirror-stew', 'tide-stew', 'brood-tonic']
+export const ITEM_ROLE: Readonly<Record<string, ItemRole>> = {
+  ...Object.fromEntries(Object.keys(CATALOG.items).map((id) => [id, REPEAT_ITEMS.includes(id) ? 'repeat' : 'input'])),
+  ...Object.fromEntries(Object.keys(CATALOG.gear).map((id) => [id, 'permanent'])),
+}
