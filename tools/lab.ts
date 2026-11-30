@@ -1,6 +1,6 @@
 import { pathToFileURL } from 'node:url'
 import { validateContent } from './lab/content.ts'
-import { compareRuns, listSeedSets, readReport, replayRun, runScenario, summarizeReport } from './lab/runner.ts'
+import { compareRuns, listSeedSets, readReport, replayRun, runScenario, selectCandidate, summarizeReport } from './lab/runner.ts'
 import { SCENARIOS } from './lab/scenarios.ts'
 import type { RunLimits, RunRequest } from './lab/types.ts'
 
@@ -10,12 +10,13 @@ const HELP = `Idle Buds experiment lab
   npm run lab -- smoke
   npm run lab -- run production-recovery --seeds baseline --variant daily
   npm run lab -- run policy-progression --variant producer
+  npm run lab -- select <baseline-run-id>   (required before --seeds holdout)
   npm run lab -- report <run-id>
   npm run lab -- replay <run-id>
   npm run lab -- compare <baseline-run-id> <candidate-run-id>
   npm run lab -- content
 
-Run options: --seeds smoke|baseline|holdout, --variant <registered-variant>
+Run options: --seeds smoke|baseline(tuning)|holdout(needs a selection), --variant <registered-variant>
 Tighten a run: --max-actions N --max-events N --max-simulated-ms N --max-wall-ms N
 All output is JSON. Run/report return concise evidence; raw traces remain in artifacts.
 Artifact root: IDLE_BUDS_LAB_ARTIFACT_ROOT (default .repo-local/lab/runs).
@@ -77,6 +78,10 @@ export async function main(argv = process.argv.slice(2)): Promise<number> {
         passed &&= report.status === 'passed'
       }
       return passed ? 0 : 1
+    }
+    if (operation === 'select' && args.length === 1) {
+      print(await selectCandidate(args[0], options))
+      return 0
     }
     if (operation === 'report' && args.length === 1) {
       const report = await readReport(args[0], options)

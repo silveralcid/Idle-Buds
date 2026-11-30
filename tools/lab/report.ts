@@ -49,10 +49,26 @@ export interface RunReport {
   finishedAt: string
   durationMs: number
   gameplayDigest: string
+  /** Present exactly on holdout reports: the tuning-set candidate this confirmation belongs to. */
+  selection?: { id: string; tuningRunId: string }
   summary: { cases: number; passed: number; failed: number; incomplete: number; assertions: number; failedAssertions: number }
   metrics: Record<string, MetricAggregate>
   cases: CaseReport[]
   artifacts: { report: string; markdown: string; trace: string }
+}
+/** A baseline-tuned candidate that is allowed to run once on the holdout seeds. */
+export interface SelectionRecord {
+  schemaVersion: 1
+  selectionId: string
+  createdAt: string
+  scenarioId: string
+  scenarioVersion: number
+  fixtureVersion: number
+  policyVersion: number
+  variant: string
+  limits: RunLimits
+  tuningRunId: string
+  sourceDigest: string
 }
 export interface ReplayReport {
   runId: string
@@ -72,7 +88,7 @@ export interface ComparisonReport {
 export function summarizeReport(report: RunReport) {
   return {
     runId: report.runId, status: report.status, scenarioId: report.scenarioId, variant: report.variant,
-    seedSetId: report.seedSetId, question: report.question, summary: report.summary, metrics: report.metrics,
+    seedSetId: report.seedSetId, ...(report.selection ? { selection: report.selection } : {}), question: report.question, summary: report.summary, metrics: report.metrics,
     gameplayDigest: report.gameplayDigest, artifacts: report.artifacts,
   }
 }
@@ -88,6 +104,7 @@ export function renderReport(report: RunReport): string {
   return [
     `# ${report.scenarioId}: ${report.status}`, '', report.question, '',
     `Run: \`${report.runId}\`. Variant: \`${report.variant}\`. Seeds: \`${report.seedSetId}\`.`, '',
+    ...(report.selection ? [`Holdout confirmation of candidate selection \`${report.selection.id}\` tuned on run \`${report.selection.tuningRunId}\`. Report it separately from tuning results.`, ''] : []),
     '## Outcome', '',
     `${report.summary.passed}/${report.summary.cases} cases passed; ${report.summary.failed} failed; ${report.summary.incomplete} incomplete. `
       + `${report.summary.assertions} assertions, ${report.summary.failedAssertions} failed.`, '',

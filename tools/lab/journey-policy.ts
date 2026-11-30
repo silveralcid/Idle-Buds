@@ -1,0 +1,205 @@
+import { CAPTURE_ITEMS, GEAR_DEFINITIONS, NODES, RECIPES, SPECIES, UPGRADES, ZONES } from '../../src/data/catalog.ts'
+import { activityAssigned } from '../../src/game/breeding.ts'
+import { levelForXp, MAX_EGGS, TENDER_ID, workerCapacity } from '../../src/game/index.ts'
+import type { ActivityOrder, Bud, GameCommand, GearSlot, PlayerView, ProductionSkill, Skill, Upgrade, ZoneId } from '../../src/game/types.ts'
+
+export const DECISION_CATEGORIES = ['zoneTarget', 'captureFilter', 'recipe', 'assignment', 'gear', 'formation', 'upgrade', 'breeding', 'hatch'] as const
+export type DecisionCategory = typeof DECISION_CATEGORIES[number]
+export interface Decision { category: DecisionCategory; detail: string }
+export interface JourneyPlan { commands: GameCommand[]; decisions: Decision[] }
+/** Reserved for caller-held notes. The policy is stateless: everything it needs is in the public view. */
+export type JourneyMemory = Record<string, never>
+
+const ZONE_ORDER: readonly ZoneId[] = ['earth', 'glassreach', 'hollowtide']
+const WORKER_SKILLS: readonly ProductionSkill[] = ['Mining', 'Crafting', 'Woodcutting', 'Farming', 'Synthesis']
+const GEAR_RECIPE: Record<GearSlot, string> = { weapon: 'scrap-blade', armor: 'fiber-vest' }
+const PRODUCER: Record<string, string> = Object.fromEntries(Object.entries(RECIPES).flatMap(([id, recipe]) =>
+  'itemId' in recipe.output ? [[recipe.output.itemId, id]] : []))
+
+type Step = ActivityOrder | 'done' | null
+
+function target(order: ActivityOrder): string {
+  return order.kind === 'gather' ? order.nodeId : order.kind === 'craft' ? order.recipeId : order.zoneId
+}
+
+/**
+ * Deterministic "careful collector" player. It reads only the public player view, exactly what the UI shows:
+ * no game state, seed, RNG counter, id counter or hidden egg genetics. Rejections are returned to the caller's
+ * trace rather than hidden, and the same view always yields the same plan.
+ */
+export function journeyActions(view: PlayerView, _memory: JourneyMemory = {}): JourneyPlan {
+  const commands: GameCommand[] = []
+  const decisions: Decision[] = []
+  const decide = (category: DecisionCategory, detail: string) => decisions.push({ category, detail })
+  const inventory: Record<string, number> = { ...view.inventory }
+  const upgrades = { ...view.upgrades }
+  let coins = view.coins
+  const have = (item: string) => inventory[item] ?? 0
+  const level = (skill: Skill) => levelForXp(view.xp[skill])
+
+  // 1. Target the lowest unlocked zone that still has an uncollected species.
+  const owned = new Set(view.buds.map(bud => bud.speciesId))
+  const unlocked = ZONE_ORDER.filter(zone => view.unlockedZones.includes(zone))
+  const zone: ZoneId = unlocked.find(candidate => Object.keys(ZONES[candidate].encounters).some(id => !owned.has(id)))
+    ?? unlocked.at(-1) ?? 'earth'
+  const kit = Object.keys(CAPTURE_ITEMS)[ZONES[zone].tier - 1]
+  const filters = [{ condition: 'new' as const, itemId: kit }, { condition: 'any' as const, itemId: 'skip' }]
+  const filterChanged = JSON.stringify(filters) !== JSON.stringify(view.captureFilters)
+
+  // 2. Resolve the next Tender order for an item: gather, craft, battle for Portal Dust, or train a gated skill.
+  function train(skill: Skill, depth: number): Step {
+    const nodes = Object.entries(NODES).filter(([, node]) => node.skill === skill && view.unlockedZones.includes(node.zoneId) && level(skill) >= node.level)
+      .sort((a, b) => b[1].level - a[1].level)
+    if (nodes.length) return { kind: 'gather', nodeId: nodes[0][0], count: 6 }
+    const base = Object.values(RECIPES).find(recipe => recipe.skill === skill && recipe.level === 1 && 'itemId' in recipe.output)
+    return base && 'itemId' in base.output ? obtain(base.output.itemId, have(base.output.itemId) + 3, depth + 1) : null
+  }
+  function craftStep(recipeId: string, times: number, depth: number): Step {
+    const recipe = RECIPES[recipeId]
+    for (const [item, quantity] of Object.entries(recipe.inputs)) {
+      const step = obtain(item, quantity * times, depth + 1)
+      if (step !== 'done') return step
+    }
+    if (level(recipe.skill) < recipe.level) return train(recipe.skill, depth + 1)
+    return { kind: 'craft', recipeId, count: times }
+  }
+  function obtain(item: string, quantity: number, depth = 0): Step {
+    const missing = quantity - have(item)
+    if (missing <= 0) return 'done'
+    if (depth > 8) return null
+    if (item === 'portal-dust') return { kind: 'battle', zoneId: zone, count: missing }
+    if (PRODUCER[item]) return craftStep(PRODUCER[item], missing, depth)
+    const nodes = Object.entries(NODES).filter(([, node]) => node.itemId === item && view.unlockedZones.includes(node.zoneId))
+    const ready = nodes.filter(([, node]) => level(node.skill) >= node.level).sort((a, b) => a[1].durationMs - b[1].durationMs)
+    if (ready.length) return { kind: 'gather', nodeId: ready[0][0], count: Math.min(missing, 40) }
+    return nodes.length ? train(nodes[0][1].skill, depth + 1) : null
+  }
+
+  // 3. Bud work: one Bud per production skill within worker capacity, matched to aptitude.
+  const working = new Map(Object.values(view.activities).filter(activity => activity.workerId !== TENDER_ID && activityAssigned(activity))
+    .map(activity => [activity.workerId, activity]))
+  const workingSkills = new Set([...working.values()].map(activity => activity.order.kind === 'gather' ? NODES[activity.order.nodeId].skill
+    : activity.order.kind === 'craft' ? RECIPES[activity.order.recipeId].skill : null))
+  const breeding = new Set(view.breeding ? [view.breeding.primaryId, view.breeding.secondaryId] : [])
+  let pool: Bud[] = view.buds.filter(bud => !working.has(bud.id) && !breeding.has(bud.id))
+  const assignments: GameCommand[] = []
+  let slots = workerCapacity(view) - working.size
+  for (const skill of WORKER_SKILLS) {
+    if (slots <= 0) break
+    if (workingSkills.has(skill)) continue
+    const bud = pool.find(candidate => SPECIES[candidate.speciesId].aptitudes.includes(skill))
+    if (!bud) continue
+    const order: ActivityOrder | null = skill === 'Mining' ? { kind: 'gather', nodeId: 'earth-scrap' }
+      : skill === 'Woodcutting' ? { kind: 'gather', nodeId: 'earth-fiber' }
+        : skill === 'Farming' ? { kind: 'gather', nodeId: 'earth-greens' }
+          : skill === 'Crafting' ? (have('capture-kit') < 10 ? { kind: 'craft', recipeId: 'capture-kit', count: 10 } : null)
+            : view.stats.wins > 0 ? { kind: 'craft', recipeId: 'portal-compound', count: 5 } : null
+    if (!order) continue
+    assignments.push({ type: 'startActivity', workerId: bud.id, order })
+    decide('assignment', `${SPECIES[bud.speciesId].name} to ${skill}: ${target(order)}`)
+    pool = pool.filter(candidate => candidate.id !== bud.id)
+    slots -= 1
+  }
+
+  // 4. Breeding: a compatible same-group pair of unassigned Buds, only a few eggs in total.
+  const breedCommands: GameCommand[] = []
+  if (!view.breeding && view.stats.hatched + view.eggs.length < 2 && view.eggs.length < MAX_EGGS) {
+    outer: for (const [index, primary] of pool.entries()) {
+      for (const secondary of pool.slice(index + 1)) {
+        const a = SPECIES[primary.speciesId]
+        const b = SPECIES[secondary.speciesId]
+        if (a.breedingGroup !== b.breedingGroup || (primary.sex === secondary.sex && primary.sex !== 'Asexual')) continue
+        breedCommands.push({ type: 'breed', primaryId: primary.id, secondaryId: secondary.id })
+        decide('breeding', `${a.name} with ${b.name}`)
+        pool = pool.filter(candidate => candidate.id !== primary.id && candidate.id !== secondary.id)
+        break outer
+      }
+    }
+  }
+  const hatchCommands: GameCommand[] = view.eggs.filter(egg => egg.readyAt <= view.lastAt).map(egg => {
+    decide('hatch', `${SPECIES[egg.speciesId].name} egg`)
+    return { type: 'hatch', eggId: egg.id } as const
+  })
+
+  // 5. Remaining Buds fight beside the Tender; the best owned gear is worn.
+  const formation = [...pool].sort((a, b) => {
+    const strength = (bud: Bud) => SPECIES[bud.speciesId].attack + SPECIES[bud.speciesId].health
+    return strength(b) - strength(a)
+  }).slice(0, 5).map(bud => bud.id)
+  const formationChanged = JSON.stringify(formation) !== JSON.stringify(view.formation)
+  const equips: GameCommand[] = []
+  for (const slot of ['weapon', 'armor'] as const) {
+    const best = view.equipment.filter(gear => {
+      if (gear.slot !== slot) return false
+      const definition = GEAR_DEFINITIONS[gear.definitionId]
+      return level(definition.skill ?? 'Vitality') >= definition.level
+    }).sort((a, b) => b.bonus - a.bonus)[0]
+    if (best && view.loadout[slot] !== best.id) {
+      equips.push({ type: 'equip', slot, gearId: best.id })
+      decide('gear', `equip ${GEAR_DEFINITIONS[best.definitionId].name} +${best.bonus}`)
+    }
+  }
+  const tender = view.activities[TENDER_ID]
+  const fighting = tender?.order.kind === 'battle' && activityAssigned(tender)
+  const stopTender = fighting && (formationChanged || equips.length > 0)
+
+  // 6. Upgrades whose requirements are met now. Worker slots first; tools and storage once those are full.
+  const purchases: GameCommand[] = []
+  for (const upgrade of ['worker', 'tool', 'storage'] as const satisfies readonly Upgrade[]) {
+    if (upgrade !== 'worker' && upgrades.worker < UPGRADES.worker.maxLevel) continue
+    const definition = UPGRADES[upgrade]
+    const current = upgrades[upgrade]
+    if (current >= definition.maxLevel || (upgrade === 'worker' && view.stats.catches === 0)) continue
+    const times = current + 1
+    const items = Object.entries(definition.items).map(([item, quantity]) => [item, quantity * times] as const)
+    if (level(definition.skill) < definition.level + current || coins < definition.coins * times || items.some(([item, quantity]) => have(item) < quantity)) continue
+    purchases.push({ type: 'buyUpgrade', upgrade })
+    decide('upgrade', `${definition.name} level ${times}`)
+    coins -= definition.coins * times
+    for (const [item, quantity] of items) inventory[item] -= quantity
+    upgrades[upgrade] = times
+  }
+
+  // 7. The Tender's next order: kit stock, then missing gear, then the next worker slot, otherwise battle for catches.
+  function workerUpgradeStep(): Step {
+    const current = upgrades.worker
+    const definition = UPGRADES.worker
+    if (view.stats.catches === 0 || current >= definition.maxLevel || coins < definition.coins * (current + 1)) return 'done'
+    for (const [item, quantity] of Object.entries(definition.items)) {
+      const step = obtain(item, quantity * (current + 1))
+      if (step !== 'done') return step
+    }
+    return level(definition.skill) < definition.level + current ? train(definition.skill, 1) : 'done'
+  }
+  const needs: readonly (() => Step)[] = [
+    () => have(kit) < 1 ? obtain(kit, view.stats.catches === 0 ? 1 : kit === 'capture-kit' ? 3 : 1) : 'done',
+    ...(['weapon', 'armor'] as const).map(slot => () => view.stats.catches > 0 && !view.equipment.some(gear => gear.slot === slot)
+      ? craftStep(GEAR_RECIPE[slot], 1, 0) : 'done'),
+    workerUpgradeStep,
+  ]
+  let wanted: ActivityOrder = { kind: 'battle', zoneId: zone }
+  for (const need of needs) {
+    const step = need()
+    if (step && step !== 'done') { wanted = step; break }
+  }
+  const restart = stopTender || !tender || tender.status === 'complete'
+    || tender.order.kind !== wanted.kind || target(tender.order) !== target(wanted)
+
+  // Emit in rule order: stop battle, free Buds from the formation, then assign, breed, hatch, equip, buy, start.
+  if (filterChanged) {
+    commands.push({ type: 'setCaptureFilters', filters })
+    decide('captureFilter', `new species with ${kit}`)
+  }
+  if (stopTender) commands.push({ type: 'stopActivity' })
+  if (formationChanged) {
+    commands.push({ type: 'setFormation', budIds: formation })
+    decide('formation', `${formation.length} Bud${formation.length === 1 ? '' : 's'} beside the Tender`)
+  }
+  commands.push(...equips, ...assignments, ...hatchCommands, ...breedCommands, ...purchases)
+  if (restart) {
+    commands.push({ type: 'startActivity', order: wanted })
+    if (wanted.kind === 'battle') decide('zoneTarget', `battle ${ZONES[wanted.zoneId].name} with ${kit}`)
+    else decide('recipe', `${wanted.kind} ${target(wanted)} x${wanted.count ?? 1}`)
+  }
+  return { commands, decisions }
+}

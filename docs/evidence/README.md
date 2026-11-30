@@ -6,6 +6,8 @@ Latest reconciliation: [November 30 repository and evidence reconciliation](audi
 
 Execution environment: [Claude Cloud verification qualification, November 30](tests/cloud-qualification-2026-11-30.md) — every registered check passes there except LAN browser verification, which stays an explicit `BLOCKED` rig gate.
 
+Progression measurement: [fresh-account journeys, parity and holdout, November 30](tests/fresh-journeys-2026-11-30.md) — legal play from `createPlayer` reaches every milestone within 1.5–24 simulated minutes, and Melee hits level 99 within a day; this is G01's tuning baseline.
+
 Recorded game implementation: [Experience MVP, November 26](experience-mvp-2026-11-26.md), building on the [original MVP baseline](mvp-implementation-2026-11-26.md). Results apply to their stated sources and environments.
 
 Recorded experiment tooling: [API/MCP lab, November 26](experiment-lab-2026-11-26.md), including production comparisons, protocol/HTTP qualification and replay limits for that source.
