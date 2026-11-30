@@ -103,6 +103,10 @@ export function executeCommand(state: GameState, command: GameCommand, now: numb
     case 'hatch':
       hatchEgg(state, command.eggId, now)
       return 'Egg hatched.'
+    case 'setMealPlan':
+      if (command.itemId === null) delete state.mealPlan
+      else state.mealPlan = { itemId: command.itemId, reserve: command.reserve ?? 0 }
+      return command.itemId === null ? 'Meal plan off.' : 'Meal plan set.'
     case 'eat':
       requireRule(state.foodUntil <= now, 'A food bonus is already active.')
       takeItems(state, { [command.itemId]: 1 })

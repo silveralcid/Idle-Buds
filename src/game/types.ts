@@ -184,6 +184,8 @@ export interface PlayerView {
   lastEncounter: EncounterResult | null
   stats: GameStats
   foodUntil: number
+  /** Optional keep-fed plan: a Tender gather completion eats one meal above the reserve once the bonus has ended. */
+  mealPlan?: { itemId: string; reserve: number }
 }
 
 export interface GameState extends PlayerView {
@@ -226,3 +228,4 @@ export type GameCommand =
   | { type: 'breed'; primaryId: string; secondaryId: string; enhanced?: boolean }
   | { type: 'hatch'; eggId: string }
   | { type: 'eat'; itemId: string }
+  | { type: 'setMealPlan'; itemId: string | null; reserve?: number }

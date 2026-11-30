@@ -132,6 +132,28 @@ describe('durable authority and sessions', () => {
     expect((await player(a)).state.inventory.scrap).toBe(returned.state.inventory.scrap)
   })
 
+  it('keeps a stocked meal plan across receipts and eats exactly the planned meals on the server clock', async () => {
+    const a = await register('cook')
+    await pool.query(`UPDATE players p SET state = jsonb_set(state, '{inventory}', '{"trail-stew":3}') FROM accounts x WHERE p.account_id = x.id AND x.username = 'cook'`)
+    const planId = randomUUID()
+    const plan = { type: 'setMealPlan', itemId: 'trail-stew', reserve: 1 } as const
+    const set = await command(a, plan, planId)
+    expect(set.message).toBe('Meal plan set.')
+    expect(set.state.mealPlan).toEqual({ itemId: 'trail-stew', reserve: 1 })
+    expect(set.state.inventory['trail-stew']).toBe(3)
+    await command(a, { type: 'startActivity', order: { kind: 'gather', nodeId: 'earth-scrap' } })
+    now += NODES['earth-scrap'].durationMs * 3
+    const fed = await player(a)
+    expect(fed.state.inventory['trail-stew']).toBe(2)
+    expect(fed.state.inventory.scrap).toBe(6)
+    expect(await command(a, plan, planId)).toEqual(set)
+    expect((await player(a)).state.inventory['trail-stew']).toBe(2)
+    now += 2 * 300_000
+    const done = await player(a)
+    expect(done.state.inventory['trail-stew']).toBe(1)
+    expect(done.state.activities.tender.status).toBe('running')
+  })
+
   it('requires a matching origin, JSON, a strong password and valid authenticated sessions', async () => {
     const payload = { username: 'alpha', password: FIXTURE_PASSWORD }
     const foreign = await app.inject({

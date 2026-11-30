@@ -43,6 +43,7 @@ export const commandSchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('breed'), primaryId: identifier, secondaryId: identifier, enhanced: z.boolean().optional() }),
   z.strictObject({ type: z.literal('hatch'), eggId: identifier }),
   z.strictObject({ type: z.literal('eat'), itemId: defined(FOOD_DURATION) }),
+  z.strictObject({ type: z.literal('setMealPlan'), itemId: defined(FOOD_DURATION).nullable(), reserve: z.number().int().min(0).max(10_000).optional() }),
   z.strictObject({ type: z.literal('market.list'), asset, quantity: amount(1000), unitPrice: amount(1_000_000) }),
   z.strictObject({ type: z.literal('market.order'), itemId: identifier, quantity: amount(1000), unitPrice: amount(1_000_000) }),
   z.strictObject({ type: z.literal('market.fill'), listingId: uuid, quantity: amount(1000) }),

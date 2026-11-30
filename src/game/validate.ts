@@ -86,6 +86,9 @@ function command(value: Record<string, unknown>): boolean {
       return matches('budId', 'technique') && id(value.budId) && TECHNIQUES.some((technique) => technique === value.technique)
     case 'breed': return matches('primaryId', 'secondaryId', 'enhanced') && id(value.primaryId) && id(value.secondaryId) && optionalBoolean(value.enhanced)
     case 'hatch': return matches('eggId') && id(value.eggId)
+    case 'setMealPlan':
+      return matches('itemId', 'reserve') && (value.itemId === null || definedId(FOOD_DURATION, value.itemId))
+        && (value.reserve === undefined || (typeof value.reserve === 'number' && Number.isSafeInteger(value.reserve) && value.reserve >= 0 && value.reserve <= 10_000))
     case 'eat': return matches('itemId') && definedId(FOOD_DURATION, value.itemId)
     default: return false
   }

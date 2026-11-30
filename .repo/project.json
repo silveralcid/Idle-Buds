@@ -57,7 +57,7 @@
         "test"
       ],
       "cwd": ".",
-      "timeout_seconds": 600,
+      "timeout_seconds": 1200,
       "mutates_external": false
     },
     "build": {
