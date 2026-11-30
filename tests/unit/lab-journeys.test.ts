@@ -2,8 +2,10 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
-import { advance, applyCommand, assertGameCommand, createPlayer, OFFLINE_CAP_MS, publicState, RuleError } from '../../src/game/index.ts'
+import { advance, applyCommand, assertGameCommand, createPlayer, levelForXp, OFFLINE_CAP_MS, publicState, RuleError } from '../../src/game/index.ts'
+import { RECIPES } from '../../src/data/catalog.ts'
 import type { GameCommand, GameState, PlayerView } from '../../src/game/types.ts'
+import { addBud, breedingPreview } from '../../src/game/breeding.ts'
 import { journeyActions } from '../../tools/lab/journey-policy.ts'
 import { advanceAbsence, PARTITION_MS } from '../../tools/lab/journeys.ts'
 import { digest } from '../../tools/lab/provenance.ts'
@@ -103,6 +105,76 @@ describe('policy privacy', () => {
     expect(view).toEqual(before)
     expect(state.buds.length).toBeGreaterThan(0)
     expect(plan.decisions.every(decision => decision.category && decision.detail)).toBe(true)
+  })
+})
+
+describe('breeding policy (v3)', () => {
+  function idlePair() {
+    const state = createPlayer('Lab Tender', 0, seed)
+    addBud(state, 'pebbleback', { ivs: { attack: 1, health: 1, gather: 1, craft: 1 }, sex: 'Female', trait: 'Keen' })
+    addBud(state, 'spriglet', { ivs: { attack: 2, health: 2, gather: 2, craft: 2 }, sex: 'Male', trait: 'Keen' })
+    state.stats.catches = 2
+    return state
+  }
+
+  it('starts breeding before giving the same free Buds work (policy v3)', () => {
+    const state = idlePair()
+    const plain = journeyActions(publicState(state)).commands
+    const breedAt = plain.findIndex(command => command.type === 'breed')
+    const workAt = plain.findIndex(command => command.type === 'startActivity' && command.workerId !== undefined)
+    expect(breedAt).toBeGreaterThanOrEqual(0)
+    expect(workAt).toBe(-1)
+    expect(plain[breedAt]).not.toHaveProperty('enhanced')
+  })
+
+  it('a fresh legal journey earns parents, crafts a Brood Tonic, breeds with it and hatches (commands only)', () => {
+    // Policy-earned state from a fresh account, then ordinary commands only: no hidden state is edited.
+    let state = earnedState(60)
+    let at = state.lastAt
+    const run = (command: GameCommand) => { state = applyCommand(state, command, at).state }
+    const until = (done: () => boolean, limit = 6 * HOUR) => {
+      for (const end = at + limit; !done() && at < end;) { at += 60_000; state = advance(state, at).state }
+      expect(done()).toBe(true)
+    }
+    if (state.activities.tender) run({ type: 'stopActivity' })
+    for (const bud of state.buds) if (state.activities[bud.id]) run({ type: 'stopActivity', workerId: bud.id })
+    run({ type: 'setFormation', budIds: [] })
+    const synthesis = () => levelForXp(state.xp.Synthesis)
+    while (synthesis() < RECIPES['brood-tonic'].level) {
+      run({ type: 'startActivity', order: { kind: 'gather', nodeId: 'earth-greens', count: 12 } })
+      until(() => state.activities.tender?.status === 'complete')
+      run({ type: 'startActivity', order: { kind: 'battle', zoneId: 'earth', count: 12 } })
+      until(() => state.activities.tender?.status === 'complete')
+      const batch = Math.min(state.inventory['portal-dust'] ?? 0, state.inventory.greens ?? 0)
+      if (batch > 0) {
+        run({ type: 'startActivity', order: { kind: 'craft', recipeId: 'portal-compound', count: batch } })
+        until(() => state.activities.tender?.status === 'complete' || state.activities.tender?.status === 'blocked')
+      }
+    }
+    run({ type: 'startActivity', order: { kind: 'gather', nodeId: 'earth-greens', count: 4 } })
+    until(() => state.activities.tender?.status === 'complete')
+    if (!state.inventory['portal-compound']) {
+      run({ type: 'startActivity', order: { kind: 'craft', recipeId: 'portal-compound', count: 1 } })
+      until(() => (state.inventory['portal-compound'] ?? 0) > 0)
+    }
+    run({ type: 'startActivity', order: { kind: 'craft', recipeId: 'brood-tonic', count: 1 } })
+    until(() => (state.inventory['brood-tonic'] ?? 0) > 0)
+    until(() => state.breeding === null, 2 * HOUR)
+    const view = publicState(state)
+    const pair = view.buds.flatMap(primary => view.buds.filter(secondary => secondary !== primary).map(secondary => [primary.id, secondary.id] as const))
+      .find(([primaryId, secondaryId]) => breedingPreview(view, primaryId, secondaryId).reason === null)
+    expect(pair, 'the journey earned a compatible idle pair').toBeDefined()
+    const eggs = state.eggs.length
+    run({ type: 'breed', primaryId: pair![0], secondaryId: pair![1], enhanced: true })
+    expect(state.inventory['brood-tonic'] ?? 0).toBe(0)
+    until(() => state.eggs.length > eggs, 2 * HOUR)
+    const egg = state.eggs.at(-1)!
+    expect(publicState(state)).not.toHaveProperty('eggGenetics')
+    until(() => at >= egg.readyAt, 2 * HOUR)
+    const buds = state.buds.length
+    run({ type: 'hatch', eggId: egg.id })
+    expect(state.buds.length).toBe(buds + 1)
+    expect(state.stats.hatched).toBeGreaterThan(0)
   })
 })
 

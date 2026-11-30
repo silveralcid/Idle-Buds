@@ -77,13 +77,28 @@ export function journeyActions(view: PlayerView, _memory: JourneyMemory = {}, op
     return nodes.length ? train(nodes[0][1].skill, depth + 1) : null
   }
 
-  // 3. Bud work: one Bud per production skill within worker capacity, matched to aptitude.
+  // 3b. Bud work (after breeding): one Bud per production skill within worker capacity, matched to aptitude.
   const working = new Map(Object.values(view.activities).filter(activity => activity.workerId !== TENDER_ID && activityAssigned(activity))
     .map(activity => [activity.workerId, activity]))
   const workingSkills = new Set([...working.values()].map(activity => activity.order.kind === 'gather' ? NODES[activity.order.nodeId].skill
     : activity.order.kind === 'craft' ? RECIPES[activity.order.recipeId].skill : null))
   const breeding = new Set(view.breeding ? [view.breeding.primaryId, view.breeding.secondaryId] : [])
   let pool: Bud[] = view.buds.filter(bud => !working.has(bud.id) && !breeding.has(bud.id))
+  // 3. Breeding comes before work (policy v3): a compatible same-group pair of idle Buds, only a few eggs in total.
+  const breedCommands: GameCommand[] = []
+  if (!view.breeding && view.stats.hatched + view.eggs.length < 2 && view.eggs.length < MAX_EGGS) {
+    outer: for (const [index, primary] of pool.entries()) {
+      for (const secondary of pool.slice(index + 1)) {
+        const a = SPECIES[primary.speciesId]
+        const b = SPECIES[secondary.speciesId]
+        if (a.breedingGroup !== b.breedingGroup || (primary.sex === secondary.sex && primary.sex !== 'Asexual')) continue
+        breedCommands.push({ type: 'breed', primaryId: primary.id, secondaryId: secondary.id })
+        decide('breeding', `${a.name} with ${b.name}`)
+        pool = pool.filter(candidate => candidate.id !== primary.id && candidate.id !== secondary.id)
+        break outer
+      }
+    }
+  }
   const assignments: GameCommand[] = []
   let slots = workerCapacity(view) - working.size
   for (const skill of WORKER_SKILLS) {
@@ -103,21 +118,6 @@ export function journeyActions(view: PlayerView, _memory: JourneyMemory = {}, op
     slots -= 1
   }
 
-  // 4. Breeding: a compatible same-group pair of unassigned Buds, only a few eggs in total.
-  const breedCommands: GameCommand[] = []
-  if (!view.breeding && view.stats.hatched + view.eggs.length < 2 && view.eggs.length < MAX_EGGS) {
-    outer: for (const [index, primary] of pool.entries()) {
-      for (const secondary of pool.slice(index + 1)) {
-        const a = SPECIES[primary.speciesId]
-        const b = SPECIES[secondary.speciesId]
-        if (a.breedingGroup !== b.breedingGroup || (primary.sex === secondary.sex && primary.sex !== 'Asexual')) continue
-        breedCommands.push({ type: 'breed', primaryId: primary.id, secondaryId: secondary.id })
-        decide('breeding', `${a.name} with ${b.name}`)
-        pool = pool.filter(candidate => candidate.id !== primary.id && candidate.id !== secondary.id)
-        break outer
-      }
-    }
-  }
   const hatchCommands: GameCommand[] = view.eggs.filter(egg => egg.readyAt <= view.lastAt).map(egg => {
     decide('hatch', `${SPECIES[egg.speciesId].name} egg`)
     return { type: 'hatch', eggId: egg.id } as const
