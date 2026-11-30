@@ -2,6 +2,7 @@ import { DISCOVERIES, GEAR_DEFINITIONS, itemLabel, NODES, PRODUCTION_SKILLS, REC
 import { LEARN_MIN_LEVEL, MAX_QUEUE, requireRule, TENDER_ID } from './limits.ts'
 import { budLevelForXp, itemCount, levelForXp, upgradeRequirement } from './progression.ts'
 import { activityAssigned } from './breeding.ts'
+import type { ItemSource } from '../data/item-index.ts'
 import type { ActivityOrder, Bud, GameState, Gear, PlayerView, Skill, Upgrade, ZoneId } from './types.ts'
 
 /** The single owner of every "can the player do this" rule. Commands throw `message`; the UI shows `label` plus progress. */
@@ -80,6 +81,12 @@ export function queueRequirements(state: PlayerView, workerId: string, order: Ac
     { kind: 'queue', met: sameSkill, label: 'Same skill as the current work', message: 'A Bud’s queue stays within its assigned skill.' },
     { kind: 'queue', met: !assigned || active.queue.length < MAX_QUEUE, label: `Queue full (${MAX_QUEUE})`, message: 'This work queue is full.', current: active?.queue.length ?? 0, amount: MAX_QUEUE },
   ]
+}
+
+/** The first unmet requirement of an item source, or undefined when it is usable now. Non-recipe grants are always usable. */
+export function sourceShortfall(state: PlayerView, source: ItemSource): Requirement | undefined {
+  if (source.kind === 'gatherBonus' || source.kind === 'patrolWin') return undefined
+  return unmet(workRequirements(state, source.kind === 'node' ? { kind: 'gather', nodeId: source.nodeId } : { kind: 'craft', recipeId: source.recipeId }))
 }
 
 export function recipeInputRequirements(state: PlayerView, recipeId: string): Requirement[] {

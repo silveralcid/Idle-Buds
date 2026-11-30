@@ -1,9 +1,9 @@
 import { advance, createPlayer, levelForXp, OFFLINE_CAP_MS, publicState } from '../../src/game/index.ts'
 import { activityAssigned } from '../../src/game/breeding.ts'
 import { itemLabel, RECIPES, SKILLS } from '../../src/data/catalog.ts'
-import { unmet, workRequirements } from '../../src/game/requirements.ts'
+import { itemSources } from '../../src/data/item-index.ts'
+import { sourceShortfall, unmet, workRequirements } from '../../src/game/requirements.ts'
 import type { GameState, PlayerView } from '../../src/game/types.ts'
-import { sourceViews } from '../../src/ui/goals-model.ts'
 import { DECISION_CATEGORIES, journeyActions } from './journey-policy.ts'
 import type { Decision } from './journey-policy.ts'
 import { digest } from './provenance.ts'
@@ -47,8 +47,8 @@ function gearBottleneck(view: PlayerView, recipeId: string): string {
   if (missing) return missing.label
   for (const [itemId, amount] of Object.entries(RECIPES[recipeId].inputs)) {
     if ((view.inventory[itemId] ?? 0) >= amount) continue
-    const sources = sourceViews(view, itemId).filter(source => source.href !== '#market')
-    if (!sources.some(source => source.available)) return `${itemLabel(itemId)} via ${sources[0]?.requirement ?? 'no source'}`
+    const shortfalls = itemSources(itemId).map(source => sourceShortfall(view, source))
+    if (!shortfalls.some(missing => !missing)) return `${itemLabel(itemId)} via ${shortfalls[0]?.label ?? 'no source'}`
   }
   return 'none'
 }
@@ -58,7 +58,7 @@ function observeGear(view: PlayerView, probe: Record<string, GearProbe>) {
     const record = probe[id]
     if (record.levelMs === null && levelForXp(view.xp.Crafting) >= RECIPES[id].level) record.levelMs = view.lastAt
     if (record.inputsMs === null && Object.entries(RECIPES[id].inputs).every(([itemId, amount]) => (view.inventory[itemId] ?? 0) >= amount
-      || sourceViews(view, itemId).some(source => source.available && source.href !== '#market'))) record.inputsMs = view.lastAt
+      || itemSources(itemId).some(source => !sourceShortfall(view, source)))) record.inputsMs = view.lastAt
   }
 }
 
