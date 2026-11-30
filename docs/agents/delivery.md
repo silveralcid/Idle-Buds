@@ -8,6 +8,8 @@
 - Implementation: authorize necessary scoped local edits, tests, project-local dependency setup after inspecting scripts, local commits, and a proposed **draft PR** if repository and GitHub access exist. It does **not** authorize global installation, new paid services, merging, deployment, external/production database writes, mailing customers or other operational side effects. Work within an application's local test database is distinct from mutating an external production system.
 - Merge, release, production deploy, destructive changes and external mutations: require explicit approval with named targets. Never force-push or rewrite another lane's history.
 
+The current Idle Buds queue has scoped integration authorization from the owner's November 30 continuous, hands-off buildout request; see [authority](../design/AUTHORITY.md) and [current scope](../project/CURRENT-RELEASE.md). Follow that accepted envelope and normal verification/protections without requesting routine merge approval again. This is not approval for unrelated work or deployment.
+
 ## Branching
 
 1. Inspect current `git` and GitHub state. Resolve the integration target from `.repo/project.json` if explicit; otherwise inspect `origin/HEAD`. **Never infer integration from the current feature branch.** If unavailable, surface the decision before targeting a PR.

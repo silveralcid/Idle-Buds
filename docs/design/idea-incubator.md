@@ -2,6 +2,8 @@
 
 > Supersession note: the earlier blanket fixed-crafting-quality idea is qualified by the later approved combat-equipment exception in [progression and production](bible/06-progression-and-production.md). Routine goods remain predictable. Promoted entries here preserve history; they do not expand the approved portion or establish release/implementation scope.
 
+> Current authority (November 30, 2026): follow the [scope decisions](AUTHORITY.md) and [selected issue roadmap](../project/AUTONOMOUS-ROADMAP.md). The November 29 HOLD entries at the end are historical candidates; current selected issue scope governs their implementation and supersedes earlier proposals only where explicitly stated. Earlier source gates below remain preserved as history.
+
 # Idle Buds Idea Incubator
 
 ## Working title \| Ideas → Qualification → Promotion
@@ -207,4 +209,30 @@ November 25, 2026 \| Equipment-bound Tender effects and crafting refinement \| O
 # Rule for future conversations
 
 When we brainstorm a feature, capture it here by default. Do not modify approved design or release scope just because the discussion is exciting. Revisit and qualify ideas deliberately. Keep this document light, enjoyable and easy to use. The process is inspired by the idea-first approach the owner associates with Tynan Sylvester; this workflow is our adaptation, not a claim about his exact wording.
+
+# November 29, 2026 qualification candidates (historical)
+
+Combat counterplay package \| NEW HOLD candidate from the [November 29 gameplay audit](../plans/active/gameplay-roadmap.md), not owner-approved.
+- Fit: shipped battles are seed-independent, and concentration beats width, so Buds are anti-rewarded (G1–G3).
+- Smallest version/cost: first strike, plus the Tender fighting last at ½ stats with a 15% aura when Buds are fielded, plus an affinity cycle at ×1.5. That is about 18 resolver lines and a rules-version bump.
+- Priority/evidence: [measured sweep and prototype](../evidence/combat-variant-sweep-2026-11-29.md): draws 21%→0%, Bud-heavy 10%→51% at equal strength, early PvE safe.
+- Decision: Hold for an owner rules choice (roadmap WP1).
+
+Repeating clan goals \| NEW HOLD candidate, not owner-approved.
+- Fit: the approved shared contribution goal is a single 40-Fiber task, so it ends cooperation almost immediately (G12).
+- Smallest version/cost: escalating repeat goals using existing items, sized by members, keeping the existing tax bonus.
+- Priority/evidence: P2 after core pacing.
+- Decision: Hold (roadmap WP7).
+
+Brood Tonic as a better random roll \| NEW HOLD candidate, not owner-approved.
+- Fit: the shipped Tonic raises parent inheritance and measurably *slows* reaching perfect IVs (230 vs 148 eggs median).
+- Smallest version/cost: random IVs roll twice and keep the higher; update the item text.
+- Priority/evidence: P2 ([probe](../evidence/content-longevity-probe-2026-11-29.md#breeding-probe)).
+- Decision: Hold (roadmap WP9).
+
+Zone-tier wild encounter stats \| NEW HOLD candidate, not owner-approved.
+- Fit: wild units use bare base stats, so a geared Tender cannot lose PvE (lab battler 7,200/7,200).
+- Smallest version/cost: wild units gain zone-tier level/IVs through the existing Bud stat formula.
+- Priority/evidence: P2 after the combat package.
+- Decision: Hold; the owner decides whether PvE should be able to fail (roadmap WP8).
 

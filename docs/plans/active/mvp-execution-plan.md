@@ -1,3 +1,5 @@
+> Historical November 26 MVP baseline. Current work is ordered by the [autonomous roadmap](../../project/AUTONOMOUS-ROADMAP.md) under the [current scope](../../project/CURRENT-RELEASE.md). Retain these original packets for implementation context; their old stop gates and content exclusions do not override the selected November 30 scope.
+
 # Execution plan: Idle Buds initial playable MVP (v0.1 working label)
 
 **Status:** IMPLEMENTED and LOCALLY VERIFIED as a testable MVP candidate. The [implementation report](../../evidence/mvp-implementation-2026-11-26.md) records the actual source, checks and remaining human/balance work. This is not commercial launch.

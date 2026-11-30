@@ -1,3 +1,5 @@
+> Current implementation direction (November 30, 2026): the [current scope](../project/CURRENT-RELEASE.md) and [autonomous roadmap](../project/AUTONOMOUS-ROADMAP.md) govern selected gameplay buildout. The foundational status paragraph below records the November 25 interview checkpoint and is historical; the game is implemented. Later owner decisions in the sections and [authority](AUTHORITY.md) take precedence.
+
 > Canonical design index. Source decisions retain their stated approval/provisional status. This is not an approved release specification. See [authority and current scope](AUTHORITY.md).
 
 # Idle Buds

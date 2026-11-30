@@ -2,7 +2,7 @@
 
 Idle Buds is an idle-first creature-collection multiplayer game built around progression at your own pace, meaningful creatures, and a shared player economy and community. This repository is the project's **single source of truth** for design, engineering, research and development.
 
-**Current state:** local multiplayer MVP implementation on React/TypeScript/Vite, Fastify and PostgreSQL. The [implementation report](docs/evidence/mvp-implementation-2026-11-26.md) separates working systems, actual verification and unfinished playtest gates. No public game has been deployed. The owner authorized this MVP implementation and merge on November 26, 2026; see [scope and approvals](docs/design/AUTHORITY.md).
+**Current state:** an implemented local multiplayer MVP on React/TypeScript/Vite, Fastify and PostgreSQL. The [Experience MVP report](docs/evidence/experience-mvp-2026-11-26.md) and [original implementation report](docs/evidence/mvp-implementation-2026-11-26.md) record source-specific verification and remaining limits. On November 30, 2026, the owner authorized reconciliation, a GitHub backlog and hands-off Claude Cloud development and verification. Follow the [autonomous roadmap](docs/project/AUTONOMOUS-ROADMAP.md) and [master issue #6](https://github.com/silveralcid/Idle-Buds/issues/6); [authority](docs/design/AUTHORITY.md) owns the current scope. No public deployment or new runtime qualification is claimed by this documentation update.
 
 ## Start with the right authority
 
@@ -11,12 +11,13 @@ Idle Buds is an idle-first creature-collection multiplayer game built around pro
 | Project governance and permitted work | [Constitution](docs/project/CONSTITUTION.md) and [authority/scope](docs/design/AUTHORITY.md) |
 | Approved design, provisional choices and open questions | [Game Design Bible](docs/design/design-bible.md) |
 | New ideas, qualification, holds and promotions | [Idea Incubator](docs/design/idea-incubator.md) |
-| Current development priorities | [Next milestone](docs/project/NEXT-MILESTONE.md) |
+| Current execution and backlog | [Autonomous roadmap](docs/project/AUTONOMOUS-ROADMAP.md), [master issue #6](https://github.com/silveralcid/Idle-Buds/issues/6) |
+| Claude Cloud continuation | [Cloud autonomous build prompt](docs/prompts/cloud-autonomous-build.md) |
 | Imported game and engineering findings | [Research snapshot](docs/research/upstream/README.md) |
 | Developer or AI agent onboarding | [START-HERE](START-HERE.md) and [AGENTS](AGENTS.md) |
 | All topic owners | [Documentation index](docs/INDEX.md) |
 
-An approved design decision is not automatically release scope or permission to implement. Research, prototypes, legacy code and art references do not become requirements through migration. The [Current Release Specification](docs/project/CURRENT-RELEASE.md) owns the bounded local/private MVP.
+An approved design decision is not automatically release scope or permission to implement. Research, prototypes, legacy code and art references do not become requirements through migration. The [Current Release Specification](docs/project/CURRENT-RELEASE.md) owns the currently authorized release envelope.
 
 ## Develop locally
 
@@ -45,7 +46,7 @@ python3 tools/validate_migration.py
 npm audit --audit-level=high
 ```
 
-GitHub Actions is intentionally inactive. Run checks locally or on the authorized server rig; archived workflow definitions are reference only. Keep actual check commands registered in [.repo/project.json](.repo/project.json). Test results apply to the source and environment exercised. Checks establish only the behavior actually exercised. Human enjoyment, physical-device compatibility and live economy balance need their own evidence.
+GitHub Actions is intentionally inactive. Run checks in the authorized Cloud environment, locally or on the owner's rig; archived workflow definitions are reference only. Keep actual check commands registered in [.repo/project.json](.repo/project.json). Test results apply to the source and environment exercised. Checks establish only the behavior actually exercised. Human enjoyment, physical-device compatibility and live economy balance need their own evidence.
 
 For repeatable experiments, run `npm run lab -- list`, then `npm run lab -- smoke`. The [Experiment Lab guide](docs/engineering/EXPERIMENT-LAB.md) covers named scenarios, policy comparisons, replay and the five local MCP tools. Player agents use the existing authenticated API; researchers use isolated synthetic fixtures.
 
@@ -75,10 +76,12 @@ Server credentials and local database state stay in ignored environment/local fi
 
 ## Sources and recovery
 
-The [Drive migration](docs/migration/google-drive.md) accounts for all five source files and preserves original export bytes. Google Drive remains an untouched historical backup. [Universal standards](docs/migration/universal-standards.md) and [game standards](docs/migration/game-standards.md) record adopted branches, commits and deliberate exclusions. The [research migration](docs/migration/research.md) accounts for 185 permitted files from eleven game studies and seven earlier engineering topics, including source corrections and review limits.
+The [Drive migration](docs/migration/google-drive.md) accounts for all five source files and preserves original export bytes. Google Drive remains an untouched historical backup. [Universal standards](docs/migration/universal-standards.md) and [game standards](docs/migration/game-standards.md) record adopted branches, commits and deliberate exclusions. The [research migration](docs/migration/research.md) accounts for 200 permitted files from twelve game studies and seven engineering topics, including source corrections and review limits.
 
 The [legacy archive](docs/archive/README.md) preserves all 50 original branch tips. Main's historical implementation is available at `archive/legacy-2026-11-25`; newer combat work and divergent tips have named archive refs. History has not been rewritten.
 
 ## Continue implementation and playtesting
 
-Read [Miyu handoff](docs/project/MIYU-HANDOFF.md), the [implementation report](docs/evidence/mvp-implementation-2026-11-26.md) and [next milestone](docs/project/NEXT-MILESTONE.md). Continue from verified current main; do not restart planning or replace the application. Remaining work must preserve the fixed Blueprint v2 scope and pass/fail gates. Use Sol at Extra High effort on Cloud Work or the server rig as requested by the owner. Public deployment and commercial release remain separate decisions.
+Use the [Cloud autonomous build prompt](docs/prompts/cloud-autonomous-build.md) with the [autonomous roadmap](docs/project/AUTONOMOUS-ROADMAP.md), live [master issue #6](https://github.com/silveralcid/Idle-Buds/issues/6) and current Git state. Continue useful build/test/integration increments from the existing game, with Melvor-inspired production/progression and Super Auto Pets-inspired roster strategy adapted to Idle Buds. The roadmap owns sequencing and the eventual reusable idler-template work.
+
+The [November 30 reconciliation](docs/evidence/audits/reconciliation-2026-11-30.md) separates imported findings, corrections and actual checks. The [Miyu handoff](docs/project/MIYU-HANDOFF.md) preserves historical setup and baseline context; its Sol routing and earlier milestone restrictions are not the current continuation instructions. Public deployment and commercial release remain separate decisions.
