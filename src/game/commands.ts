@@ -1,8 +1,9 @@
-import { FOOD_DURATION, GEAR_DEFINITIONS, SPECIES, UPGRADES, ZONES } from '../data/catalog.ts'
+import { FOOD_DURATION, SPECIES, UPGRADES, ZONES } from '../data/catalog.ts'
 import { getBud, pauseActivity, queueActivity, resumeActivity, startActivity, stopActivity, travel } from './activities.ts'
 import { activityAssigned, hatchEgg, isBudCommitted, startBreeding } from './breeding.ts'
-import { LEARN_MIN_LEVEL, requireRule, TENDER_ID } from './limits.ts'
-import { budLevelForXp, canReceiveGear, hasItems, levelForXp, spendCoins, takeItems, unlockEligibleZones, upgradeRequirement } from './progression.ts'
+import { requireRule, TENDER_ID } from './limits.ts'
+import { canReceiveGear, spendCoins, takeItems, upgradeRequirement } from './progression.ts'
+import { equipRequirements, requireMet, techniqueRequirements, unlockEligibleZones, upgradeRequirements } from './requirements.ts'
 import type { GameCommand, GameState, ZoneId } from './types.ts'
 
 export function unlockZone(state: GameState, zoneId: ZoneId): void {
@@ -31,15 +32,10 @@ export function executeCommand(state: GameState, command: GameCommand, now: numb
     case 'buyUpgrade': {
       requireRule(command.upgrade !== 'remote', 'Remote access is automatic. No relay is needed.')
       const upgrade = UPGRADES[command.upgrade]
-      const current = state.upgrades[command.upgrade]
-      requireRule(current < upgrade.maxLevel, 'This upgrade is at its limit.')
-      requireRule(command.upgrade !== 'worker' || state.stats.catches > 0, 'Earn your first capture to unlock Bud work.')
-      const need = upgradeRequirement(upgrade, current)
-      requireRule(levelForXp(state.xp[upgrade.skill]) >= need.level, `Requires ${upgrade.skill} level ${need.level}.`)
-      const items = need.items
-      requireRule(hasItems(state, items), 'Missing required upgrade materials.')
+      requireMet(upgradeRequirements(state, command.upgrade))
+      const need = upgradeRequirement(upgrade, state.upgrades[command.upgrade])
       spendCoins(state, need.coins)
-      takeItems(state, items)
+      takeItems(state, need.items)
       state.upgrades[command.upgrade] += 1
       return `${upgrade.name} upgraded.`
     }
@@ -62,9 +58,7 @@ export function executeCommand(state: GameState, command: GameCommand, now: numb
       }
       const gear = state.equipment.find((entry) => entry.id === command.gearId && entry.slot === command.slot)
       requireRule(gear, 'This gear is unavailable for the selected slot.')
-      const definition = GEAR_DEFINITIONS[gear.definitionId]
-      const skill = definition.skill ?? 'Vitality'
-      requireRule(levelForXp(state.xp[skill]) >= definition.level, `Requires ${skill} level ${definition.level}.`)
+      requireMet(equipRequirements(state, gear))
       state.loadout[command.slot] = gear.id
       return 'Gear equipped.'
     }
@@ -95,10 +89,7 @@ export function executeCommand(state: GameState, command: GameCommand, now: numb
     case 'teachBud': {
       ensureBattleIdle(state)
       const bud = getBud(state, command.budId)
-      requireRule(
-        budLevelForXp(bud.xp) >= LEARN_MIN_LEVEL && levelForXp(state.xp.Vitality) >= LEARN_MIN_LEVEL,
-        `Requires a level ${LEARN_MIN_LEVEL} Bud and Vitality level ${LEARN_MIN_LEVEL}.`,
-      )
+      requireMet(techniqueRequirements(state, bud))
       requireRule(SPECIES[bud.speciesId].techniques.includes(command.technique), 'This species cannot learn that technique.')
       requireRule(!isBudCommitted(state, bud.id) || state.formation.includes(bud.id), 'This Bud is currently working or breeding.')
       bud.technique = command.technique

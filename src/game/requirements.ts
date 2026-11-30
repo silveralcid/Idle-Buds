@@ -1,0 +1,113 @@
+import { DISCOVERIES, GEAR_DEFINITIONS, itemLabel, NODES, PRODUCTION_SKILLS, RECIPES, UPGRADES, ZONES } from '../data/catalog.ts'
+import { LEARN_MIN_LEVEL, requireRule } from './limits.ts'
+import { budLevelForXp, itemCount, levelForXp, upgradeRequirement } from './progression.ts'
+import type { ActivityOrder, Bud, GameState, Gear, PlayerView, Skill, Upgrade, ZoneId } from './types.ts'
+
+/** The single owner of every "can the player do this" rule. Commands throw `message`; the UI shows `label` plus progress. */
+export interface Requirement {
+  kind: 'level' | 'items' | 'coins' | 'catch' | 'zone' | 'wins' | 'discovery' | 'budLevel' | 'anyOf' | 'limit'
+  met: boolean
+  /** Short target text without progress, e.g. 'Mining Lv 10' or 'Scrap ×5'. */
+  label: string
+  /** The exact RuleError text a command throws when this is the first unmet requirement. */
+  message: string
+  skill?: Skill; level?: number; current?: number
+  itemId?: string; amount?: number; owned?: number
+  zoneId?: ZoneId; discovery?: string
+  options?: Requirement[]
+}
+
+export const unmet = (requirements: readonly Requirement[]) => requirements.find((entry) => !entry.met)
+
+/** Throws the first unmet requirement's command message. */
+export function requireMet(requirements: readonly Requirement[]): void {
+  const missing = unmet(requirements)
+  requireRule(!missing, missing?.message ?? '')
+}
+
+const skillLevel = (state: PlayerView, skill: Skill, level: number): Requirement => {
+  const current = levelForXp(state.xp[skill])
+  return { kind: 'level', met: current >= level, label: `${skill} Lv ${level}`, message: `Requires ${skill} level ${level}.`, skill, level, current }
+}
+
+const itemRequirement = (state: PlayerView, itemId: string, amount: number, message: string): Requirement => {
+  const owned = itemCount(state, itemId)
+  return { kind: 'items', met: owned >= amount, label: `${itemLabel(itemId)} ×${amount}`, message, itemId, amount, owned }
+}
+
+export function upgradeRequirements(state: PlayerView, id: Upgrade): Requirement[] {
+  const upgrade = UPGRADES[id]
+  const rank = state.upgrades[id]
+  if (rank >= upgrade.maxLevel) return [{ kind: 'limit', met: false, label: 'Fully upgraded', message: 'This upgrade is at its limit.' }]
+  const need = upgradeRequirement(upgrade, rank)
+  return [
+    ...id === 'worker' ? [{ kind: 'catch' as const, met: state.stats.catches > 0, label: 'First wild catch', message: 'Earn your first capture to unlock Bud work.' }] : [],
+    skillLevel(state, upgrade.skill, need.level),
+    ...Object.entries(need.items).map(([item, amount]) => itemRequirement(state, item, amount, 'Missing required upgrade materials.')),
+    { kind: 'coins', met: state.coins >= need.coins, label: `${need.coins} coins`, message: 'You need more coins.', amount: need.coins, owned: state.coins },
+  ]
+}
+
+/** Tender eligibility for gathering or crafting, in command order: skill level first, then zone or discovery. */
+export function workRequirements(state: PlayerView, order: Extract<ActivityOrder, { kind: 'gather' | 'craft' }>): Requirement[] {
+  if (order.kind === 'gather') {
+    const node = NODES[order.nodeId]
+    return [skillLevel(state, node.skill, node.level), {
+      kind: 'zone', met: state.unlockedZones.includes(node.zoneId), label: `${ZONES[node.zoneId].name} access`,
+      message: 'Meet this area’s combat or production requirement first.', zoneId: node.zoneId,
+    }]
+  }
+  const recipe = RECIPES[order.recipeId]
+  const discovery = recipe.discovery
+  return [skillLevel(state, recipe.skill, recipe.level), ...discovery ? [{
+    kind: 'discovery' as const, met: state.discoveries.includes(discovery), label: DISCOVERIES[discovery]?.label ?? 'Discover this recipe',
+    message: 'Discover this recipe before crafting it.', discovery,
+  }] : []]
+}
+
+export function recipeInputRequirements(state: PlayerView, recipeId: string): Requirement[] {
+  return Object.entries(RECIPES[recipeId].inputs).map(([item, amount]) => itemRequirement(state, item, amount, 'Missing required inputs.'))
+}
+
+const ZONE_MESSAGE = 'Meet this portal’s combat or production requirement first.'
+
+export function zoneRequirements(state: PlayerView, zoneId: ZoneId): Requirement[] {
+  const access = ZONES[zoneId].access
+  if (!access || state.unlockedZones.includes(zoneId)) return []
+  const previous = ZONES[access.previous].name
+  const best = PRODUCTION_SKILLS.reduce((top, skill) => levelForXp(state.xp[skill]) > levelForXp(state.xp[top]) ? skill : top)
+  const current = levelForXp(state.xp[best])
+  const wins = state.stats.zoneWins[access.previous]
+  const options: Requirement[] = [
+    { kind: 'level', met: current >= access.productionLevel, label: `Production Lv ${access.productionLevel}`, message: ZONE_MESSAGE, skill: best, level: access.productionLevel, current },
+    { kind: 'wins', met: wins >= access.wins, label: `${access.wins} ${previous} wins`, message: ZONE_MESSAGE, zoneId: access.previous, amount: access.wins, current: wins },
+  ]
+  return [
+    { kind: 'zone', met: state.unlockedZones.includes(access.previous), label: `${previous} access`, message: ZONE_MESSAGE, zoneId: access.previous },
+    { kind: 'anyOf', met: options.some((option) => option.met), label: options.map((option) => option.label).join(' or '), message: ZONE_MESSAGE, options },
+  ]
+}
+
+/** One in-order pass over the zones; a zone opens when its previous zone is open and its anyOf is met. */
+export function unlockEligibleZones(state: GameState): void {
+  for (const zoneId of Object.keys(ZONES) as ZoneId[]) {
+    const requirements = zoneRequirements(state, zoneId)
+    if (requirements.length > 0 && !unmet(requirements)) state.unlockedZones.push(zoneId)
+  }
+}
+
+/** Equipping needs the gear's combat skill (Vitality for armor without one) at its level. */
+export function equipRequirements(state: PlayerView, gear: Gear): Requirement[] {
+  const definition = GEAR_DEFINITIONS[gear.definitionId]
+  return [skillLevel(state, definition.skill ?? 'Vitality', definition.level)]
+}
+
+/** Learning needs a Bud (the given one, else the best owned) and Vitality at the learning level. */
+export function techniqueRequirements(state: PlayerView, bud?: Bud): Requirement[] {
+  const message = `Requires a level ${LEARN_MIN_LEVEL} Bud and Vitality level ${LEARN_MIN_LEVEL}.`
+  const current = bud ? budLevelForXp(bud.xp) : Math.max(0, ...state.buds.map((entry) => budLevelForXp(entry.xp)))
+  return [
+    { kind: 'budLevel', met: current >= LEARN_MIN_LEVEL, label: `Bud Lv ${LEARN_MIN_LEVEL}`, message, level: LEARN_MIN_LEVEL, current },
+    { ...skillLevel(state, 'Vitality', LEARN_MIN_LEVEL), message },
+  ]
+}

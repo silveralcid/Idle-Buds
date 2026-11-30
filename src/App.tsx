@@ -10,11 +10,11 @@ import { ChatDock, CommunityPanel, RankedPanel } from './ui/community.tsx'
 import type { ChatMode } from './ui/community.tsx'
 import { useController } from './ui/controller.ts'
 import { MarketPanel } from './ui/market.tsx'
-import { FieldGuide, InventoryPanel, OutpostHero, ReturnSummary } from './ui/outpost.tsx'
+import { InventoryPanel, OutpostHero, OverviewGuidance, ReturnSummary } from './ui/outpost.tsx'
 import { usePreferences } from './ui/preferences.ts'
 import { ActiveWork, AuthScreen, GameMenu, Mark, Navigation, Settings, WorkGlance } from './ui/shell.tsx'
 import type { GamePanelProps } from './ui/shared.tsx'
-import { number, readDestination } from './ui/view-model.ts'
+import { number, readDestination, readFocus } from './ui/view-model.ts'
 
 type Game = ReturnType<typeof useGame>
 
@@ -33,6 +33,7 @@ export default function App() {
 
 function GameView({ state, game }: { state: PlayerView; game: Game }) {
   const [destination, setDestination] = useState(readDestination)
+  const [focus, setFocus] = useState(readFocus)
   const [tick, setTick] = useState(() => performance.now())
   const [menu, setMenu] = useState<'menu' | 'settings' | 'activity' | null>(null)
   const [chatMode, setChatMode] = useState<ChatMode>('closed')
@@ -47,7 +48,7 @@ function GameView({ state, game }: { state: PlayerView; game: Game }) {
     else document.querySelector<HTMLButtonElement>('[data-menu-trigger]')?.focus()
   })
   useEffect(() => {
-    function route() { navigated.current = true; setDestination(readDestination()); setMobileOpen(false) }
+    function route() { navigated.current = true; setDestination(readDestination()); setFocus(readFocus()); setMobileOpen(false) }
     window.addEventListener('hashchange', route)
     return () => window.removeEventListener('hashchange', route)
   }, [])
@@ -60,7 +61,7 @@ function GameView({ state, game }: { state: PlayerView; game: Game }) {
     main.current?.querySelector<HTMLElement>('h1')?.focus({ preventScroll: true })
     window.scrollTo(0, 0)
     navigated.current = false
-  }, [destination])
+  }, [destination, focus])
   useEffect(() => {
     document.documentElement.dataset.reducedMotion = String(preferences.reducedMotion)
     return () => { delete document.documentElement.dataset.reducedMotion }
@@ -74,17 +75,17 @@ function GameView({ state, game }: { state: PlayerView; game: Game }) {
   const worldPanel = ['market', 'community', 'ranked'].includes(destination)
   let panel
   switch (destination) {
-    case 'overview': panel = preferences.guide ? <FieldGuide state={state} /> : <section className="surface stack"><h2>Your next move</h2><div className="row"><a className="button" href="#mining">Gather</a><a className="button" href="#combat">Battle</a><a className="button" href="#buds">Manage Buds</a></div></section>; break
+    case 'overview': panel = <OverviewGuidance state={state} guide={preferences.guide} />; break
     case 'combat': panel = <CombatPanel {...props} />; break
     case 'buds': panel = <CollectionPanel {...props} />; break
     case 'formation': panel = <FormationPanel {...props} />; break
     case 'nursery': panel = <NurseryPanel {...props} />; break
-    case 'inventory': panel = <InventoryPanel {...props} />; break
+    case 'inventory': panel = <InventoryPanel key={focus ?? ''} {...props} focus={focus} />; break
     case 'market': panel = game.world && <MarketPanel world={game.world} {...worldProps} />; break
     case 'community': panel = game.world && <CommunityPanel world={game.world} openChat={() => setChatMode('expanded')} {...worldProps} />; break
     case 'ranked': panel = game.world && <RankedPanel world={game.world} {...worldProps} />; break
     default: panel = PRODUCTION_SKILLS.includes(destination as ProductionSkill)
-      ? <ProductionPanel key={destination} skill={destination as ProductionSkill} {...props} /> : null
+      ? <ProductionPanel key={`${destination}/${focus ?? ''}`} focus={focus} skill={destination as ProductionSkill} {...props} /> : null
   }
 
   return <>

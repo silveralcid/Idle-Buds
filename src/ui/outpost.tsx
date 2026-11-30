@@ -1,9 +1,13 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { CAPTURE_ITEMS, FOOD_DURATION, GEAR_DEFINITIONS, ITEM_DEFINITIONS, UPGRADES, ZONES } from '../data/index.ts'
 import { activityAssigned } from '../game/breeding.ts'
-import { canReceiveGear, inventoryCapacity, inventorySlotsUsed, levelForXp, upgradeRequirement, workerCapacity } from '../game/progression.ts'
+import { canReceiveGear, inventoryCapacity, inventorySlotsUsed, upgradeRequirement, workerCapacity } from '../game/progression.ts'
+import { equipRequirements, unmet, upgradeRequirements } from '../game/requirements.ts'
 import { TENDER_ID } from '../game/limits.ts'
 import type { AdvanceSummary, Gear, GearSlot, PlayerView, Upgrade } from '../game/types.ts'
+import { nextGoals, openingGuide } from './goals-model.ts'
+import type { Goal } from './goals-model.ts'
+import { SourceList, UsedIn } from './item-links.tsx'
 import { Amounts, Empty } from './shared.tsx'
 import { budName, duration, itemName, number } from './view-model.ts'
 import type { GamePanelProps } from './shared.tsx'
@@ -28,16 +32,9 @@ export function OutpostHero({ state }: { state: PlayerView }) {
 }
 
 export function FieldGuide({ state }: { state: PlayerView }) {
-  const hasAssignedBud = Object.values(state.activities).some((activity) => activity.workerId !== TENDER_ID && activityAssigned(activity))
-  const steps = [
-    { title: 'Gather Scrap', detail: 'Collect 3 Scrap.', done: state.stats.gathered >= 3, href: '#mining', button: 'Go to Mining' },
-    { title: 'Craft a Capture Kit', detail: 'Make one kit with 3 Scrap.', done: state.stats.crafted > 0, href: '#crafting', button: 'Go to Crafting' },
-    { title: 'Earn a Bud', detail: 'Win an Earth patrol with a device in inventory. Craft another if the Bud escapes.', done: state.stats.catches > 0, href: '#combat', button: 'Go to Combat' },
-    { title: 'Assign your Bud to work', detail: 'Pick a gathering node that matches your Bud’s aptitude. Your work continues while you’re away.', done: hasAssignedBud, href: '#buds', button: 'Go to Collection' },
-  ]
+  const steps = openingGuide(state)
   if (steps.every((step) => step.done)) return null
-  const recommended = steps.findIndex((step) => !step.done)
-  const next = steps[recommended]
+  const next = steps.find((step) => !step.done)!
   return <section className="surface stack" aria-label="First expedition">
     <div className="spread"><h2>First expedition</h2><small>{steps.filter((step) => step.done).length}/{steps.length}</small></div>
     <div className="spread"><div className="stack tight"><strong>{next.title}</strong><small>{next.detail}</small></div><a className="button primary" href={next.href}>{next.button}</a></div>
@@ -45,6 +42,35 @@ export function FieldGuide({ state }: { state: PlayerView }) {
       <div className="guide-copy"><strong>{step.title}{step.done && <span className="tag live">Complete</span>}</strong><p className="muted">{step.detail}</p></div>
     </li>)}</ol></details>
   </section>
+}
+
+function GoalCard({ goal }: { goal: Goal }) {
+  return <article className="surface stack goal">
+    <div className="spread"><h3>{goal.title}</h3><span className={goal.ready ? 'tag live' : 'tag'}>{goal.ready ? 'Ready' : 'Locked'}</span></div>
+    <p className="muted">{goal.detail}</p>
+    <ul className="clean-list goal-requirements">{goal.requirements.map((requirement) => <li key={requirement.label} className={requirement.met ? '' : 'shortfall'}>
+      <span aria-hidden="true">{requirement.met ? '✓' : '○'}</span> <span className="sr-only">{requirement.met ? 'Met:' : 'Needed:'}</span>
+      {requirement.link && !requirement.met ? <a href={requirement.link.href}>{requirement.label}</a> : requirement.label}
+    </li>)}</ul>
+    <a className={goal.ready ? 'button primary' : 'button'} href={goal.action.href}>{goal.action.label}</a>
+  </article>
+}
+
+export function NextGoals({ state }: { state: PlayerView }) {
+  const goals = nextGoals(state)
+  if (!goals.length) return null
+  return <section className="surface stack" aria-label="Next goals">
+    <h2>Next goals</h2>
+    <div className="grid">{goals.map((goal) => <GoalCard key={goal.id} goal={goal} />)}</div>
+  </section>
+}
+
+export function OverviewGuidance({ state, guide }: { state: PlayerView; guide: boolean }) {
+  if (guide && openingGuide(state).some((step) => !step.done)) return <FieldGuide state={state} />
+  return <>
+    <NextGoals state={state} />
+    <section className="surface stack" aria-label="Quick links"><h2>Your next move</h2><div className="row"><a className="button" href="#mining">Gather</a><a className="button" href="#combat">Battle</a><a className="button" href="#buds">Manage Buds</a></div></section>
+  </>
 }
 
 export function ReturnSummary({ state, summary, dismiss }: { state: PlayerView; summary: AdvanceSummary; dismiss: () => void }) {
@@ -66,22 +92,28 @@ export function ReturnSummary({ state, summary, dismiss }: { state: PlayerView; 
 
 interface InventoryEntry { key: string; itemId: string; label: string; count: number; kind: 'materials' | 'consumables' | 'equipment'; gear?: Gear }
 
-export function InventoryPanel(props: GamePanelProps) {
+export function InventoryPanel(props: GamePanelProps & { focus: string | null }) {
   const { state, now, disabled, run } = props
   const capacity = inventoryCapacity(state)
   const used = inventorySlotsUsed(state)
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState('all')
-  const [selectedKey, setSelectedKey] = useState('')
+  const [selectedKey, setSelectedKey] = useState(props.focus && props.focus !== 'upgrades' ? props.focus : '')
+  const upgrades = useRef<HTMLDetailsElement>(null)
   const inspector = useRef<HTMLElement>(null)
   const gearEntries: InventoryEntry[] = state.equipment.map((gear) => ({ key: gear.id, itemId: gear.definitionId, label: GEAR_DEFINITIONS[gear.definitionId].name, count: 1, kind: 'equipment', gear }))
   const entries: InventoryEntry[] = [...Object.entries(state.inventory).filter(([, amount]) => amount > 0).map(([id, amount]): InventoryEntry => ({ key: id, itemId: id, label: itemName(id), count: amount, kind: id in FOOD_DURATION || id in CAPTURE_ITEMS || id === 'brood-tonic' ? 'consumables' : 'materials' })), ...gearEntries.filter((entry) => !Object.values(state.loadout).includes(entry.key))]
     .sort((left, right) => left.label.localeCompare(right.label))
   const visible = entries.filter((entry) => (filter === 'all' || entry.kind === filter) && entry.label.toLowerCase().includes(query.toLowerCase()))
-  const selected = [...entries, ...gearEntries].find((entry) => entry.key === selectedKey)
+  const selected = [...entries, ...gearEntries].find((entry) => entry.key === selectedKey) ?? catalogEntry(state, selectedKey)
   const patrol = state.activities[TENDER_ID]
   const inCombat = patrol?.order.kind === 'battle' && activityAssigned(patrol)
   const reservations = Object.values(state.storageReservations).filter((reservation) => reservation.kind !== 'bud').length
+  useEffect(() => {
+    if (props.focus !== 'upgrades' || !upgrades.current) return
+    upgrades.current.open = true
+    upgrades.current.scrollIntoView({ block: 'start' })
+  }, [props.focus])
   function inspect(key: string) {
     setSelectedKey(key)
     if (window.matchMedia('(max-width: 760px)').matches) window.requestAnimationFrame(() => inspector.current?.scrollIntoView({ block: 'nearest' }))
@@ -109,6 +141,8 @@ export function InventoryPanel(props: GamePanelProps) {
               {selected.itemId === 'brood-tonic' && <a href="#nursery">Use in nursery</a>}
               <a href="#market">Trade in market</a>
             </>}
+            <div className="stack tight"><h3>Sources</h3><SourceList state={state} itemId={selected.itemId} /></div>
+            <div className="stack tight"><h3>Used in</h3><UsedIn state={state} itemId={selected.itemId} /></div>
           </> : <div className="empty-inspector"><span aria-hidden="true">▣</span><p>Select an item to inspect it.</p></div>}
         </section>
         <section className="surface stack" aria-label="Equipped gear"><div className="spread"><h2>Equipment</h2><a href="#formation">Formation</a></div>
@@ -126,19 +160,21 @@ export function InventoryPanel(props: GamePanelProps) {
     {Object.entries(state.pendingRewards).length > 0 && <section className="surface stack" aria-label="Waiting rewards"><div className="spread"><h2>Waiting for space</h2><small>Collected automatically</small></div>
       {Object.entries(state.pendingRewards).map(([lane, reward]) => <div className="stack tight" key={lane}><strong>{lane === TENDER_ID ? 'Tender' : lane}</strong><Amounts items={reward.items} />{reward.gear.map((gear) => <p key={gear.id}>{GEAR_DEFINITIONS[gear.definitionId].name} +{gear.bonus}</p>)}</div>)}
     </section>}
-    <details className="surface" aria-label="Permanent upgrades"><summary>Permanent upgrades · {workerCapacity(state)} Bud work slots</summary>
+    <details className="surface" aria-label="Permanent upgrades" ref={upgrades}><summary>Permanent upgrades · {workerCapacity(state)} Bud work slots</summary>
       <div className="grid">{(Object.entries(UPGRADES) as [Upgrade, typeof UPGRADES[Upgrade]][]).map(([id, upgrade]) => {
         if (id === 'remote') return null
         const rank = state.upgrades[id]
         const { level: requiredLevel, coins, items } = upgradeRequirement(upgrade, rank)
-        const earned = id !== 'worker' || state.stats.catches > 0
-        const available = earned && levelForXp(state.xp[upgrade.skill]) >= requiredLevel && state.coins >= coins && Object.entries(items).every(([itemId, amount]) => (state.inventory[itemId] ?? 0) >= amount)
+        const requirements = upgradeRequirements(state, id)
+        const missing = requirements.filter((requirement) => !requirement.met)
+        const available = !unmet(requirements)
         return <article key={id} className="surface stack">
           <div className="spread"><h3>{upgrade.name}</h3><span className="tag">{rank}/{upgrade.maxLevel}</span></div>
           <p className="muted">{upgrade.description}</p>
           {rank >= upgrade.maxLevel ? <span className="tag live">Fully upgraded</span> : <>
-            <p>Requires {upgrade.skill} level {requiredLevel} · {number(coins)} coins{!earned && ' · First wild catch'}</p>
+            <p>Requires {upgrade.skill} level {requiredLevel} · {number(coins)} coins</p>
             <Amounts items={items} inventory={state.inventory} />
+            {missing.length > 0 && <ul className="clean-list" aria-label={`${upgrade.name} missing requirements`}>{missing.map((requirement) => <li className="shortfall" key={requirement.label}>Needs {requirement.label}</li>)}</ul>}
             <button className="primary" disabled={disabled || !available} onClick={() => void run({ type: 'buyUpgrade', upgrade: id })}>Upgrade {upgrade.name}</button>
           </>}
         </article>
@@ -148,18 +184,22 @@ export function InventoryPanel(props: GamePanelProps) {
 }
 
 function GearDetails({ gear, state, disabled, run, inCombat }: GamePanelProps & { gear: Gear; inCombat: boolean }) {
-  const definition = GEAR_DEFINITIONS[gear.definitionId]
-  const skill = definition.skill ?? 'Vitality'
-  const eligible = levelForXp(state.xp[skill]) >= definition.level
+  const locked = unmet(equipRequirements(state, gear))
+  const eligible = !locked
   const equipped = state.loadout[gear.slot] === gear.id
   const full = equipped && !canReceiveGear(state)
   return <>
     <dl className="stat-line"><div><dt>{gear.slot === 'weapon' ? 'Attack' : 'Health'}</dt><dd>+{gear.bonus}</dd></div>{gear.technique && <div><dt>Technique</dt><dd>{gear.technique}</dd></div>}</dl>
     {gear.maker && <small>Made by {gear.maker}</small>}
-    {!eligible && <small className="attention">Requires {skill} Lv {definition.level}</small>}
+    {locked && <small className="attention">Requires {locked.label}</small>}
     {inCombat && <small className="attention">Stop your patrol to change equipment.</small>}
     {full && <small className="attention">Free one inventory slot to unequip.</small>}
     <button className="primary" disabled={disabled || inCombat || !eligible || full} onClick={() => void run({ type: 'equip', slot: gear.slot, gearId: equipped ? null : gear.id })}>{equipped ? 'Unequip' : 'Equip'}</button>
     {!equipped && <a href="#market">Trade in market</a>}
   </>
+}
+
+function catalogEntry(state: PlayerView, key: string): InventoryEntry | undefined {
+  if (Object.hasOwn(ITEM_DEFINITIONS, key)) return { key, itemId: key, label: itemName(key), count: state.inventory[key] ?? 0, kind: 'materials' }
+  if (Object.hasOwn(GEAR_DEFINITIONS, key)) return { key, itemId: key, label: GEAR_DEFINITIONS[key].name, count: state.equipment.filter((gear) => gear.definitionId === key).length, kind: 'equipment' }
 }

@@ -1,13 +1,7 @@
-import {
-  AFFINITIES, CAPTURE_ITEMS, FOOD_DURATION, GEAR_DEFINITIONS, ITEM_DEFINITIONS,
-  NODES, PRODUCTION_SKILLS, RECIPES, SKILLS, SPECIES, UPGRADES, ZONES,
-} from '../../src/data/catalog.ts'
+import { AFFINITIES, CATALOG, PRODUCTION_SKILLS, SKILLS } from '../../src/data/catalog.ts'
+import { itemUses } from '../../src/data/item-index.ts'
 
-export const currentCatalog = {
-  items: ITEM_DEFINITIONS, nodes: NODES, recipes: RECIPES, gear: GEAR_DEFINITIONS,
-  species: SPECIES, zones: ZONES, upgrades: UPGRADES,
-  captureItems: CAPTURE_ITEMS, food: FOOD_DURATION,
-}
+export const currentCatalog = CATALOG
 export type Catalog = typeof currentCatalog
 export interface ContentFinding { code: string; path: string; message: string }
 
@@ -21,14 +15,16 @@ export function validateContent(catalog: Catalog = currentCatalog) {
   const exists = (table: object, key: string) => Object.hasOwn(table, key)
   const positive = (value: number) => Number.isSafeInteger(value) && value > 0
   const item = (id: string, path: string) => check(exists(catalog.items, id), 'unknown_item', path, `Unknown item: ${id}`)
-  const consumed = new Set<string>()
   const obtainable = new Set<string>()
 
-  // These two non-catalog grants are implemented in activities.ts and encounters.ts.
-  // Keep explicit so a new hard-coded reward requires a deliberate validator update.
-  item('portal-dust', 'implicit_rewards.portal-dust')
-  if (exists(catalog.items, 'portal-dust')) obtainable.add('portal-dust')
-  const discoveries = new Set(['tide-resonator'])
+  // Non-recipe grants and recipe discoveries are catalog data that activities.ts and encounters.ts read.
+  for (const [key, drop] of [['gatherBonus', catalog.gatherBonus], ['patrolWin', catalog.patrolWin]] as const) {
+    item(drop.itemId, `${key}.itemId`)
+    if (exists(catalog.items, drop.itemId)) obtainable.add(drop.itemId)
+  }
+  for (const [id, discovery] of Object.entries(catalog.discoveries)) {
+    check(exists(catalog.zones, discovery.zoneId), 'unknown_zone', `discoveries.${id}`, `Unknown zone: ${discovery.zoneId}`)
+  }
 
   for (const [id, node] of Object.entries(catalog.nodes)) {
     const path = `nodes.${id}`
@@ -45,14 +41,13 @@ export function validateContent(catalog: Catalog = currentCatalog) {
     check(Object.keys(recipe.inputs).length > 0, 'empty_recipe_inputs', path, 'A recipe must consume at least one material.')
     for (const [input, quantity] of Object.entries(recipe.inputs)) {
       item(input, `${path}.inputs.${input}`)
-      consumed.add(input)
       check(positive(quantity), 'invalid_quantity', `${path}.inputs.${input}`, 'Input quantity must be a positive integer.')
     }
     if ('itemId' in recipe.output) {
       item(recipe.output.itemId, `${path}.output`)
       check(positive(recipe.output.quantity), 'invalid_quantity', `${path}.output`, 'Output quantity must be a positive integer.')
     } else check(exists(catalog.gear, recipe.output.gearId), 'unknown_gear', `${path}.output`, `Unknown gear: ${recipe.output.gearId}`)
-    if (recipe.discovery) check(discoveries.has(recipe.discovery), 'unknown_discovery', path, `No registered discovery grant: ${recipe.discovery}`)
+    if (recipe.discovery) check(exists(catalog.discoveries, recipe.discovery), 'unknown_discovery', path, `No registered discovery grant: ${recipe.discovery}`)
   }
   for (const [id, gear] of Object.entries(catalog.gear)) {
     check(['weapon', 'armor'].includes(gear.slot), 'invalid_slot', `gear.${id}`, `Invalid gear slot: ${gear.slot}`)
@@ -90,15 +85,13 @@ export function validateContent(catalog: Catalog = currentCatalog) {
     check(upgrade.levels.length === upgrade.maxLevel && upgrade.levels.every(positive) && upgrade.levels.every((value, index, all) => index === 0 || value > all[index - 1]), 'invalid_upgrade_levels', `upgrades.${id}.levels`, 'Upgrade needs one increasing positive skill level per rank.')
     for (const [input, quantity] of Object.entries(upgrade.items)) {
       item(input, `upgrades.${id}.items`)
-      consumed.add(input)
       check(positive(quantity), 'invalid_quantity', `upgrades.${id}.items.${input}`, 'Upgrade quantity must be positive.')
     }
   }
   for (const [kind, table] of [['captureItems', catalog.captureItems], ['food', catalog.food]] as const) {
-    for (const id of Object.keys(table)) { item(id, `${kind}.${id}`); consumed.add(id) }
+    for (const id of Object.keys(table)) item(id, `${kind}.${id}`)
   }
   item('brood-tonic', 'breeding.enhanced')
-  consumed.add('brood-tonic')
 
   // Fixed-point material reachability permits a cycle with an externally obtainable input.
   // It intentionally ignores XP gates, inventory management and combat feasibility.
@@ -112,7 +105,7 @@ export function validateContent(catalog: Catalog = currentCatalog) {
   }
   for (const id of Object.keys(catalog.items)) {
     check(obtainable.has(id), 'unobtainable_item', `items.${id}`, `No registered material source reaches ${id}.`)
-    if (!consumed.has(id)) warnings.push({ code: 'no_registered_consumer', path: `items.${id}`, message: 'No recipe, upgrade, food, capture or breeding consumer is registered; trading is not counted.' })
+    if (itemUses(id, catalog).length === 0) warnings.push({ code: 'no_registered_consumer', path: `items.${id}`, message: 'No recipe, upgrade, food, capture or breeding consumer is registered; trading is not counted.' })
   }
   return {
     status: errors.length ? 'failed' as const : 'passed' as const,

@@ -1,11 +1,12 @@
-import { GEAR_DEFINITIONS, NODES, RECIPES, SPECIES, ZONES } from '../data/catalog.ts'
+import { GATHER_BONUS_DROP, GEAR_DEFINITIONS, NODES, RECIPES, SPECIES, ZONES } from '../data/catalog.ts'
 import { activityAssigned } from './breeding.ts'
 import { completeEncounter } from './encounters.ts'
 import { MAX_QUEUE, requireRule, RuleError, TENDER_ID } from './limits.ts'
 import {
   awardGear, awardItems, budLevelForXp, canReceiveGear, canReceiveItems, claimPendingRewards, earnCoins, earnXp,
-  hasItems, levelForXp, MAX_XP, takeItems, unlockEligibleZones, workerCapacity,
+  hasItems, levelForXp, MAX_XP, takeItems, workerCapacity,
 } from './progression.ts'
+import { requireMet, unlockEligibleZones, workRequirements } from './requirements.ts'
 import { eventRandom, instanceId, pick } from './random.ts'
 import type { Activity, ActivityOrder, Bud, GameState, PlayerView, ProductionSkill, ZoneId } from './types.ts'
 
@@ -40,14 +41,10 @@ function ensureEligible(state: GameState, workerId: string, order: ActivityOrder
     return
   }
   const work = order.kind === 'gather' ? NODES[order.nodeId] : RECIPES[order.recipeId]
-  requireRule(levelForXp(state.xp[work.skill]) >= work.level, `Requires ${work.skill} level ${work.level}.`)
+  const [level, ...rest] = workRequirements(state, order)
+  requireMet([level])
   if (bud) requireRule(SPECIES[bud.speciesId].aptitudes.includes(work.skill), 'This Bud lacks the required work aptitude.')
-  if (order.kind === 'gather') {
-    requireRule(state.unlockedZones.includes(NODES[order.nodeId].zoneId), 'Meet this area’s combat or production requirement first.')
-  } else {
-    const discovery = RECIPES[order.recipeId].discovery
-    requireRule(!discovery || state.discoveries.includes(discovery), 'Discover this recipe before crafting it.')
-  }
+  requireMet(rest)
 }
 
 function replacingWorkers(state: GameState, workerId: string, order: ActivityOrder): string[] {
@@ -184,7 +181,7 @@ function gather(state: GameState, activity: Activity, nodeId: string, at: number
   state.stats.gathered += quantity
   awardWorkXp(state, activity.workerId, node.skill, node.xp)
   if (tender) earnCoins(state, 1)
-  if (eventRandom(state, 'gather')() < 0.075) awardItems(state, lane, 'portal-dust', 1)
+  if (eventRandom(state, 'gather')() < GATHER_BONUS_DROP.chance) awardItems(state, lane, GATHER_BONUS_DROP.itemId, GATHER_BONUS_DROP.quantity)
 }
 
 function craft(state: GameState, activity: Activity, order: Extract<ActivityOrder, { kind: 'craft' }>): void {

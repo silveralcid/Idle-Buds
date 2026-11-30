@@ -2,8 +2,9 @@ import { useState } from 'react'
 import { AFFINITIES, SPECIES, ZONES } from '../data/index.ts'
 import { activityAssigned, BREEDING_MS, breedingPreview, isBudCommitted } from '../game/breeding.ts'
 import { budCombatStats } from '../game/battle.ts'
-import { budLevelForXp, budSlotsUsed, levelForXp } from '../game/progression.ts'
-import { LEARN_MIN_LEVEL, MAX_BUDS, MAX_EGGS, TENDER_ID } from '../game/limits.ts'
+import { budLevelForXp, budSlotsUsed } from '../game/progression.ts'
+import { MAX_BUDS, MAX_EGGS, TENDER_ID } from '../game/limits.ts'
+import { techniqueRequirements, unmet } from '../game/requirements.ts'
 import type { Bud } from '../game/types.ts'
 import { BudMark, Empty, Modal } from './shared.tsx'
 import { activityName, budName, budOptionLabel, duration, itemName, number, speciesName } from './view-model.ts'
@@ -55,7 +56,7 @@ function BudCard({ bud, ...props }: GamePanelProps & { bud: Bud }) {
   const tenderOrder = state.activities[TENDER_ID]
   const inCombat = tenderOrder?.order.kind === 'battle' && activityAssigned(tenderOrder)
   const trainingLock = inCombat ? 'Stop the active patrol first.' : occupied && !state.formation.includes(bud.id) ? 'Remove this Bud from work or breeding first.'
-    : trainedLevel < LEARN_MIN_LEVEL || levelForXp(state.xp.Vitality) < LEARN_MIN_LEVEL ? `Requires Bud level ${LEARN_MIN_LEVEL} and Vitality level ${LEARN_MIN_LEVEL}.` : null
+    : unmet(techniqueRequirements(state, bud))?.message ?? null
   const [releaseOpen, setReleaseOpen] = useState(false)
   const [donor, setDonor] = useState('')
   const [condenseOpen, setCondenseOpen] = useState(false)

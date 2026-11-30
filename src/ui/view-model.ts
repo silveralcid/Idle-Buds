@@ -1,16 +1,11 @@
-import { ITEM_DEFINITIONS, RECIPES, NODES, PRODUCTION_SKILLS, SPECIES, ZONES } from '../data/index.ts'
+import { itemLabel, RECIPES, NODES, PRODUCTION_SKILLS, SPECIES, ZONES } from '../data/index.ts'
 import { TENDER_ID } from '../game/limits.ts'
-import { budLevelForXp, levelForXp } from '../game/progression.ts'
-import type { ActivityOrder, Bud, PlayerView, ProductionSkill, ZoneId } from '../game/types.ts'
+import { budLevelForXp } from '../game/progression.ts'
+import type { ActivityOrder, Bud, PlayerView, ProductionSkill } from '../game/types.ts'
 
 const numbers = new Intl.NumberFormat('en-US')
 export const number = (value: number) => numbers.format(value)
-const resourceNames: Record<string, string> = {
-  scrap: 'Scrap', fiber: 'Fiber', minnow: 'Copperfin', greens: 'Greens', quartz: 'Quartz',
-  resin: 'Resin', skater: 'Glass Skater', 'mirror-bloom': 'Mirror Bloom', basalt: 'Basalt',
-  driftwood: 'Wood', eel: 'Lantern Eel', 'tide-kelp': 'Kelp',
-}
-export const itemName = (id: string) => resourceNames[id] ?? ITEM_DEFINITIONS[id]?.name ?? id
+export const itemName = itemLabel
 export const speciesName = (id: string) => SPECIES[id]?.name ?? id
 export const budName = (state: PlayerView, id: string) => id === TENDER_ID ? 'Tender' : speciesName(state.buds.find((bud) => bud.id === id)?.speciesId ?? id)
 export const budOptionLabel = (state: PlayerView, bud: Bud) => `${speciesName(bud.speciesId)} · Lv ${budLevelForXp(bud.xp)}${state.buds.filter((entry) => entry.speciesId === bud.speciesId).length > 1 ? ` · #${bud.id.slice(-4)}` : ''}`
@@ -32,18 +27,6 @@ export function activityName(order: ActivityOrder) {
   }
 }
 
-export function zoneEligibility(state: PlayerView, zoneId: ZoneId) {
-  const access = ZONES[zoneId].access
-  if (!access || state.unlockedZones.includes(zoneId)) return { unlocked: true, eligible: true, requirement: '' }
-  const previous = state.unlockedZones.includes(access.previous)
-  const level = Math.max(...PRODUCTION_SKILLS.map((skill) => levelForXp(state.xp[skill])))
-  return {
-    unlocked: false,
-    eligible: previous && (state.stats.zoneWins[access.previous] >= access.wins || level >= access.productionLevel),
-    requirement: previous ? `Production Lv ${access.productionLevel} or ${access.wins} ${ZONES[access.previous].name} wins` : `${ZONES[access.previous].name} access`,
-  }
-}
-
 export const destinations = [
   ['overview', 'Outpost', '⌂'], ['combat', 'Combat', '✦'], ['buds', 'Collection', '⬢'],
   ['formation', 'Formation', '▦'], ['nursery', 'Nursery', '◇'], ['inventory', 'Inventory', '▣'],
@@ -52,9 +35,15 @@ export const destinations = [
 
 export type Destination = typeof destinations[number][0] | ProductionSkill
 
+/** The hash is `#destination` or `#destination/focus`; focus names an item, recipe or section within it. */
 export function readDestination(): Destination {
-  const path = window.location.hash.slice(1)
+  const path = window.location.hash.slice(1).split('/')[0]
   return PRODUCTION_SKILLS.find((skill) => skill.toLowerCase() === path)
     ?? destinations.find(([key]) => key === path)?.[0]
     ?? 'overview'
+}
+
+export function readFocus(): string | null {
+  const [, ...focus] = window.location.hash.slice(1).split('/')
+  return focus.length ? focus.join('/') : null
 }
