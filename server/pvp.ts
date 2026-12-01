@@ -6,6 +6,7 @@ import { noOpponentReason } from '../src/game/ranked.ts'
 import type { RankedAvailability } from '../src/game/ranked.ts'
 import { rankedRequirements, requireMet, unmet } from '../src/game/requirements.ts'
 import type { BattleResult, BattleTeam, GameState } from '../src/game/types.ts'
+import { DELETED_TENDER } from '../src/account-contract.ts'
 import { requireRule } from './errors.ts'
 import type { WorldCommand, WorldView } from './world-types.ts'
 
@@ -175,7 +176,7 @@ export async function pvpView(db: PoolClient, playerId: string, state: GameState
     [RULES_VERSION],
   )
   const { rows: history } = await db.query<HistoryRow>(
-    `SELECT m.id, a.username, m.result, m.played_at, m.attacker_team, m.defender_team, m.attacker_id = $1 AS is_attacker,
+    `SELECT m.id, CASE WHEN a.deleted_at IS NULL THEN a.username ELSE '${DELETED_TENDER}' END AS username, m.result, m.played_at, m.attacker_team, m.defender_team, m.attacker_id = $1 AS is_attacker,
         CASE WHEN m.attacker_id = $1 THEN m.attacker_change ELSE m.defender_change END AS rating_change
       FROM pvp_matches m JOIN accounts a ON a.id = CASE WHEN m.attacker_id = $1 THEN m.defender_id ELSE m.attacker_id END
       WHERE m.attacker_id = $1 OR m.defender_id = $1 ORDER BY played_at DESC, m.id LIMIT 12`,

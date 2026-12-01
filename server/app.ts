@@ -15,6 +15,7 @@ import { decodeCommand, isWorldCommand, object } from './commands.ts'
 import { lockRawPlayer, reconcilePlayer, savePlayer, transaction } from './db.ts'
 import { ApiError, requireRule } from './errors.ts'
 import { isPrivateIPv4, LOOPBACK } from './lan.ts'
+import { registerAccountRoutes } from './account.ts'
 import { applyWorldCommand, lockWorld, worldView } from './world.ts'
 
 interface AppOptions {
@@ -154,6 +155,8 @@ export async function buildApp(options: AppOptions) {
     reply.clearCookie(COOKIE_NAME, { path: '/', httpOnly: true, sameSite: 'strict', secure: secureCookies })
     return { message: 'Signed out.' }
   })
+
+  registerAccountRoutes(app, { pool, clock, secureCookies, credentialLimit: authLimit, readLimit })
 
   app.get('/api/health', readLimit, async () => {
     await pool.query('SELECT 1')

@@ -117,6 +117,6 @@ function GameView({ state, game }: { state: PlayerView; game: Game }) {
     {controller.connected && createPortal(<output className={`controller-hint ${controller.selection ? 'controller-choice' : ''}`}>{controller.selection ? <><small>{controller.selection.label} · {controller.selection.position}/{controller.selection.total}</small><strong>{controller.selection.text}</strong><small>D-pad Preview · A Confirm · B Cancel</small></> : 'A Select · B Back · Start Menu'}</output>, [...document.querySelectorAll('dialog[open]')].at(-1) ?? document.body)}
     {menu === 'activity' && <ActiveWork {...props} close={() => setMenu(null)} />}
     {menu === 'menu' && <GameMenu state={state} connected={game.connected} busy={game.busy} close={() => setMenu(null)} settings={() => setMenu('settings')} logOut={game.logOut} guide={preferences.guide} toggleGuide={() => { update({ guide: !preferences.guide }); setMenu(null) }} />}
-    {menu === 'settings' && <Settings preferences={preferences} update={update} stored={stored} controller={controller.connected} close={() => setMenu('menu')} arrange={() => { update({ collapsed: false }); setEditingNav(true); setMobileOpen(true); setMenu(null) }} />}
+    {menu === 'settings' && <Settings endSession={game.endSession} preferences={preferences} update={update} stored={stored} controller={controller.connected} close={() => setMenu('menu')} arrange={() => { update({ collapsed: false }); setEditingNav(true); setMobileOpen(true); setMenu(null) }} />}
   </>
 }
