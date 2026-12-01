@@ -1,6 +1,6 @@
 # Evidence — Gear balance at equal acquisition budget (C05) — 2026-12-01
 
-**Status:** M1–M3 evaluated; none met its targets, so the rules were not changed. On December 1 the owner delegated the C05 direction, and **method M4 (stance as a composition choice) is declared at the end of this file, before measuring.** The method sections below were each committed before their measurement. **Kind:** TEST. **Executor:** Claude desktop session (Opus integration owner; Sonnet implementer). **Issue:** [C05 #45](https://github.com/silveralcid/Idle-Buds/issues/45). **Base:** `main` `42e6477` (battle rules v2, K2 abilities).
+**Status:** EVALUATED. Methods M1–M5 were each declared before measuring, and none met its targets, so the current rules stay. M4/M5 follow the owner-delegated direction: stances over the same owned assets. Their code stays on branch `c05/stance-choice`. The method sections below were each committed before their measurement. **Kind:** TEST. **Executor:** Claude desktop session (Opus integration owner; Sonnet implementer). **Issue:** [C05 #45](https://github.com/silveralcid/Idle-Buds/issues/45). **Base:** `main` `42e6477` (battle rules v2, K2 abilities).
 
 **References:**
 - Melvor Idle: equipment is tiered, costs materials and levels, and is weighed against what the same time could otherwise buy.
@@ -416,3 +416,29 @@ D3 has no free parameter. Champion only changes where the Tender's attack goes: 
 1. Run baseline. If D3 meets targets 1–3 everywhere, run the holdout once with fresh compositions, random genetics and fresh seeds.
 2. If both pass, implement Champion stance as a player choice saved with formation presets, and check targets 4–5.
 3. Otherwise the stance is not implemented, and the record stands.
+
+## M5 result: baseline failed; holdout not run; stance not implemented
+
+**Command:** `node tools/experiments-c05.ts --method m4 --seeds baseline` with design D3 (commit `347b8b9`). The share of compositions for which Champion is better, with mean \|*g*\| and mean *g*. Draws were 0.
+
+| Tier | Command pool | Champion pool | Mean *g* | Targets |
+| --- | --- | --- | --- | --- |
+| T1 | 0.30 / 0.041 | 0.375 / 0.046 | −0.027 | **2 fails** (\|*g*\| below 0.05) |
+| T2 | 0.325 / 0.078 | 0.225 / 0.084 | −0.057 | pass |
+| T3 | 0.85 / 0.074 | 0.825 / 0.065 | +0.058 | **1 fails** (above 0.8) |
+
+## Decision (M5, final for this run)
+
+**C0 stays.** D3 failed baseline, so the holdout was not run and the stance is not implemented. As declared, M5 was the last attempt in this run. The code (design D3, the M4 harness and the stance tests) stays on the unmerged branch `c05/stance-choice` (`347b8b9`), so no unreachable rule code enters `main`.
+
+**What M4 and M5 established:**
+- **A second Tender stance is a real but tier-shaped choice.**
+  - Under D3, Command is the better stance for most teams early: the stance changes outcomes by only about 4 points at T1, and Command wins for 62–78 % of T2 teams.
+  - Champion is better for 82–85 % of teams at Hollowtide levels.
+  - The team decides within a tier only at T2.
+- **No single fixed rule found here is balanced at every tier.** The Command aura rounds down per Bud, so its value steps with the Tender's attack (+1 at 8, +2 at 14 and 19). Any Champion rule that scales with the Tender's own stats drifts across tiers.
+- **What could work next** (each needs its own declaration; none is planned in this run):
+  - a Champion rule that rounds in the same steps as the Command aura;
+  - accepting a tier-shaped choice, with Command early and Champion late, as the intended design and declaring targets for that.
+
+#45 stays open with this record.
