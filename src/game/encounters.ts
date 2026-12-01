@@ -3,7 +3,7 @@ import { buildFormation, getLoadout, resolveBattle } from './battle.ts'
 import { addBud, addEgg, rollGenetics } from './breeding.ts'
 import { recordSpecies } from './collection.ts'
 import { MAX_BUDS, MAX_EGGS } from './limits.ts'
-import { awardItems, budSlotsUsed, earnCoins, earnXp, itemCount, levelForXp, MAX_XP, takeItems } from './progression.ts'
+import { awardItems, budSlotsUsed, earnBudXp, earnCoins, earnXp, itemCount, levelForXp, takeItems } from './progression.ts'
 import { eventRandom } from './random.ts'
 import type { Random } from './random.ts'
 import type { BattleUnit, CaptureFilter, EncounterResult, GameState, PlayerView, Species, ZoneId } from './types.ts'
@@ -70,11 +70,11 @@ export function completeEncounter(state: GameState, zoneId: ZoneId, at: number):
   const reward = won ? zone.tier * 12 : zone.tier * 3
   const { discipline, support } = getLoadout(state)
   const supportXp = support && discipline !== 'Resonance' ? Math.floor(reward / 4) : 0
-  earnXp(state, discipline, reward - supportXp)
-  earnXp(state, 'Vitality', Math.ceil(reward / 2))
-  if (supportXp) earnXp(state, 'Resonance', supportXp)
+  earnXp(state, discipline, reward - supportXp, at)
+  earnXp(state, 'Vitality', Math.ceil(reward / 2), at)
+  if (supportXp) earnXp(state, 'Resonance', supportXp, at)
   for (const bud of state.buds) {
-    if (state.formation.includes(bud.id)) bud.xp = Math.min(MAX_XP, bud.xp + reward)
+    if (state.formation.includes(bud.id)) earnBudXp(state, bud, reward, at)
   }
 
   state.stats.battles += 1

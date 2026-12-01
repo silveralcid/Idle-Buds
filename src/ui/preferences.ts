@@ -6,7 +6,7 @@ export const navigationGroups = ['account', 'community', 'activities'] as const
 export type NavigationGroup = typeof navigationGroups[number]
 export const groupLabels = { account: 'Account', community: 'Community', activities: 'Activities' }
 export const defaultEntries: Record<NavigationGroup, Destination[]> = {
-  account: ['overview', 'inventory', 'buds', 'formation', 'nursery', 'statistics'],
+  account: ['overview', 'inventory', 'buds', 'formation', 'nursery', 'journal', 'statistics'],
   community: ['market', 'community', 'ranked'],
   activities: ['combat', ...PRODUCTION_SKILLS],
 }
@@ -17,10 +17,12 @@ export interface Preferences {
   entries: Record<NavigationGroup, Destination[]>
   reducedMotion: boolean
   guide: boolean
+  /** Highest journal entry number already shown; null until first read, then adopted from the save. */
+  journalSeen: number | null
 }
 
 export function defaultPreferences(): Preferences {
-  return { collapsed: false, activityIcons: false, groups: [...navigationGroups], entries: structuredClone(defaultEntries), reducedMotion: false, guide: true }
+  return { collapsed: false, activityIcons: false, groups: [...navigationGroups], entries: structuredClone(defaultEntries), reducedMotion: false, guide: true, journalSeen: null }
 }
 
 function order<T extends string>(value: unknown, defaults: readonly T[]): T[] {
@@ -36,6 +38,7 @@ function readPreferences(key: string): Preferences {
     return {
       collapsed: saved.collapsed === true, activityIcons: saved.activityIcons === true,
       reducedMotion: saved.reducedMotion === true, guide: saved.guide !== false,
+      journalSeen: Number.isSafeInteger(saved.journalSeen) && saved.journalSeen! >= 0 ? saved.journalSeen! : null,
       groups: order(saved.groups, navigationGroups),
       entries: Object.fromEntries(navigationGroups.map((group) => [group, order(saved.entries?.[group], defaultEntries[group])])) as Preferences['entries'],
     }
@@ -49,6 +52,7 @@ export function usePreferences(username: string) {
   const [stored, setStored] = useState(true)
   function update(change: Partial<Preferences>) {
     setPreferences((current) => {
+      if ((Object.keys(change) as (keyof Preferences)[]).every((name) => Object.is(current[name], change[name]))) return current
       const next = { ...current, ...change }
       try { localStorage.setItem(key, JSON.stringify(next)); setStored(true) }
       catch { setStored(false) }
