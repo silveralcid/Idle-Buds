@@ -198,3 +198,47 @@ Bud-led beats Hybrid by at least 0.95 at every tier under every candidate. Draws
 - Give Tender-led play a real budget sink. Melvor ties player power to tiered, level-gated equipment, so higher gear tiers or levels would fit that model.
 - Or define the styles as formations of the same owned assets, with composition-aware templates, instead of how many Buds were bought.
 - Either option needs its own declared targets.
+
+## Redesign: Tender stance and method M3 (declared before measuring)
+
+**Base:** `main` `dd328fc`. **Why a design change:** the Bible (08) intends two build directions. In a *trainer-focused* team, Buds, gear and other choices make the Tender the main threat. In a *Bud-focused* team, the Tender's skills and gear make the Buds the main threat. Hybrids are valid. Rules v2 express only the second: any Tender leading even one Bud fights from reserve at half strength and lends 15 % of its attack to its Buds. A trainer-focused team therefore cannot exist with Buds in it, and "Tender-led" could only mean "fewer Buds", which M2 showed is simply a smaller team.
+
+**References:**
+- Melvor Idle gives the player a combat-style selector: one choice that changes how the same gear and skills are used, with no new resource.
+- Super Auto Pets decides matchups by composition and order, not by owning fewer units.
+
+**Design D1, Tender stance.** It is one choice per formation, saved with formation presets. The Protected Commander rule is unchanged: the Tender stays in the rear and enters when its Buds are gone. A Tender with no Buds fights at full strength, as now.
+
+| Stance | Tender in reserve | Buds |
+| --- | --- | --- |
+| **Command** (default; exactly rules v2) | Half attack and health | Each gains the Command aura, 15 % of the Tender's attack |
+| **Champion** (new) | Keeps the share *s* of its attack and health | No aura |
+
+Command stays the default, so existing teams, ranked defenses, challenges and lab journeys fight exactly as before unless a player picks Champion.
+
+**Method M3: styles at equal budget.** Each style spends the M2 budget *B*<sub>T</sub>: the median-bonus weapon and armor plus the greedy five-Bud team. Cost model, tiers, levels and the M2 greedy value order are unchanged.
+
+| Style | Stance | Spending | Buds | Order |
+| --- | --- | --- | --- | --- |
+| Bud-led | Command | M2's Bud-led fixture: median gear, five Buds | Greedy by (2·attack + health) per minute | Highest health in front |
+| Hybrid | Champion | The same assets as Bud-led | The same Buds | The same order |
+| Tender-led | Champion | Raise weapon and armor alternately to their maximum bonus, priced as expected crafts, then buy Buds with the remainder | Up to five, greedy by health per minute (screens for the Tender) | Highest health in front |
+
+Hybrid and Bud-led own identical assets, so that matchup isolates the stance choice.
+
+**Targets.** Targets 1–6 are unchanged. Target 5 (pacing) is checked as declared, but Command is the default and the lab policy never selects Champion, so lab journeys must come out identical.
+
+**Seeds.**
+- *Exploration:* `c05-dev-<i>`, 200 paired seeds and 2,000 mirror seeds. Any values of *s* and of the Command aura may be tried here. Every configuration tried is recorded in this file.
+- *Baseline:* `c05-base-<i>`, as in M2.
+- *Holdout:* `c05-hold-<i>`, run once. Unlike M2, every holdout battle also gives each Bud seeded random genetics (IVs uniform 0–10 and a random trait, from `c05-hold-genetics-<i>`), so the holdout tests the selected rule on Buds it was not tuned on, not just on new initiative draws.
+
+**Candidates.** After exploration, at most two candidates are declared in this file and committed before the baseline run. Each is a pair (*s*, Command aura). A candidate that keeps the Command aura at 0.15 is preferred, because it leaves every existing team unchanged.
+
+**Rule.**
+1. Take the first declared candidate that meets targets 1–4 at every tier on baseline.
+2. Confirm it on holdout once.
+3. Implement it.
+4. Check targets 5 and 6.
+
+If neither candidate passes, C0 stays, stance is not implemented, and #45 stays open with the results.
