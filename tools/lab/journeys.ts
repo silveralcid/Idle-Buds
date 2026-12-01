@@ -106,8 +106,8 @@ function playSession(context: ScenarioContext, until: number): number {
   return checkIns
 }
 
-// Five seeds took 39–49 s on the Cloud host; the cap leaves margin while still bounding a run.
-const journeyLimits = { maxActions: 1_500, maxEvents: 400_000, maxSimulatedMs: HORIZON_MS + HOUR, maxWallMs: 120_000 }
+// Policy v3 took 39–49 s for five seeds on the Cloud host. Policy v4 keeps challenge battle logs in the state, which every observation clones: about 30 s a seed on a loaded desktop. The cap leaves margin while still bounding a run.
+const journeyLimits = { maxActions: 1_500, maxEvents: 400_000, maxSimulatedMs: HORIZON_MS + HOUR, maxWallMs: 360_000 }
 
 const freshJourney: ScenarioDefinition = {
   id: 'fresh-journey', version: 2, fixtureVersion: 1, policyVersion: 4,
