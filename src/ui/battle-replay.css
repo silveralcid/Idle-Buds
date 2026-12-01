@@ -76,3 +76,9 @@
   .fighter-image, .battle-float, .battle-ability { animation: none !important; }
   .battle-float, .battle-ability { transform: translateX(-50%); }
 }
+.key-moments h3 { font-size: .95rem; }
+.key-moments ol { max-height: 11rem; overflow-y: auto; display: grid; gap: .2rem; font-size: .85rem; overflow-wrap: anywhere; }
+.key-moments li { opacity: .7; }
+.key-moments li.played { opacity: 1; }
+.preset-slot { min-width: 0; overflow-wrap: anywhere; }
+.preset-slot input { min-width: 0; max-width: 100%; }

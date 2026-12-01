@@ -1,11 +1,12 @@
 import { useState } from 'react'
 import { ABILITIES, AFFINITIES, CAPTURE_ITEMS, COMBAT_SKILLS, GEAR_DEFINITIONS, SPECIES, ZONES } from '../data/index.ts'
 import { buildFormation, isBudCommitted, levelForXp, MAX_CAPTURE_RULES, TENDER_ID } from '../game/index.ts'
+import { MAX_PRESETS, PRESET_NAME_MAX } from '../game/limits.ts'
 import { activityAssigned } from '../game/breeding.ts'
 import type { CaptureFilter, GearSlot, ZoneId } from '../game/types.ts'
 import { BattleReplay } from './battle-replay.tsx'
 import { Empty } from './shared.tsx'
-import { equipRequirements, unmet, zoneRequirements } from '../game/requirements.ts'
+import { equipRequirements, presetRequirements, unmet, zoneRequirements } from '../game/requirements.ts'
 import { budName, duration, itemName, number, speciesName } from './view-model.ts'
 import type { GamePanelProps } from './shared.tsx'
 
@@ -146,5 +147,41 @@ export function FormationPanel({ state, disabled, run }: GamePanelProps) {
       </div>)}
       <a href="#crafting">See equipment recipes</a>
     </section>
+    <PresetsSection state={state} disabled={disabled} run={run} />
   </div>
+}
+
+function PresetsSection({ state, disabled, run }: Pick<GamePanelProps, 'state' | 'disabled' | 'run'>) {
+  const [renaming, setRenaming] = useState<{ slot: number; name: string } | null>(null)
+  const gearName = (id: string | null) => {
+    const gear = id === null ? undefined : state.equipment.find((entry) => entry.id === id)
+    return gear ? GEAR_DEFINITIONS[gear.definitionId].name : id === null ? 'None' : 'Missing gear'
+  }
+  return <section className="surface stack" aria-label="Presets">
+    <div className="spread"><h2>Presets</h2><small className="muted">Saved formation and gear</small></div>
+    {Array.from({ length: MAX_PRESETS }, (_, slot) => {
+      const saved = state.presets?.[slot] ?? null
+      const blocked = saved ? unmet(presetRequirements(state, slot)) : undefined
+      return <article className="surface subtle stack tight preset-slot" key={slot} aria-label={`Preset ${slot + 1}`}>
+        {renaming?.slot === slot ? <form className="row" onSubmit={async (event) => {
+          event.preventDefault()
+          if (await run({ type: 'renamePreset', slot, name: renaming.name })) setRenaming(null)
+        }}>
+          <label>Preset name<input value={renaming.name} maxLength={PRESET_NAME_MAX} onChange={(event) => setRenaming({ slot, name: event.target.value })} /></label>
+          <button className="small primary" type="submit" disabled={disabled || renaming.name.trim() === ''}>Save name</button>
+          <button className="small" type="button" onClick={() => setRenaming(null)}>Cancel</button>
+        </form> : <h3>{saved ? saved.name : `Slot ${slot + 1} · Empty`}</h3>}
+        {saved && <small>{saved.budIds.length > 0 ? saved.budIds.map((id) => budName(state, id)).join(', ') : 'Tender solo'} · Weapon: {gearName(saved.weapon)} · Armor: {gearName(saved.armor)}</small>}
+        <div className="row">
+          <button className="small" disabled={disabled} onClick={() => void run({ type: 'savePreset', slot, name: saved?.name ?? `Preset ${slot + 1}` })}>Save current</button>
+          {saved && <>
+            <button className="small" disabled={disabled} onClick={() => setRenaming({ slot, name: saved.name })}>Rename</button>
+            <button className="small primary" disabled={disabled || Boolean(blocked)} onClick={() => void run({ type: 'applyPreset', slot })}>Apply</button>
+            <button className="small" disabled={disabled} onClick={() => void run({ type: 'clearPreset', slot })}>Clear</button>
+          </>}
+        </div>
+        {blocked && <small className="shortfall">Cannot apply: {blocked.label}</small>}
+      </article>
+    })}
+  </section>
 }

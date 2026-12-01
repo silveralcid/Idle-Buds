@@ -169,6 +169,14 @@ export interface PendingReward {
 
 export type StorageReservation = { kind: 'item'; itemId: string } | { kind: 'gear' } | { kind: 'bud' }
 
+/** A saved formation and Tender loadout. Gear ids reference owned equipment; presets never reserve or move assets. */
+export interface FormationPreset {
+  name: string
+  budIds: string[]
+  weapon: string | null
+  armor: string | null
+}
+
 export interface PlayerView {
   version: number
   name: string
@@ -196,6 +204,8 @@ export interface PlayerView {
   foodUntil: number
   /** Optional keep-fed plan: a Tender gather completion eats one meal above the reserve once the bonus has ended. */
   mealPlan?: { itemId: string; reserve: number }
+  /** Up to three saved formation presets by slot; absent means none. */
+  presets?: (FormationPreset | null)[]
 }
 
 export interface GameState extends PlayerView {
@@ -239,3 +249,5 @@ export type GameCommand =
   | { type: 'hatch'; eggId: string }
   | { type: 'eat'; itemId: string }
   | { type: 'setMealPlan'; itemId: string | null; reserve?: number }
+  | { type: 'savePreset' | 'renamePreset'; slot: number; name: string }
+  | { type: 'applyPreset' | 'clearPreset'; slot: number }

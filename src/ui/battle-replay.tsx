@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
-import { battleFrame } from '../game/battle-playback.ts'
+import { battleFrame, keyMoments } from '../game/battle-playback.ts'
 import type { PlaybackUnit } from '../game/battle-playback.ts'
 import { ABILITIES } from '../data/index.ts'
 import type { BattleEvent, BattleResult, BattleUnit } from '../game/types.ts'
@@ -85,6 +85,7 @@ export function BattleReplay({ result, battleId, leftLabel = 'Your formation', r
   const hasFrame = frame !== null
   const completed = step >= recording.result.events.length
   const hasNewer = recording.id !== battleId
+  const moments = useMemo(() => keyMoments(recording.result), [recording.result])
 
   useEffect(() => { newest.current = { id: battleId, result, leftLabel, rightLabel } }, [battleId, result, leftLabel, rightLabel])
 
@@ -149,6 +150,10 @@ export function BattleReplay({ result, battleId, leftLabel = 'Your formation', r
       <label>Speed<select aria-label="Playback speed" value={speed} onChange={(event) => setSpeed(Number(event.target.value))}>{[0.5, 1, 2, 4].map((value) => <option value={value} key={value}>{value}×</option>)}</select></label>
     </div>
     <small className="muted">{autoPlay ? 'Your patrol continues while playback is paused.' : 'Playback does not change the match result.'}</small>
+    {moments.length > 0 && <section className="key-moments stack tight" aria-label="Key moments">
+      <h3>Key moments</h3>
+      <ol className="clean-list">{moments.map((moment) => <li key={moment.index} className={moment.index < step ? 'played' : undefined}>{moment.text}</li>)}</ol>
+    </section>}
     <BattleLog result={recording.result} />
   </section>
 }

@@ -54,3 +54,29 @@ export function battleFrame(result: BattleResult, eventCount: number): PlaybackF
   }
   return { left, right, event: result.events[count - 1] ?? null, finished: count === result.events.length }
 }
+
+export interface KeyMoment {
+  /** Index of the recorded event this moment describes. */
+  index: number
+  text: string
+}
+
+/** "Source → Target: Effect amount (HP n)" for every ability and defeat, projected from recorded events only. */
+export function keyMoments(result: BattleResult): KeyMoment[] {
+  const moments: KeyMoment[] = []
+  result.events.forEach((event, index) => {
+    if (event.type !== 'ability' && event.type !== 'defeat') return
+    const frame = battleFrame(result, index + 1)
+    if (!frame) return
+    const units = [...frame.left, ...frame.right]
+    const name = (id?: string) => units.find((unit) => unit.id === id)?.name ?? 'Unknown'
+    const targetId = event.type === 'defeat' ? event.actor : event.target ?? event.actor
+    // A defeat records only the fallen unit; its source is the attacker of the hit that dropped it.
+    const sourceId = event.type === 'defeat'
+      ? result.events.slice(0, index).findLast((entry) => entry.type === 'hit' && entry.target === event.actor)?.actor : event.actor
+    const effect = event.type === 'defeat' ? 'Defeat' : event.effect ?? 'Ability'
+    const amount = event.type === 'ability' && event.amount !== undefined ? ` ${event.amount}` : ''
+    moments.push({ index, text: `${name(sourceId)} → ${name(targetId)}: ${effect}${amount} (HP ${units.find((unit) => unit.id === targetId)?.hp ?? 0})` })
+  })
+  return moments
+}
