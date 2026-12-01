@@ -33,8 +33,11 @@ try {
   }
   if (lan) await assertLanDatabase(pool)
   await pool.query('SELECT 1 FROM players LIMIT 0')
+  // Browser suite only: many specs sign in from one loopback address within a minute. Never applies outside the disposable test database.
+  const testCredentialLimit = process.env.IDLE_BUDS_TEST_DATABASE === '1' && database.name === 'idle_buds_test'
+    ? Number(process.env.IDLE_BUDS_TEST_CREDENTIAL_LIMIT) || undefined : undefined
   const app = await buildApp({
-    pool, inviteCode, lan, logger: process.env.NODE_ENV !== 'test',
+    pool, inviteCode, lan, logger: process.env.NODE_ENV !== 'test', credentialLimit: testCredentialLimit,
     allowedOrigin: allowedOrigin || [...localOrigins(port), ...addresses.map((address) => `http://${address}:${port}`)],
     distRoot: existsSync(fileURLToPath(new URL(`../${bundle}/index.html`, import.meta.url))) ? dir : undefined,
   })

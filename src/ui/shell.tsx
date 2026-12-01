@@ -12,6 +12,7 @@ import { activityAssigned } from '../game/breeding.ts'
 import { defaultPreferences, groupLabels, move } from './preferences.ts'
 import type { NavigationGroup, Preferences } from './preferences.ts'
 import { Modal } from './shared.tsx'
+import { AccountSettings } from './account.tsx'
 import type { GamePanelProps } from './shared.tsx'
 
 const skillIcons: Record<ProductionSkill, string> = {
@@ -154,8 +155,8 @@ export function GameMenu({ state, connected, busy, close, settings, logOut, repo
   </Modal>
 }
 
-export function Settings({ preferences, update, stored, controller, arrange, close }: {
-  preferences: Preferences; update: (change: Partial<Preferences>) => void; stored: boolean; controller: boolean
+export function Settings({ endSession, preferences, update, stored, controller, arrange, close }: {
+  endSession: () => void; preferences: Preferences; update: (change: Partial<Preferences>) => void; stored: boolean; controller: boolean
   arrange: () => void; close: () => void
 }) {
   return <Modal title="Settings" close={close}><div className="stack">
@@ -165,6 +166,7 @@ export function Settings({ preferences, update, stored, controller, arrange, clo
     <button onClick={() => update({ ...defaultPreferences(), journalSeen: preferences.journalSeen })}>Reset interface preferences</button>
     <section className="surface subtle stack tight"><h3>Controls</h3><p>Arrow keys or D-pad move focus. Enter / A selects. Escape / B goes back. Start opens the menu.</p><small>For selectors: A enters, D-pad changes, A confirms.</small><small>{controller ? 'Controller connected' : 'Connect a controller and press a button to begin.'}</small></section>
     {!stored && <p className="attention">This browser cannot store preferences. They will reset when this tab closes.</p>}
+    <AccountSettings endSession={endSession} />
     <small>Interface preferences apply to this account in this browser. Game progress saves automatically to the server.</small>
     <small><a href={new URL('../assets/font-licenses.txt', import.meta.url).href} target="_blank" rel="noreferrer">Font licenses</a></small>
     <button onClick={close}>Back</button>
