@@ -1,6 +1,7 @@
 import { CAPTURE_ITEMS, CHALLENGES, GEAR_DEFINITIONS, NODES, RECIPES, SPECIES, UPGRADES, ZONES } from '../../src/data/catalog.ts'
 import { activityAssigned } from '../../src/game/breeding.ts'
 import { levelForXp, MAX_EGGS, TENDER_ID, upgradeRequirement, workerCapacity } from '../../src/game/index.ts'
+import { budCombatStats } from '../../src/game/battle.ts'
 import { challengeRequirements } from '../../src/game/challenges.ts'
 import { unmet, workRequirements } from '../../src/game/requirements.ts'
 import type { ActivityOrder, Bud, GameCommand, GearSlot, PlayerView, ProductionSkill, Skill, Upgrade, ZoneId } from '../../src/game/types.ts'
@@ -18,6 +19,11 @@ const ZONE_ORDER: readonly ZoneId[] = ['earth', 'glassreach', 'hollowtide']
 const WORKER_SKILLS: readonly ProductionSkill[] = ['Mining', 'Crafting', 'Woodcutting', 'Farming', 'Synthesis', 'Fishing']
 /** Worn until the discipline's own first weapon exists, so no account fights unarmed. */
 const STARTER_WEAPON = 'scrap-blade'
+/** Policy 7: strongest effective combat value first (level, IVs and trait via budCombatStats), ties by id. */
+export function formationOrder(buds: readonly Bud[]): string[] {
+  const value = (bud: Bud) => { const stats = budCombatStats(bud); return 2 * stats.attack + stats.health }
+  return [...buds].sort((a, b) => value(b) - value(a) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)).map(bud => bud.id)
+}
 export const DISCIPLINES = ['Melee', 'Ranged', 'Resonance'] as const
 export type Discipline = typeof DISCIPLINES[number]
 
@@ -170,10 +176,7 @@ export function journeyActions(view: PlayerView, _memory: JourneyMemory = {}, op
   })
 
   // 5. Remaining Buds fight beside the Tender; the best owned gear is worn.
-  const formation = [...pool].sort((a, b) => {
-    const strength = (bud: Bud) => SPECIES[bud.speciesId].attack + SPECIES[bud.speciesId].health
-    return strength(b) - strength(a)
-  }).slice(0, 5).map(bud => bud.id)
+  const formation = formationOrder(pool).slice(0, 5)
   const formationChanged = JSON.stringify(formation) !== JSON.stringify(view.formation)
   const equips: GameCommand[] = []
   const discipline = chooseDiscipline(view)
