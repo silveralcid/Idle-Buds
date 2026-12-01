@@ -7,7 +7,8 @@ import { buildApp } from '../../server/app.ts'
 import { moderate, reports } from '../../server/moderation.ts'
 import type { WorldCommand, WorldView } from '../../server/world-types.ts'
 import { NODES } from '../../src/data/index.ts'
-import { OFFLINE_CAP_MS, resolveBattle, inventorySlotsUsed, SAVE_VERSION } from '../../src/game/index.ts'
+import { OFFLINE_CAP_MS, publicState, resolveBattle, inventorySlotsUsed, SAVE_VERSION } from '../../src/game/index.ts'
+import { addBud, addEgg } from '../../src/game/breeding.ts'
 import type { AdvanceSummary, BattleResult, BattleTeam, GameCommand, GameState, PlayerView } from '../../src/game/types.ts'
 import { levelForXp, xpForLevel, XP_CURVE_V1 } from '../../src/game/xp-curve.ts'
 import { FIXTURE_PASSWORD, preparedFixture, progressedFixture } from '../../tools/fixtures.ts'
@@ -532,6 +533,7 @@ describe('multiplayer settlements', () => {
     const all = [aState.state, bState.state, sellerState.state]
     const owners = all.filter((state) => state.buds.some((bud) => bud.id === original.id))
     expect(owners).toHaveLength(1)
+    expect([aState, bState].filter((entry) => entry.state.speciesLog[original.speciesId]?.received === 1)).toHaveLength(Number(owners[0] !== sellerState.state))
     expect(owners[0].buds.find((bud) => bud.id === original.id)).toEqual(original)
     expect(owners[0].coins).toBe(900)
     expect(sellerState.state.coins).toBe(1095)
@@ -866,5 +868,51 @@ describe('evergreen clan goals', () => {
     const [listing] = (await world(b)).listings
     await command(b, { type: 'market.fill', listingId: listing.id, quantity: 10 })
     expect((await player(a)).state.coins - before).toBe(900 - 27) // still 3 %, not stacked further
+  })
+})
+
+describe('species discovery record', () => {
+  it('migrates a v3 save, survives selling the only Bud, credits the buyer once, and does not double count a retried hatch', async () => {
+    const genetics = { ivs: { attack: 1, health: 2, gather: 3, craft: 4 }, sex: 'Female', trait: 'Keen' } as const
+    const seller = await register('seller', true)
+    const old = progressedFixture('seller', now)
+    old.stats.gathered = 25
+    old.version = 3
+    old.buds = []
+    old.formation = []
+    addBud(old, 'breakwater', genetics)
+    addEgg(old, 'tinwhisker', genetics, 0, 'wild')
+    Reflect.deleteProperty(old, 'speciesLog')
+    await pool.query('UPDATE players p SET state = $2 FROM accounts a WHERE p.account_id = a.id AND a.username = $1', ['seller', old])
+
+    const migrated = (await player(seller)).state
+    expect(migrated.version).toBe(SAVE_VERSION)
+    expect(migrated.speciesLog).toEqual({
+      // An unhatched wild egg is not a catch, so its species is only recorded once it hatches.
+      breakwater: { caught: 0, hatched: 0, received: 0, firstAt: old.lastAt, migrated: true },
+    })
+    expect({ ...migrated, speciesLog: {}, version: 0, lastAt: 0 }).toEqual({ ...publicState(old), speciesLog: {}, version: 0, lastAt: 0 })
+
+    const hatchId = randomUUID()
+    const hatch = { type: 'hatch', eggId: migrated.eggs[0].id } as const
+    now += 200_000
+    const hatched = await command(seller, hatch, hatchId)
+    expect((await command(seller, hatch, hatchId)).state).toEqual(hatched.state)
+    expect(hatched.state.speciesLog.tinwhisker).toEqual({ caught: 0, hatched: 1, received: 0, firstAt: now })
+
+    const budId = migrated.buds[0].id
+    await command(seller, { type: 'market.list', asset: { kind: 'bud', instanceId: budId }, quantity: 1, unitPrice: 10 })
+    const buyer = await register('buyer', true)
+    const [listing] = (await world(buyer)).listings
+    const fill = { type: 'market.fill', listingId: listing.id, quantity: 1 } as const
+    const fillId = randomUUID()
+    const bought = await command(buyer, fill, fillId)
+    expect(bought.state.speciesLog.breakwater).toEqual({ caught: 0, hatched: 0, received: 1, firstAt: now })
+    expect((await command(buyer, fill, fillId)).state.speciesLog.breakwater.received).toBe(1)
+    expect((await player(buyer)).state.speciesLog.breakwater.received).toBe(1)
+
+    const after = (await player(seller)).state
+    expect(after.buds.some((bud) => bud.speciesId === 'breakwater')).toBe(false)
+    expect(after.speciesLog.breakwater).toEqual(migrated.speciesLog.breakwater)
   })
 })

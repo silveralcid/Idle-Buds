@@ -1,11 +1,12 @@
 import { useState } from 'react'
-import { ABILITIES, AFFINITIES, SPECIES, ZONES } from '../data/index.ts'
+import { ABILITIES, AFFINITIES, PRODUCTION_SKILLS, SPECIES, ZONES } from '../data/index.ts'
 import { activityAssigned, BREEDING_MS, breedingPreview, isBudCommitted } from '../game/breeding.ts'
+import { compareBuds, defaultCompareSkill } from '../game/compare.ts'
 import { budCombatStats } from '../game/battle.ts'
 import { budLevelForXp, budSlotsUsed } from '../game/progression.ts'
 import { MAX_BUDS, MAX_EGGS, TENDER_ID } from '../game/limits.ts'
 import { techniqueRequirements, unmet } from '../game/requirements.ts'
-import type { Bud } from '../game/types.ts'
+import type { Bud, ProductionSkill, SpeciesRecord } from '../game/types.ts'
 import { BudMark, Empty, Modal } from './shared.tsx'
 import { activityName, budName, budOptionLabel, duration, itemName, number, speciesName } from './view-model.ts'
 import type { GamePanelProps } from './shared.tsx'
@@ -21,9 +22,15 @@ export function CollectionPanel(props: GamePanelProps) {
   if (sort === 'level') collection.sort((x, y) => y.xp - x.xp)
   else if (sort === 'name') collection.sort((x, y) => speciesName(x.speciesId).localeCompare(speciesName(y.speciesId)))
   else collection.reverse()
-  const ownedSpecies = new Set(state.buds.map((bud) => bud.speciesId))
+  const ownedCounts = new Map<string, number>()
+  for (const bud of state.buds) ownedCounts.set(bud.speciesId, (ownedCounts.get(bud.speciesId) ?? 0) + 1)
+  const discovered = Object.keys(SPECIES).filter((id) => Object.hasOwn(state.speciesLog, id) || ownedCounts.has(id)).length
+  const [selected, setSelected] = useState<string[]>([])
+  const [comparing, setComparing] = useState(false)
+  const selection = selected.filter((id) => state.buds.some((bud) => bud.id === id))
+  const toggle = (id: string) => setSelected(selection.includes(id) ? selection.filter((entry) => entry !== id) : [...selection, id].slice(-2))
   return <div className="stack">
-    <header className="section-heading"><h1 tabIndex={-1}>Collection</h1><p>{budSlotsUsed(state)}/{MAX_BUDS} spaces · {ownedSpecies.size}/{Object.keys(SPECIES).length} species owned{budSlotsUsed(state) > state.buds.length && ` · ${budSlotsUsed(state) - state.buds.length} reserved in market`}</p></header>
+    <header className="section-heading"><h1 tabIndex={-1}>Collection</h1><p>{budSlotsUsed(state)}/{MAX_BUDS} spaces · {discovered}/{Object.keys(SPECIES).length} species discovered · {ownedCounts.size} owned{budSlotsUsed(state) > state.buds.length && ` · ${budSlotsUsed(state) - state.buds.length} reserved in market (listed Buds appear in Market)`}</p></header>
     <div className="spread">
       <div className="segmented" aria-label="Collection view">
         <button aria-pressed={view === 'owned'} onClick={() => setView('owned')}>My Buds</button>
@@ -36,10 +43,13 @@ export function CollectionPanel(props: GamePanelProps) {
     </div>
     {view === 'owned' ? <>
       {state.buds.length === 0 ? <Empty>Craft a Capture Kit and win an Earth patrol to earn your first Bud. <a href="#combat">Go to Combat</a></Empty> : collection.length === 0 && <Empty>No owned Buds match this affinity.</Empty>}
-      <div className="grid">{collection.map((bud) => <BudCard key={bud.id} bud={bud} {...props} />)}</div>
+      {selection.length > 0 && <output className="surface spread"><span>Compare: {selection.map((id) => budName(state, id)).join(' vs ')}{selection.length < 2 && ' · choose one more Bud'}</span><span className="row"><button className="primary" disabled={selection.length < 2} onClick={() => setComparing(true)}>Compare Buds</button><button onClick={() => setSelected([])}>Clear</button></span></output>}
+      <div className="grid">{collection.map((bud) => <BudCard key={bud.id} bud={bud} compared={selection.includes(bud.id)} toggleCompare={() => toggle(bud.id)} {...props} />)}</div>
+      {comparing && selection.length === 2 && <ComparePanel state={state} aId={selection[0]} bId={selection[1]} close={() => setComparing(false)} />}
     </> : <div className="grid">{fieldGuide.map((species) => <article key={species.id} className="surface stack tight">
       <div className="bud-heading"><BudMark speciesId={species.id} /><div><h2>{species.name}</h2><small>{species.affinity} · Tier {species.tier} · {species.rarity}</small></div></div>
-      <div className="row"><span className={ownedSpecies.has(species.id) ? 'tag live' : 'tag'}>{ownedSpecies.has(species.id) ? 'Owned' : 'Uncollected'}</span><span className="tag">{species.breedingGroup} group</span></div>
+      <div className="row"><span className={ownedCounts.has(species.id) ? 'tag live' : 'tag'}>{ownedCounts.has(species.id) ? `Owned ×${ownedCounts.get(species.id)}` : state.speciesLog[species.id] ? 'Discovered · none owned' : 'Undiscovered'}</span><span className="tag">{species.breedingGroup} group</span></div>
+      {state.speciesLog[species.id] && <small>{recordText(state.speciesLog[species.id])}</small>}
       <p>{species.aptitudes.join(', ')}</p>
       <p><strong>{ABILITIES[species.signature].name}</strong> · {ABILITIES[species.signature].description}</p>
       <p className="muted">{species.ability} technique · {Object.values(ZONES).filter((zone) => Object.hasOwn(zone.encounters, species.id)).map((zone) => zone.name).join(', ')}</p>
@@ -47,7 +57,47 @@ export function CollectionPanel(props: GamePanelProps) {
   </div>
 }
 
-function BudCard({ bud, ...props }: GamePanelProps & { bud: Bud }) {
+function recordText(record: SpeciesRecord) {
+  const counts = ([['Caught', record.caught], ['Hatched', record.hatched], ['Received', record.received]] as const).filter(([, count]) => count > 0).map(([label, count]) => `${label} ${count}`)
+  return [...counts, ...record.migrated ? ['Recorded at the collection update; earlier history unknown'] : []].join(' · ')
+}
+
+const STATUS_TEXT = { formation: 'In formation', working: 'Working', breeding: 'Breeding', protected: 'Protected', free: 'Free' } as const
+const percent = (value: number) => `${Math.round(value * 100)} %`
+
+function ComparePanel({ state, aId, bId, close }: { state: GamePanelProps['state']; aId: string; bId: string; close: () => void }) {
+  const first = state.buds.find((bud) => bud.id === aId)!
+  const second = state.buds.find((bud) => bud.id === bId)!
+  const [skill, setSkill] = useState<ProductionSkill>(defaultCompareSkill(first, second))
+  const result = compareBuds(state, aId, bId, skill)
+  if (!result) return null
+  const { a, b } = result
+  const statusText = (side: typeof a) => side.order ? `Working · ${activityName(side.order)}` : STATUS_TEXT[side.status]
+  const techniqueText = (side: typeof a) => side.learned ? `Learned: ${side.learned}` : `Not learned (species: ${side.technique})`
+  const workText = (side: typeof a) => !side.work.aptitude ? 'No aptitude' : side.work.cycleMs === undefined ? 'Aptitude · no open order' : `Aptitude · ${duration(side.work.cycleMs)} per cycle`
+  const row = (label: string, x: string | number, y: string | number) => <tr key={label}><th scope="row">{label}</th><td>{x}</td><td>{y}</td></tr>
+  return <Modal title="Compare Buds" close={close}><div className="stack compare">
+    <label>Production skill<select value={skill} onChange={(event) => setSkill(event.target.value as ProductionSkill)}>{PRODUCTION_SKILLS.map((entry) => <option key={entry}>{entry}</option>)}</select></label>
+    <table className="compare-table"><thead><tr><th scope="col">Stat</th><th scope="col">A · {speciesName(a.bud.speciesId)}</th><th scope="col">B · {speciesName(b.bud.speciesId)}</th></tr></thead><tbody>
+      {row('Status', statusText(a), statusText(b))}
+      {row('Attack', a.attack, b.attack)}
+      {row('Health', a.health, b.health)}
+      {row('Technique', techniqueText(a), techniqueText(b))}
+      {row('Signature', ABILITIES[a.signature].name, ABILITIES[b.signature].name)}
+      {row(`${skill} work`, workText(a), workText(b))}
+      {row('Sex', a.sex, b.sex)}
+      {row('Trait', a.trait, b.trait)}
+      {row('Breeding group', a.breedingGroup, b.breedingGroup)}
+    </tbody></table>
+    <p className="muted">{result.order ? `${skill} work is compared on ${activityName(result.order)}, the highest-level order you can start now.` : `No ${skill} order is open to you yet${result.workReason ? ` · ${result.workReason}` : ''}`}</p>
+    <p><strong>Breeding</strong> · {result.pair.canBreed ? `These Buds can breed (${speciesName(result.pair.offspringSpeciesId!)}).` : result.pair.reason}</p>
+    <ul className="list">{result.inheritance.map((line) => <li key={line.key}>{line.label}: {percent(line.parent)} {line.a} (A) · {percent(line.parent)} {line.b} (B) · {percent(line.random)} random{line.max === undefined ? '' : ` 0–${line.max}`}</li>)}</ul>
+    <small>With a Brood Tonic each IV share rises to {percent(result.inheritance[0].enhancedParent)} per parent, leaving {percent(result.inheritance[0].enhancedRandom)} random.</small>
+    <div className="row"><button onClick={close}>Close</button></div>
+  </div></Modal>
+}
+
+function BudCard({ bud, compared, toggleCompare, ...props }: GamePanelProps & { bud: Bud; compared: boolean; toggleCompare: () => void }) {
   const { state, disabled, run } = props
   const species = SPECIES[bud.speciesId]
   const trainedLevel = budLevelForXp(bud.xp)
@@ -66,6 +116,7 @@ function BudCard({ bud, ...props }: GamePanelProps & { bud: Bud }) {
   const donorId = donors.some((candidate) => candidate.id === donor) ? donor : donors[0]?.id ?? ''
   return <article className="surface stack" aria-label={`${species.name} ${bud.id}`}>
     <div className="bud-heading"><BudMark speciesId={bud.speciesId} large /><div><h2>{species.name}</h2><small>{species.affinity} · {species.rarity} · {bud.sex}</small></div></div>
+    <div className="row"><button aria-pressed={compared} onClick={toggleCompare}>{compared ? 'Selected to compare' : 'Compare'}</button></div>
     <div className="row"><span className="tag">Lv {trainedLevel}</span><span className="tag">{bud.trait}</span>{bud.protected && <span className="tag live">Protected</span>}{occupied && <span className="tag live">{working ? 'Assigned' : state.formation.includes(bud.id) ? 'In formation' : 'Breeding'}</span>}</div>
     <dl className="stat-line bud-stats"><div><dt>Attack</dt><dd>{stats.attack}</dd></div><div><dt>Health</dt><dd>{stats.health}</dd></div><div><dt>Signature</dt><dd>{ABILITIES[species.signature].name}</dd></div><div><dt>Technique</dt><dd>{species.ability}</dd></div></dl>
     <small>{ABILITIES[species.signature].name} · {ABILITIES[species.signature].description}</small>

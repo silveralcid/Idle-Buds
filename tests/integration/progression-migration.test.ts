@@ -5,7 +5,7 @@ import { buildApp } from '../../server/app.ts'
 import { convertEscrowedBuds } from '../../server/progression-migration.ts'
 import { addBud, rollGenetics } from '../../src/game/breeding.ts'
 import { SPECIES } from '../../src/data/catalog.ts'
-import { budLevelForXp, createPlayer, levelForXp } from '../../src/game/index.ts'
+import { budLevelForXp, createPlayer, levelForXp, SAVE_VERSION } from '../../src/game/index.ts'
 import { eventRandom } from '../../src/game/random.ts'
 import type { PlayerView } from '../../src/game/types.ts'
 import { FIXTURE_PASSWORD } from '../../tools/fixtures.ts'
@@ -40,7 +40,7 @@ async function register(username: string) {
 }
 
 describe('progression save version 3', () => {
-  it('loads a version-2 save through the real API, preserves levels, and writes it back as version 3', async () => {
+  it('loads a version-2 save through the real API, preserves levels, and writes it back as the current version', async () => {
     const cookie = await register('veteran')
     const old = createPlayer('veteran', now, 'old-save')
     old.version = 2
@@ -54,7 +54,7 @@ describe('progression save version 3', () => {
     const response = await app.inject({ method: 'GET', url: '/api/state', headers: { cookie } })
     expect(response.statusCode, response.body).toBe(200)
     const { state, summary } = response.json<{ state: PlayerView; summary: { xp: object; budXp: object } }>()
-    expect(state.version).toBe(3)
+    expect(state.version).toBe(SAVE_VERSION)
     expect(levelForXp(state.xp.Melee)).toBe(30)
     expect(levelForXp(state.xp.Fishing)).toBe(22)
     expect(budLevelForXp(state.buds[0].xp)).toBe(40)
@@ -62,18 +62,18 @@ describe('progression save version 3', () => {
     expect(summary.budXp).toEqual({})
 
     const { rows: [row] } = await pool.query('SELECT state FROM players p JOIN accounts a ON a.id = p.account_id WHERE a.username = $1', ['veteran'])
-    expect(row.state.version).toBe(3)
+    expect(row.state.version).toBe(SAVE_VERSION)
     expect(row.state.xp.Melee).toBe(state.xp.Melee)
     const reload = await app.inject({ method: 'GET', url: '/api/state', headers: { cookie } })
     expect(reload.json<{ state: PlayerView }>().state.xp).toEqual(state.xp)
   })
 
-  it('accepts version 3 and rejects other versions in the database constraint', async () => {
+  it('accepts the current version and rejects other versions in the database constraint', async () => {
     const cookie = await register('constraint')
     expect(cookie).toBeTruthy()
     const state = createPlayer('constraint', now, 'v3')
     await expect(pool.query('UPDATE players SET state = $1 WHERE account_id = (SELECT id FROM accounts WHERE username = $2)', [state, 'constraint'])).resolves.toBeTruthy()
-    await expect(pool.query('UPDATE players SET state = jsonb_set($1::jsonb, \'{version}\', \'4\') WHERE account_id = (SELECT id FROM accounts WHERE username = $2)', [state, 'constraint'])).rejects.toThrow()
+    await expect(pool.query('UPDATE players SET state = jsonb_set($1::jsonb, \'{version}\', \'5\') WHERE account_id = (SELECT id FROM accounts WHERE username = $2)', [state, 'constraint'])).rejects.toThrow()
   })
 
   it('converts an escrowed old-curve Bud once, preserving its level', async () => {
