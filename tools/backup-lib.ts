@@ -32,6 +32,9 @@ export interface Options {
   packageFile?: string
   alive?: (pid: number) => boolean
   keep?: number
+  /** Test seams for fault injection. */
+  rename?: typeof rename
+  verify?: typeof verifyTree
 }
 
 export const KEEP = 10
@@ -135,16 +138,24 @@ export async function migrationNames(migrationsDir: string): Promise<string[]> {
   return entries.filter((name) => /\.(?:cjs|js|mjs|sql|ts)$/.test(name)).sort()
 }
 
+async function assertNotLink(cluster: string) {
+  if ((await lstat(cluster).catch(() => null))?.isSymbolicLink()) {
+    throw new Error(`${cluster} is a symbolic link or junction; refusing to copy or replace it. Point the tool at the real directory.`)
+  }
+}
+
 export async function createBackup(paths: Paths, options: Options = {}): Promise<Manifest> {
   const { cluster, backups } = paths
   if (!await exists(join(cluster, 'data', 'PG_VERSION'))) throw new Error(`No local database found at ${cluster}. Nothing to back up.`)
+  await assertNotLink(cluster)
   await assertStopped(cluster, 'back up', options.alive)
   const now = options.now ?? new Date()
   await mkdir(backups, { recursive: true })
   let id = stamp(now)
   for (let n = 1; await exists(join(backups, id)); n++) id = `${stamp(now)}-${n}`
+  // Unfinished copies from a killed backup are our own temporary data: remove them all.
+  for (const name of await readdir(backups)) if (name.endsWith('.partial')) await rm(join(backups, name), { recursive: true, force: true })
   const partial = join(backups, `${id}.partial`)
-  await rm(partial, { recursive: true, force: true })
   try {
     await mkdir(partial)
     await cp(cluster, join(partial, PAYLOAD), { recursive: true })
@@ -157,8 +168,10 @@ export async function createBackup(paths: Paths, options: Options = {}): Promise
       totalSize: files.reduce((sum, file) => sum + file.size, 0), files,
     }
     await writeFile(join(partial, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`)
+    // A cluster started during the copy would make the copy inconsistent; do not record it.
+    await assertStopped(cluster, 'finish the backup', options.alive)
     await rename(partial, join(backups, id))
-    await applyRetention(backups, options.keep ?? KEEP)
+    await applyRetention(backups, options.keep ?? KEEP, id)
     return manifest
   } catch (error) {
     await rm(partial, { recursive: true, force: true })   // our own unfinished copy only
@@ -167,8 +180,8 @@ export async function createBackup(paths: Paths, options: Options = {}): Promise
 }
 
 /** Removes only regular backups beyond the newest `keep`. Pre-restore sets are never touched. */
-export async function applyRetention(backups: string, keep = KEEP): Promise<string[]> {
-  const old = (await regularIds(backups)).slice(keep)
+export async function applyRetention(backups: string, keep = KEEP, protect?: string): Promise<string[]> {
+  const old = (await regularIds(backups)).slice(keep).filter((id) => id !== protect)
   for (const id of old) await rm(join(backups, id), { recursive: true, force: true })
   return old
 }
@@ -184,27 +197,35 @@ export async function listBackups(backups: string): Promise<BackupInfo[]> {
 export async function restoreBackup(paths: Paths, id: string, options: Options = {}) {
   const { cluster, backups } = paths
   if (!isRegularId(id)) throw new Error(`Invalid backup id "${id}". Run "npm run backup:list".`)
+  await assertNotLink(cluster)
   await assertStopped(cluster, 'restore', options.alive)
   const info = await verifyBackup(backups, id)
   if (!info.manifest || !info.verified) {
     throw new Error(`Backup ${id} failed verification; nothing was changed.\n  ${info.problems.slice(0, 10).join('\n  ')}`)
   }
   const aside = join(backups, `pre-restore-${stamp(options.now ?? new Date())}`)
+  const move = options.rename ?? rename
+  const check = options.verify ?? verifyTree
   let moved = false
   if (await exists(cluster)) {
     if (await exists(aside)) throw new Error(`${aside} already exists; retry in a moment. Nothing was changed.`)
     await mkdir(aside, { recursive: true })
-    await rename(cluster, join(aside, PAYLOAD))
+    await move(cluster, join(aside, PAYLOAD))
     moved = true
   }
   try {
     await cp(join(backups, id, PAYLOAD), cluster, { recursive: true })
-    const problems = await verifyTree(cluster, info.manifest.files)
+    const problems = await check(cluster, info.manifest.files)
     if (problems.length) throw new Error(`Restored files do not match the manifest: ${problems.slice(0, 5).join('; ')}`)
   } catch (error) {
     // Put the original back; only the incomplete copy we just made is removed.
     await rm(cluster, { recursive: true, force: true })
-    if (moved) await rename(join(aside, PAYLOAD), cluster)
+    if (moved) {
+      try { await move(join(aside, PAYLOAD), cluster) }
+      catch (rollback) {
+        throw new Error(`Restore failed AND the original data could not be moved back (${(rollback as Error).message}). Your previous world is safe in ${join(aside, PAYLOAD)}. Do NOT run "npm run play" until that folder is moved back to ${cluster}.`, { cause: error })
+      }
+    }
     throw new Error(`Restore failed and the original data was put back: ${(error as Error).message}`, { cause: error })
   }
   return { id, preRestore: moved ? aside : null }
@@ -223,7 +244,9 @@ export async function autoBackup(paths: Paths, options: Options & { log?: (messa
     const manifest = newest ? await readManifest(paths.backups, newest).catch(() => null) : null
     const migrations = await migrationNames(options.migrationsDir ?? 'migrations')
     const pending = !!manifest && migrations.some((name) => !manifest.migrations.includes(name))
-    const stale = !manifest || now.getTime() - Date.parse(manifest.createdAt) > AUTO_MAX_AGE_MS
+    const age = manifest ? now.getTime() - Date.parse(manifest.createdAt) : Infinity
+    // A future (or unparsable) timestamp cannot be trusted, so it counts as stale.
+    const stale = !(age >= 0 && age <= AUTO_MAX_AGE_MS)
     if (!pending && !stale) return 'fresh'
     if ((await clusterRunning(paths.cluster, options.alive)).running) { log('Automatic backup skipped: the local database is already running.'); return 'running'
     }
@@ -234,4 +257,21 @@ export async function autoBackup(paths: Paths, options: Options & { log?: (messa
     log(`WARNING: automatic backup failed; continuing without it. ${(error as Error).message}`)
     return 'failed'
   }
+}
+
+/** Automatic backup applies to the owned local world only: not fixtures, not an external database. */
+export const wantsAutoBackup = ({ fixtures, databaseUrl }: { fixtures: boolean, databaseUrl?: string }) => !fixtures && !databaseUrl
+
+/**
+ * A failed restore rollback leaves no cluster but a pre-restore folder. Starting play then would
+ * silently create an empty world, so refuse until the owner moves the folder back.
+ */
+export async function assertNoInterruptedRestore(paths: Paths) {
+  if (await exists(join(paths.cluster, 'data', 'PG_VERSION'))) return
+  const asides = (await readdir(paths.backups).catch(() => [] as string[])).filter((name) => name.startsWith('pre-restore-')).sort()
+  const newest = asides.at(-1)
+  if (!newest || !await exists(join(paths.backups, newest, PAYLOAD))) return
+  const latest = (await regularIds(paths.backups))[0]
+  if (latest && newest.slice('pre-restore-'.length) < latest) return
+  throw new Error(`${paths.cluster} is missing but ${join(paths.backups, newest, PAYLOAD)} holds a world moved aside by a restore. Move it back to ${paths.cluster} (or restore a backup) before running play; otherwise an empty world would be created.`)
 }
