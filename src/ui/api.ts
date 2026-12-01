@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { AdvanceSummary, GameCommand, PlayerView } from '../game/types.ts'
 import type { WorldCommand, WorldView } from '../../server/world-types.ts'
+import type { FeedbackInput } from '../../server/feedback-types.ts'
+import { noteGameTime, recordCommand } from './feedback-capture.ts'
 
 export type Command = GameCommand | WorldCommand
 export type RunCommand = (command: Command) => Promise<boolean>
@@ -61,6 +63,25 @@ function messageFrom(error: unknown) {
   return error instanceof RequestError ? error.message : 'Could not reach the outpost. Try again in a moment.'
 }
 
+/** Account self-service call: resolves to the server's message, or throws an Error with a readable one. */
+export async function accountAction(path: string, body: Record<string, string>): Promise<string> {
+  try {
+    return (await request<{ message: string }>(`account/${path}`, { body })).message
+  } catch (error) {
+    throw new Error(messageFrom(error))
+  }
+}
+
+/** Sends one report. Returns a player-readable message instead of throwing. */
+export async function submitFeedback(report: FeedbackInput): Promise<{ ok: boolean; message: string }> {
+  try {
+    const reply = await request<{ message: string }>('feedback', { body: report })
+    return { ok: true, message: reply.message }
+  } catch (error) {
+    return { ok: false, message: messageFrom(error) }
+  }
+}
+
 export function useGame() {
   const [state, setState] = useState<PlayerView | null>(null)
   const [world, setWorld] = useState<WorldView | null>(null)
@@ -88,6 +109,7 @@ export function useGame() {
     signedIn.current = true
     if (reply.state.lastAt >= lastServerAt.current) {
       lastServerAt.current = reply.state.lastAt
+      noteGameTime(reply.state.lastAt)
       lastResponseAt.current = performance.now()
       setState(reply.state)
     }
@@ -205,9 +227,12 @@ export function useGame() {
         pending.current = null
         setRetry(null)
       })
+      recordCommand(command.command.type, 'accepted')
       void refresh()
       return true
     } catch (error) {
+      const rejected = error instanceof RequestError && error.status >= 400 && error.status < 500
+      recordCommand(command.command.type, rejected ? 'rejected' : 'unconfirmed')
       if (error instanceof RequestError && error.status >= 400 && error.status < 500) {
         pending.current = null
         setRetry(null)
@@ -247,7 +272,7 @@ export function useGame() {
 
   return {
     state, world, summary, ready, connected, worldUnavailable, busy, retry, notice, lastResponseAt,
-    authenticate, command, logOut,
+    authenticate, command, logOut, endSession: clear,
     retryCommand: () => { if (pending.current) void send(pending.current) },
     dismissSummary: () => setSummary(null),
     dismissNotice: () => setNotice(null),

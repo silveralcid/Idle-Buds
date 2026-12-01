@@ -47,16 +47,19 @@ try {
   if (only !== 'browser') await run(['node_modules/vitest/vitest.mjs', 'run', ...(only === 'integration' ? (filters.length ? filters.map((name) => `tests/integration/${name}`) : ['tests/integration']) : filters)])
   if (!only || only === 'browser') {
     await run(['node_modules/typescript/bin/tsc', '-b'])
-    await run(['node_modules/vite/bin/vite.js', 'build'], { NODE_ENV: 'production', VITE_IDLE_BUDS_TEST_HOOKS: '1' })
+    // The flagged bundle goes to dist-test/ so a normal dist/ never contains the test hook.
+    await run(['node_modules/vite/bin/vite.js', 'build', '--outDir', 'dist-test', '--emptyOutDir'], { NODE_ENV: 'production', VITE_IDLE_BUDS_TEST_HOOKS: '1' })
+    // Every spec signs in from 127.0.0.1; the production 10/minute credential limit is covered by integration tests.
+    const browserEnvironment = { IDLE_BUDS_TEST_BUNDLE: '1', IDLE_BUDS_TEST_CREDENTIAL_LIMIT: '600' }
     const second = await localDatabase({ temporary: true })
     try {
       assertTestDatabase(second.url)
       await migrate(second.url)
       await runConcurrently([
         { name: 'desktop', args: ['tests/e2e/playwright.mjs', 'test', '--project=desktop', ...filters],
-          environment: { PLAYWRIGHT_OUTPUT_DIR: '.repo-local/playwright-results/desktop' } },
+          environment: { ...browserEnvironment, PLAYWRIGHT_OUTPUT_DIR: '.repo-local/playwright-results/desktop' } },
         { name: 'narrow', args: ['tests/e2e/playwright.mjs', 'test', '--project=narrow', ...filters],
-          environment: { DATABASE_URL: second.url, PORT: '4174', ALLOWED_ORIGIN: 'http://127.0.0.1:4174',
+          environment: { ...browserEnvironment, DATABASE_URL: second.url, PORT: '4174', ALLOWED_ORIGIN: 'http://127.0.0.1:4174',
             PLAYWRIGHT_OUTPUT_DIR: '.repo-local/playwright-results/narrow' } },
       ])
     } finally { await second.stop() }

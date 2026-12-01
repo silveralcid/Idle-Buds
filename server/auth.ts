@@ -5,6 +5,7 @@ import type { PoolClient } from 'pg'
 import { createPlayer } from '../src/game/index.ts'
 import { object, USERNAME } from './commands.ts'
 import { requireRule } from './errors.ts'
+import { DELETED_PREFIX } from '../src/account-contract.ts'
 
 export const COOKIE_NAME = 'idle_buds_session'
 const SESSION_SECONDS = 14 * 24 * 60 * 60
@@ -15,10 +16,15 @@ interface Account {
   username: string
 }
 
-const hash = (value: string) => createHash('sha256').update(value).digest('hex')
-const tokenHash = (request: FastifyRequest) => {
+export const hash = (value: string) => createHash('sha256').update(value).digest('hex')
+export const tokenHash = (request: FastifyRequest) => {
   const token = request.cookies[COOKIE_NAME]
   return token && /^[0-9A-Za-z_-]{43}$/.test(token) ? hash(token) : null
+}
+
+export function requirePasswordRules(password: string) {
+  requireRule([...password].length >= 12 && Buffer.byteLength(password) <= 72 && !password.includes('\0'),
+    'Use a password with at least 12 characters and at most 72 UTF-8 bytes.', 400)
 }
 
 export function credentials(body: unknown) {
@@ -27,8 +33,7 @@ export function credentials(body: unknown) {
   const username = values.username.trim().toLowerCase()
   const password = values.password
   requireRule(USERNAME.test(username), 'Use 3–24 letters, numbers or underscores for your username.', 400)
-  requireRule([...password].length >= 12 && Buffer.byteLength(password) <= 72 && !password.includes('\0'),
-    'Use a password with at least 12 characters and at most 72 UTF-8 bytes.', 400)
+  requirePasswordRules(password)
   requireRule(values.invite === undefined || (typeof values.invite === 'string' && values.invite.length <= 256),
     'Enter a valid invite.', 400)
   return { username, password, invite: values.invite }
@@ -41,6 +46,8 @@ export function validateInvite(requiredCode: string | undefined, suppliedCode: s
 }
 
 export async function registerAccount(db: PoolClient, username: string, passwordHash: string, now: number): Promise<Account> {
+  // Reserved only for new accounts; an existing deleted_* account can still sign in.
+  requireRule(!username.startsWith(DELETED_PREFIX), 'That username is reserved.', 400)
   const { rows: [account] } = await db.query<Account>(
     'INSERT INTO accounts (id, username, password_hash) VALUES ($1,$2,$3) ON CONFLICT (username) DO NOTHING RETURNING id, username',
     [randomUUID(), username, passwordHash],
@@ -55,7 +62,7 @@ export async function authenticate(
   db: PoolClient, user: { username: string; password: string }, dummyHash: string,
 ): Promise<Account> {
   const { rows: [account] } = await db.query<Account & { password_hash: string }>(
-    'SELECT id, username, password_hash FROM accounts WHERE username = $1 AND banned_at IS NULL FOR SHARE', [user.username],
+    'SELECT id, username, password_hash FROM accounts WHERE username = $1 AND banned_at IS NULL AND deleted_at IS NULL FOR SHARE', [user.username],
   )
   const valid = await bcrypt.compare(user.password, account?.password_hash ?? dummyHash)
   requireRule(account && valid, 'Username or password is incorrect.', 401)

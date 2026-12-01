@@ -12,6 +12,7 @@ import { activityAssigned } from '../game/breeding.ts'
 import { defaultPreferences, groupLabels, move } from './preferences.ts'
 import type { NavigationGroup, Preferences } from './preferences.ts'
 import { Modal } from './shared.tsx'
+import { AccountSettings } from './account.tsx'
 import type { GamePanelProps } from './shared.tsx'
 
 const skillIcons: Record<ProductionSkill, string> = {
@@ -135,9 +136,9 @@ export function WorkGlance({ state }: { state: PlayerView }) {
   return <><span className={`status-led ${blocked ? 'waiting' : tender || buds ? 'working' : ''}`} aria-hidden="true" /><span className="work-glance-label">{tender ? activityName(tender.order) : 'Idle'}</span><span className="work-bud-count">{buds} <span className="toolbar-label">Buds</span></span></>
 }
 
-export function GameMenu({ state, connected, busy, close, settings, logOut, guide, toggleGuide }: {
+export function GameMenu({ state, connected, busy, close, settings, logOut, report, guide, toggleGuide }: {
   state: PlayerView; connected: boolean; busy: boolean; close: () => void; settings: () => void
-  logOut: () => Promise<void>; guide: boolean; toggleGuide: () => void
+  logOut: () => Promise<void>; report: (kind: 'bug' | 'feedback') => void; guide: boolean; toggleGuide: () => void
 }) {
   return <Modal title="Menu" close={close}>
     <div className="game-menu stack">
@@ -145,8 +146,8 @@ export function GameMenu({ state, connected, busy, close, settings, logOut, guid
       <button onClick={toggleGuide}>{guide ? 'Hide onboarding' : 'Show onboarding'}</button>
       <button onClick={settings}>Settings</button>
       <div className="menu-divider">Feedback</div>
-      <button disabled title="Not available yet">Report a bug <small>Coming later</small></button>
-      <button disabled title="Not available yet">Submit feedback <small>Coming later</small></button>
+      <button onClick={() => report('bug')}>Report a bug</button>
+      <button onClick={() => report('feedback')}>Submit feedback</button>
       <div className="menu-divider">Account</div>
       <output className="save-status"><span className={`status-led ${connected ? 'working' : 'waiting'}`} aria-hidden="true" /><span><strong>{connected ? 'Saved to server' : 'Connection interrupted'}</strong><small>Last confirmed: <time dateTime={new Date(state.lastAt).toISOString()}>{new Date(state.lastAt).toLocaleTimeString()}</time></small></span></output>
       <button className="danger" disabled={busy} onClick={() => void logOut()}>Sign out</button>
@@ -154,8 +155,8 @@ export function GameMenu({ state, connected, busy, close, settings, logOut, guid
   </Modal>
 }
 
-export function Settings({ preferences, update, stored, controller, arrange, close }: {
-  preferences: Preferences; update: (change: Partial<Preferences>) => void; stored: boolean; controller: boolean
+export function Settings({ endSession, preferences, update, stored, controller, arrange, close }: {
+  endSession: () => void; preferences: Preferences; update: (change: Partial<Preferences>) => void; stored: boolean; controller: boolean
   arrange: () => void; close: () => void
 }) {
   return <Modal title="Settings" close={close}><div className="stack">
@@ -165,6 +166,7 @@ export function Settings({ preferences, update, stored, controller, arrange, clo
     <button onClick={() => update(defaultPreferences())}>Reset interface preferences</button>
     <section className="surface subtle stack tight"><h3>Controls</h3><p>Arrow keys or D-pad move focus. Enter / A selects. Escape / B goes back. Start opens the menu.</p><small>For selectors: A enters, D-pad changes, A confirms.</small><small>{controller ? 'Controller connected' : 'Connect a controller and press a button to begin.'}</small></section>
     {!stored && <p className="attention">This browser cannot store preferences. They will reset when this tab closes.</p>}
+    <AccountSettings endSession={endSession} />
     <small>Interface preferences apply to this account in this browser. Game progress saves automatically to the server.</small>
     <small><a href={new URL('../assets/font-licenses.txt', import.meta.url).href} target="_blank" rel="noreferrer">Font licenses</a></small>
     <button onClick={close}>Back</button>

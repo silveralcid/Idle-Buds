@@ -14,7 +14,9 @@ import {
 import { decodeCommand, isWorldCommand, object } from './commands.ts'
 import { lockRawPlayer, reconcilePlayer, savePlayer, transaction } from './db.ts'
 import { ApiError, requireRule } from './errors.ts'
+import { decodeFeedback, storeFeedback } from './feedback.ts'
 import { isPrivateIPv4, LOOPBACK } from './lan.ts'
+import { registerAccountRoutes } from './account.ts'
 import { applyWorldCommand, lockWorld, worldView } from './world.ts'
 
 interface AppOptions {
@@ -26,8 +28,13 @@ interface AppOptions {
   lan?: boolean
   distRoot?: string
   logger?: boolean
-  /** Read and write requests per minute per client (default 240). Only the synthetic world experiment raises it; credential limits never change. */
+  /** Read and write requests per minute per client (default 240). Only the synthetic world experiment raises it. */
   requestLimit?: number
+  /**
+   * Register and login attempts per minute per client (default 10). Only the disposable browser-test server raises it,
+   * against the `idle_buds_test` database: every spec signs in from one loopback address. Production never sets it.
+   */
+  credentialLimit?: number
 }
 
 interface StateResponse {
@@ -108,6 +115,11 @@ export async function buildApp(options: AppOptions) {
       void reply.code(error.statusCode).send({ message: error.message })
       return
     }
+    // A lock-order deadlock rolled this request back; nothing was applied, so the client can simply retry.
+    if ((error as { code?: string }).code === '40P01') {
+      void reply.code(409).send({ message: 'Busy, try again.' })
+      return
+    }
     const statusCode = (error as { statusCode?: number }).statusCode
     if (statusCode && statusCode >= 400 && statusCode < 500) {
       const message = statusCode === 429 ? 'Too many requests. Try again in a moment.' : 'Invalid request.'
@@ -119,7 +131,7 @@ export async function buildApp(options: AppOptions) {
     void reply.code(500).send({ message: 'The server could not complete this request.' })
   })
 
-  const authLimit = { config: { rateLimit: { max: 10, timeWindow: '1 minute', groupId: 'credentials' } } }
+  const authLimit = { config: { rateLimit: { max: options.credentialLimit ?? 10, timeWindow: '1 minute', groupId: 'credentials' } } }
   const requestLimit = options.requestLimit ?? 240
   const readLimit = { config: { rateLimit: { max: requestLimit, timeWindow: '1 minute' } } }
   const writeLimit = { config: { rateLimit: { max: requestLimit, timeWindow: '1 minute' } } }
@@ -154,6 +166,11 @@ export async function buildApp(options: AppOptions) {
     reply.clearCookie(COOKIE_NAME, { path: '/', httpOnly: true, sameSite: 'strict', secure: secureCookies })
     return { message: 'Signed out.' }
   })
+
+  // Account actions re-check the password but get their own bucket, so they never spend sign-in attempts:
+  // every browser on one LAN address shares the credentials bucket.
+  const accountLimit = { config: { rateLimit: { max: 10, timeWindow: '1 minute', groupId: 'account' } } }
+  registerAccountRoutes(app, { pool, clock, secureCookies, credentialLimit: accountLimit, readLimit })
 
   app.get('/api/health', readLimit, async () => {
     await pool.query('SELECT 1')
@@ -218,6 +235,12 @@ export async function buildApp(options: AppOptions) {
       return { fingerprint, status_code: statusCode, response }
     })
     return reply.code(result.status_code).send(result.response)
+  })
+
+  app.post('/api/feedback', { ...writeLimit, bodyLimit: 32_768 }, async (request, reply) => {
+    const input = decodeFeedback(request.body)
+    const id = await transaction(pool, async (db) => storeFeedback(db, await sessionAccount(db, request), input))
+    return reply.code(201).send({ id, message: 'Thanks. Your report was saved.' })
   })
 
   if (distRoot) await app.register(staticFiles, { root: distRoot, index: ['index.html'] })

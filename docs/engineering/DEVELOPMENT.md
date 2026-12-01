@@ -53,6 +53,18 @@ Copy `.env.example` to ignored `.env` only when configuration is needed. Set `DA
 
 For UI hot reload use two terminals: `npm run dev:server` and `npm run dev`. The Vite origin is `http://127.0.0.1:5173`, proxied to Fastify on port 3000. Set `ALLOWED_ORIGIN` to the actual browser origin if customizing it. Default local origins include both standard ports. Every `VITE_*` variable is public: secrets belong only in server environment configuration. Outside the explicit trusted LAN launcher, nonloopback binding requires a private invite and HTTPS origin; this does not itself authorize deployment.
 
+## Backup and restore
+
+Local worlds live in `.repo-local/postgres`. These commands copy that directory cold, so the server must be stopped (Ctrl+C, wait for "Shutdown complete."). They refuse to run while its PostgreSQL process is alive.
+
+```sh
+npm run backup            # copy to .repo-local/backups/<UTC timestamp>/ with manifest.json (size + SHA-256 per file)
+npm run backup:list       # id, time, size and checksum verification status
+npm run restore -- <id>   # verify, move current data to .repo-local/backups/pre-restore-<timestamp>/, copy the backup in
+```
+
+The newest 10 regular backups are kept. Restore never deletes: the previous data is moved to a `pre-restore-*` folder that is never pruned (delete it yourself once satisfied). A backup that fails checksum verification is rejected before anything moves. `npm run play` takes an automatic backup first when the migration set changed since the newest backup or that backup is over 24 hours old; if it cannot (for example the database is still running) it prints a warning and starts anyway. `playtest`, tests and an external `DATABASE_URL` are not backed up.
+
 ## Verification
 
 ```sh
@@ -71,7 +83,7 @@ npm audit --audit-level=high
 
 `npm test` creates a disposable real PostgreSQL cluster, applies migrations, runs Vitest rule/database tests, builds production output and drives that output through Fastify with Playwright at desktop and narrow mobile viewports. It closes/removes its owned database afterward. To use an existing test service, explicitly provide a loopback `DATABASE_URL` named exactly `idle_buds_test`; its test data is disposable. `npm run test:unit`, `npm run test:integration` and `npm run test:browser` select narrower checks. The browser install uses ignored `.repo-local/browsers`; `PLAYWRIGHT_EXECUTABLE_PATH` may select an existing compatible Chromium. Record that environment in test evidence. On a host with no private IPv4 interface, `IDLE_BUDS_LAN_BROWSER_BLOCKED=<reason>` explicitly reports the LAN browser case as blocked instead of failing; run it on a LAN-capable host before relying on LAN behavior.
 
-`test:restore` creates a fresh disposable cluster, seeds three accounts, stops PostgreSQL, makes a cold filesystem backup, removes the original temporary data directory, restores the backup, restarts and verifies complete player states and migration history. This proves the local cold-restore procedure, not production online backups or cross-host failover.
+`test:restore` creates a fresh disposable cluster, seeds three accounts and exercises the shipped backup tool on it: refusal while running, backup, a data change, corruption detection, restore (current data kept aside) and verification of complete player states and migration history. This proves the local cold-restore procedure, not production online backups or cross-host failover. Unit tests for manifests, retention, pid liveness and the automatic trigger are in `tests/unit/backup.test.ts`.
 
 `experiments` runs fixed-budget seeded onboarding, equal-strength paired combat styles, offline boundaries, inheritance, current 24-hour independent-Bud production scenarios and 100 synthetic ranked formations using the same rules as the server. The production section uses the shared lab’s five-seed daily/frequent/paused variants, with unlimited item stacks and automatic blocked-work recovery. Full aggregate outcomes go to ignored `.repo-local/experiments.json`; production runs also retain their individual lab artifacts. The fixed aggregate filename is retained for compatibility.
 
@@ -100,4 +112,4 @@ python3 tools/repo.py verify run --name lint --name typecheck --name build --nam
 
 `npm run build` produces the browser `dist/`; server source executes through Node 24's native erasable TypeScript support. Publish neither repository root nor private `.repo-local` contents. Locked package licenses and original content provenance are recorded in the implementation report. `publicDir` stays disabled; reference boards and donor code do not enter runtime. Source version `0.1.0-dev.1` denotes an unreleased candidate.
 
-Keep future save changes behind explicit migrations and content/rules versions. Upgrade with the server stopped: the launcher applies database migrations before serving, save version 3 converts market-escrowed Buds once at that step, and save version 4 adds the species discovery log (migration 005 widens the saved-version check; each save seeds a zero-count record per owned species on its next load, and history before the upgrade, including Buds listed on the market, is unknown), so an older server must not keep writing to the same database. Back up a local database only after clean shutdown or with normal PostgreSQL backup tooling. Never reset real accounts to resolve a migration problem. The [experience report](../evidence/experience-mvp-2026-11-26.md) owns the latest verification and unfinished acceptance; the [original implementation report](../evidence/mvp-implementation-2026-11-26.md) retains the baseline and the [Miyu handoff](../project/MIYU-HANDOFF.md) owns next actions.
+Keep future save changes behind explicit migrations and content/rules versions. Upgrade with the server stopped: the launcher applies database migrations before serving, save version 3 converts market-escrowed Buds once at that step, and save version 4 adds the species discovery log (migration 005 widens the saved-version check; each save seeds a zero-count record per owned species on its next load, and history before the upgrade, including Buds listed on the market, is unknown), so an older server must not keep writing to the same database. `npm run play` backs up the local world automatically before pending migrations and at least daily (see [Backup and restore](#backup-and-restore)). Never reset real accounts to resolve a migration problem. The [experience report](../evidence/experience-mvp-2026-11-26.md) owns the latest verification and unfinished acceptance; the [original implementation report](../evidence/mvp-implementation-2026-11-26.md) retains the baseline and the [Miyu handoff](../project/MIYU-HANDOFF.md) owns next actions.
