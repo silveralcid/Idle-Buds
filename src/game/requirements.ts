@@ -170,3 +170,17 @@ export function presetRequirements(state: PlayerView, slot: number): Requirement
     preset(leaving - entering <= 0 || inventorySlotsUsed(state) + leaving - entering <= inventoryCapacity(state), 'Free an inventory slot', UNEQUIP_STORAGE_MESSAGE),
   ]
 }
+
+export const RANKED_UNLOCK_MESSAGE = 'Catch a wild Bud and win three encounters to unlock ranked play.'
+
+/**
+ * Ranked access, in command order: a capture, three encounter wins, then a Bud in the formation.
+ * The first two unlock the Ranked panel; the formation requirement gates publishing and matching.
+ */
+export function rankedRequirements(state: PlayerView): Requirement[] {
+  return [
+    { kind: 'catch', met: state.stats.catches >= 1, label: 'Catch a wild Bud', message: RANKED_UNLOCK_MESSAGE, amount: 1, current: Math.min(1, state.stats.catches) },
+    { kind: 'wins', met: state.stats.wins >= 3, label: 'Win 3 encounters', message: RANKED_UNLOCK_MESSAGE, amount: 3, current: Math.min(3, state.stats.wins) },
+    { kind: 'limit', met: state.formation.length >= 1, label: 'Add a Bud to your formation', message: 'Add at least one Bud to your formation for ranked play.' },
+  ]
+}

@@ -1,11 +1,16 @@
 import { randomBytes, randomInt, randomUUID } from 'node:crypto'
 import type { PoolClient } from 'pg'
 import { buildFormation, resolveBattle, RULES_VERSION } from '../src/game/index.ts'
+import { RuleError } from '../src/game/limits.ts'
+import { noOpponentReason } from '../src/game/ranked.ts'
+import type { RankedAvailability } from '../src/game/ranked.ts'
+import { rankedRequirements, requireMet, unmet } from '../src/game/requirements.ts'
 import type { BattleResult, BattleTeam, GameState } from '../src/game/types.ts'
 import { requireRule } from './errors.ts'
 import type { WorldCommand, WorldView } from './world-types.ts'
 
-export const canRank = (state: GameState) => state.stats.catches > 0 && state.stats.wins >= 3
+/** Unlock only: a capture and three wins. The formation requirement is checked when publishing or matching. */
+export const canRank = (state: GameState) => !unmet(rankedRequirements(state).slice(0, 2))
 
 const RATING_BAND = 200
 const MIN_RATING = 100
@@ -33,13 +38,58 @@ function eloChange(attacker: number, defender: number, winner: BattleResult['win
   return Math.min(maxGain, Math.max(-maxLoss, change))
 }
 
+/** The viewer's lineup as ranked matching sees it. */
+interface Lineup { playerId: string; rating: number; progression: number; strength: number }
+
+/**
+ * Every defense an attacker could face and every reason one is skipped, as SQL over parameters $1-$8
+ * (see candidateParams). The match and the view both read these, so they cannot disagree. Banned owners and
+ * defenses from older rules versions are not candidates at all.
+ */
+const CANDIDATES = `FROM pvp_defenses d JOIN players p ON p.account_id = d.account_id JOIN accounts a ON a.id = d.account_id
+  WHERE d.account_id <> $1 AND a.banned_at IS NULL AND d.rules_version = $2`
+const MET_AT = `(SELECT max(m.played_at) FROM pvp_matches m WHERE m.played_at > $8 AND
+  ((m.attacker_id = $1 AND m.defender_id = d.account_id) OR (m.defender_id = $1 AND m.attacker_id = d.account_id)))`
+const SKIPPED = {
+  progression: 'd.progression <> $3',
+  strength: 'd.strength NOT BETWEEN $4 AND $5',
+  rating: 'p.rating NOT BETWEEN $6 AND $7',
+  blocked: `EXISTS (SELECT 1 FROM social_controls s WHERE s.kind = 'block' AND
+    ((s.account_id = $1 AND s.target_id = d.account_id) OR (s.target_id = $1 AND s.account_id = d.account_id)))`,
+  recent: `${MET_AT} IS NOT NULL`,
+} as const
+type Skip = keyof typeof SKIPPED
+const SKIP_ORDER = Object.keys(SKIPPED) as Skip[]
+const ELIGIBLE = SKIP_ORDER.map((key) => `NOT (${SKIPPED[key]})`).join(' AND ')
+/** A defense counted under its first reason only, in SKIP_ORDER. */
+const firstSkip = (key: Skip) => [SKIPPED[key], ...SKIP_ORDER.slice(0, SKIP_ORDER.indexOf(key)).map((earlier) => `NOT (${SKIPPED[earlier]})`)].join(' AND ')
+
+const candidateParams = (who: Lineup, now: number) => [
+  who.playerId, RULES_VERSION, who.progression, Math.ceil(who.strength * 0.65), Math.floor(who.strength / 0.65),
+  who.rating - RATING_BAND, who.rating + RATING_BAND, new Date(now - OPPONENT_INTERVAL_MS),
+]
+
+async function rankedAvailability(db: PoolClient, who: Lineup, now: number): Promise<RankedAvailability> {
+  const { rows: [row] } = await db.query<Record<Skip | 'published' | 'eligible', number> & { next_met: Date | null }>(
+    `SELECT count(*)::int AS published, count(*) FILTER (WHERE ${ELIGIBLE})::int AS eligible,
+        ${SKIP_ORDER.map((key) => `count(*) FILTER (WHERE ${firstSkip(key)})::int AS ${key}`).join(', ')},
+        min(CASE WHEN ${firstSkip('recent')} THEN ${MET_AT} END) AS next_met
+      ${CANDIDATES}`,
+    candidateParams(who, now),
+  )
+  return {
+    eligible: row.eligible, published: row.published,
+    excluded: { progression: row.progression, strength: row.strength, rating: row.rating, blocked: row.blocked, recent: row.recent },
+    ...row.next_met && { nextAt: row.next_met.getTime() + OPPONENT_INTERVAL_MS },
+  }
+}
+
 export async function pvpCommand(
   db: PoolClient, playerId: string, state: GameState,
   command: Extract<WorldCommand, { type: 'pvp.publish' | 'pvp.match' }>, now: number,
 ): Promise<string> {
-  requireRule(canRank(state), 'Catch a wild Bud and win three encounters to unlock ranked play.')
+  requireMet(rankedRequirements(state))
   const team = buildFormation(state)
-  requireRule(team.buds.length > 0, 'Add at least one Bud to your formation for ranked play.')
   const strength = teamStrength(team)
   const progression = state.unlockedZones.length
   if (command.type === 'pvp.publish') {
@@ -59,24 +109,15 @@ export async function pvpCommand(
   )
   requireRule(!recent, 'Wait 30 seconds between ranked challenges.', 429)
   const { rows: [rank] } = await db.query<RatedPlayer>('SELECT rating, ranked_wins FROM players WHERE account_id = $1', [playerId])
+  const who: Lineup = { playerId, rating: rank.rating, progression, strength }
   const { rows: candidates } = await db.query<RatedPlayer & { id: string; username: string; team: BattleTeam }>(
     `SELECT d.account_id AS id, d.team, a.username, p.rating, p.ranked_wins
-      FROM pvp_defenses d JOIN players p ON p.account_id = d.account_id JOIN accounts a ON a.id = d.account_id
-      WHERE d.account_id <> $1 AND a.banned_at IS NULL AND d.rules_version = $2 AND d.progression = $3
-        AND d.strength BETWEEN $4 AND $5 AND p.rating BETWEEN $6 AND $7
-        AND NOT EXISTS (
-          SELECT 1 FROM pvp_matches m WHERE m.played_at > $8 AND
-            ((m.attacker_id = $1 AND m.defender_id = d.account_id) OR (m.defender_id = $1 AND m.attacker_id = d.account_id))
-        )
-        AND NOT EXISTS (
-          SELECT 1 FROM social_controls s WHERE s.kind = 'block' AND
-            ((s.account_id = $1 AND s.target_id = d.account_id) OR (s.target_id = $1 AND s.account_id = d.account_id))
-        )
+      ${CANDIDATES} AND ${ELIGIBLE}
       ORDER BY abs(p.rating - $9), d.account_id LIMIT 12 FOR SHARE OF a`,
-    [playerId, RULES_VERSION, progression, Math.ceil(strength * 0.65), Math.floor(strength / 0.65),
-      rank.rating - RATING_BAND, rank.rating + RATING_BAND, new Date(now - OPPONENT_INTERVAL_MS), rank.rating],
+    [...candidateParams(who, now), rank.rating],
   )
-  requireRule(candidates.length > 0, 'No eligible ranked defense is available right now.')
+  // Same predicates as the view: a race that empties the pool refuses with the reason the view would give.
+  if (candidates.length === 0) requireRule(false, noOpponentReason(await rankedAvailability(db, who, now), now))
   const opponent = candidates[randomInt(candidates.length)]
   const seed = randomBytes(24).toString('hex')
   const result = resolveBattle(team, opponent.team, seed)
@@ -111,12 +152,22 @@ interface HistoryRow {
   defender_team: BattleTeam
 }
 
-export async function pvpView(db: PoolClient, playerId: string): Promise<WorldView['ranked']> {
-  const { rows: [rank] } = await db.query<RatedPlayer & { published: boolean }>(
-    `SELECT p.rating, p.ranked_wins, d.account_id IS NOT NULL AS published FROM players p
-      LEFT JOIN pvp_defenses d ON d.account_id = p.account_id AND d.rules_version = $2 WHERE p.account_id = $1`,
-    [playerId, RULES_VERSION],
+export async function pvpView(db: PoolClient, playerId: string, state: GameState, now: number): Promise<WorldView['ranked']> {
+  const { rows: [rank] } = await db.query<RatedPlayer>('SELECT rating, ranked_wins FROM players WHERE account_id = $1', [playerId])
+  const { rows: [own] } = await db.query<{ rules_version: number; published_at: Date; strength: number; progression: number }>(
+    'SELECT rules_version, published_at, strength, progression FROM pvp_defenses WHERE account_id = $1', [playerId],
   )
+  let availability: RankedAvailability | null = null
+  if (!unmet(rankedRequirements(state))) {
+    try {
+      const team = buildFormation(state)
+      availability = await rankedAvailability(db, {
+        playerId, rating: rank.rating, progression: state.unlockedZones.length, strength: teamStrength(team),
+      }, now)
+    } catch (error) {
+      if (!(error instanceof RuleError)) throw error
+    }
+  }
   const { rows: leaders } = await db.query<RatedPlayer & { username: string }>(
     `SELECT a.username, p.rating, p.ranked_wins FROM players p
       JOIN pvp_defenses d ON d.account_id = p.account_id AND d.rules_version = $1 JOIN accounts a ON a.id = p.account_id
@@ -132,7 +183,12 @@ export async function pvpView(db: PoolClient, playerId: string): Promise<WorldVi
   )
   return {
     rating: rank.rating,
-    published: rank.published,
+    published: own?.rules_version === RULES_VERSION,
+    defense: own ? {
+      published: true, stale: own.rules_version !== RULES_VERSION,
+      publishedAt: own.published_at.getTime(), strength: own.strength, progression: own.progression,
+    } : { published: false, stale: false },
+    availability,
     prestige: rank.ranked_wins >= BADGE_WINS ? WIN_BADGE : null,
     leaders: leaders.map((player) => ({
       username: player.username,
