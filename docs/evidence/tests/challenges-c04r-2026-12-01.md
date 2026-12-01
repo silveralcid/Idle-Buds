@@ -1,6 +1,6 @@
 # Evidence — Challenge difficulty recalibrated against lab journeys (C04R) — 2026-12-01
 
-**Status:** DECLARED (targets, method and candidate procedure committed before any measurement). **Kind:** TEST. **Executor:** Claude desktop session (Opus integration owner; Sonnet implementer). **Issue:** [C04R #58](https://github.com/silveralcid/Idle-Buds/issues/58). **Base:** `main` `9862383` (lab policy 6).
+**Status:** M1 measured: degenerate, so no change. M2 (Tide Leviathan in real journeys) declared before measuring. **Kind:** TEST. **Executor:** Claude desktop session (Opus integration owner; Sonnet implementer). **Issue:** [C04R #58](https://github.com/silveralcid/Idle-Buds/issues/58). **Base:** `main` `9862383` (lab policy 6).
 
 **References:**
 - Melvor Idle dungeons: a fixed encounter should demand preparation at the point the player first reaches it, and stay a goal for a while rather than falling at first sight.
@@ -59,3 +59,55 @@ If C0 fails, there is exactly one candidate procedure, **K**.
 - **Confirmation:** the chosen scales are confirmed on holdout once, then implemented and checked for targets 4 and 5.
 
 No other knob is tried. Rewards, cooldowns, questions and the battle rules (`RULES_VERSION` 2) are unchanged.
+
+## Method M1 result: degenerate (baseline; no selection; holdout not run)
+
+**Harness:** `node tools/experiments-c04r.ts --seeds baseline [--k <challenge>=<k>,...]` (commit `b2ef956`). It replays the 10 baseline journeys (policy 6) and captures each account just before its first `attemptChallenge`. C04's prepared (P) and comparison (N) teams are rebuilt at the median observed levels, and each account's own team (U) is re-fought. All runs use 200 battle seeds.
+
+**C0, the current foe scales:**
+
+| Challenge | Observed level (Bud / Tender discipline / Vitality / weapon and armor bonus) | P | N | Median U | Targets 1 / 2 / 3 |
+| --- | --- | --- | --- | --- | --- |
+| Bramble Warden | 1 / 3 / 2 / +0, +0 | 0 % | 0 % | 0 % | fail / fail / pass |
+| Prism Swarm | 2 / 4 / 3 / +2, +4 | 9 % | 1 % | 0 % | fail / fail / pass |
+| Tide Leviathan | 1 / 39 / 33 / +2, +4 | 78 % | 4.5 % | 100 % | pass / pass / fail |
+
+**Grid.** With *k* of 1.25 and above for every challenge, P and N are 0 % everywhere. Tide's median U falls to 47.5 % at *k* 1.25 and to 0 % from 1.5. **No *k* meets targets 1–3 for any challenge, so under the declared rule every challenge keeps C0.**
+
+**Why M1 is degenerate:**
+- **First attempts come at first eligibility.** Policy 6 attempts a challenge the moment its requirements are met. Bramble Warden is first tried with a single level-1 Bud and the Tender at discipline level 3. Prism Swarm is first tried with Buds at levels 1–5. These are not "the levels players have when they reach a challenge" in any useful sense.
+- **The pooled median Bud level describes no real team.** At the first Tide attempt, frequent accounts field two or three Buds at level 27 next to two or three freshly caught level-1 Buds; daily accounts field level 46 next to level 1. The pooled median is 1, so the P and N teams were built at level 1 beside a level-39 Tender.
+- **The grid can only make challenges harder.** For Bramble and Prism, M1's P targets could only be met by easier foes, which the declaration did not allow.
+
+**What the journeys themselves show** (L01 record, policy 6):
+- **Bramble Warden and Prism Swarm already work as goals.** The first attempts are lost, and first clears come at 21–35 minutes on some seeds and at the first return on the others, with mostly won repeats afterwards. They keep C0, and nothing further is planned for them.
+- **Tide Leviathan falls at first sight.** At C0, the first real Tide attempt was won in 9 of 10 baseline journeys. Re-fought, the accounts' own teams win 48–100 %.
+
+## Method M2: Tide Leviathan in real journeys (declared before measuring; final attempt)
+
+**Scope:** Tide Leviathan only. Bramble Warden and Prism Swarm keep C0, as above.
+
+**Disclosure:** M1's grid output, re-fought U at *k* 1.25 and above, was seen before this declaration. The holdout journeys have not been used by C04R.
+
+**Method:**
+- The harness replays `fresh-journey` (policy 6) for the baseline seeds, both variants. Tide's two foe-scale values are multiplied by *k*, overridden in-process by the harness only.
+- It records, per journey:
+  - the real outcome of the first Tide attempt;
+  - Tide attempts before the first clear, and the first-clear time;
+  - all 45 scenario assertions.
+
+**Targets.** Frequent journeys are judged on targets A and B. Daily journeys reach Hollowtide only at their single 24-hour return, so they are reported but not judged.
+
+| Target | Requirement |
+| --- | --- |
+| **A. Not a walk-through** | At least 3 of 5 frequent journeys lose their first Tide attempt. |
+| **B. Still a reachable goal** | All 5 frequent journeys clear Tide within the 24-hour horizon. |
+| **C. Pacing holds** | Every journey, frequent and daily, passes all 45 scenario assertions. |
+| **D. Earned progress is safe** | Existing clears, titles and rewards are kept. |
+
+**Candidates and rule:**
+- *k* is 1.1, 1.25 or 1.5, tried in that order.
+- Take the smallest *k* that meets A–C on baseline.
+- Confirm it once on the holdout journeys, against the same targets.
+- If confirmed, write the scaled values to `CHALLENGES['tide-leviathan'].foeScale`. Rounding to two decimals is used for the game value.
+- If no *k* passes, or holdout fails, Tide keeps C0, the finding is recorded, and C04R closes with this record.
