@@ -6,7 +6,7 @@ import { advance, applyCommand, assertGameCommand, createPlayer, levelForXp, OFF
 import { RECIPES } from '../../src/data/catalog.ts'
 import type { GameCommand, GameState, PlayerView } from '../../src/game/types.ts'
 import { addBud, breedingPreview } from '../../src/game/breeding.ts'
-import { journeyActions } from '../../tools/lab/journey-policy.ts'
+import { chooseDiscipline, journeyActions } from '../../tools/lab/journey-policy.ts'
 import { advanceAbsence, PARTITION_MS } from '../../tools/lab/journeys.ts'
 import { digest } from '../../tools/lab/provenance.ts'
 import { executeScenario, readReport, replayRun, runScenario, selectCandidate, summarizeReport } from '../../tools/lab/runner.ts'
@@ -262,4 +262,108 @@ describe('holdout after selection', () => {
     await expect(selectCandidate(confirmed.runId, options)).rejects.toThrow('baseline tuning seed set')
     expect(tuning.selection).toBeUndefined()
   }, 120_000)
+})
+
+describe('journey policy v4', () => {
+  const ivs = { attack: 1, health: 1, gather: 1, craft: 1 }
+  /** Wins earned, one Synthesis Bud idle, a free worker slot, Portal Dust in stock and no Greens: the view that looped in the holdout. */
+  function synthesisWithoutGreens() {
+    const state = createPlayer('Lab Tender', 0, seed)
+    addBud(state, 'beaconorb', { ivs, sex: 'Asexual', trait: 'Keen' })
+    state.stats.catches = 1
+    state.stats.wins = 9
+    state.upgrades.worker = 1
+    state.inventory = { 'portal-dust': 20, scrap: 60, 'capture-kit': 12, fiber: 10 }
+    return state
+  }
+  const starts = (commands: GameCommand[]) => commands.filter((command): command is Extract<GameCommand, { type: 'startActivity' }> => command.type === 'startActivity')
+
+  it('never issues a craft whose inputs are missing; it gathers them first', () => {
+    const state = synthesisWithoutGreens()
+    const plan = starts(journeyActions(publicState(state)).commands)
+    expect(plan.some(command => command.order.kind === 'craft' && command.order.recipeId === 'portal-compound' && command.workerId !== undefined)).toBe(false)
+    const tender = plan.find(command => command.workerId === undefined)
+    expect(tender?.order).toMatchObject({ kind: 'gather', nodeId: 'earth-greens' })
+    // Once the Greens are in stock the Bud is given the work.
+    state.inventory.greens = 6
+    const next = starts(journeyActions(publicState(state)).commands)
+    expect(next.some(command => command.workerId !== undefined && command.order.kind === 'craft' && command.order.recipeId === 'portal-compound')).toBe(true)
+  })
+
+  it('does not issue a craft with missing inputs at any check-in of a played journey', () => {
+    let state = createPlayer('Lab Tender', 0, 'idle-buds-lab-baseline-2')
+    for (let at = 0; at <= 90 * 60_000; at += 30_000) {
+      if (at > 0) state = advance(state, at).state
+      const view = publicState(state)
+      for (const command of starts(journeyActions(view).commands)) {
+        if (command.order.kind !== 'craft') continue
+        for (const [item, quantity] of Object.entries(RECIPES[command.order.recipeId].inputs)) {
+          expect(view.inventory[item] ?? 0, `${command.order.recipeId} at ${at / 60_000} min`).toBeGreaterThanOrEqual(quantity * (command.order.count ?? 1) / (command.workerId === undefined ? 1 : command.order.count ?? 1))
+        }
+      }
+      for (const command of journeyActions(view).commands) {
+        try { state = applyCommand(state, command, at).state } catch (failure) { if (!(failure instanceof RuleError)) throw failure }
+      }
+    }
+  })
+
+  it('chooses one stable discipline per account, and all three appear across the registered seed sets', () => {
+    const seen = new Set<string>()
+    for (const set of ['baseline', 'holdout']) {
+      const found = new Set<string>()
+      for (let index = 0; index < 5; index += 1) {
+        const state = createPlayer('Lab Tender', 0, `idle-buds-lab-${set}-${index}`)
+        addBud(state, 'pebbleback', { ivs, sex: 'Female', trait: 'Keen' })
+        const view = publicState(state)
+        found.add(chooseDiscipline(view))
+        expect(chooseDiscipline({ ...view, buds: [...view.buds, view.buds[0]] })).toBe(chooseDiscipline(view))
+      }
+      for (const discipline of found) seen.add(discipline)
+    }
+    expect([...seen].sort()).toEqual(['Melee', 'Ranged', 'Resonance'])
+  })
+
+  it('crafts the chosen discipline weapon, not another', () => {
+    for (const [discipline, gearId] of [['Melee', 'scrap-blade'], ['Ranged', 'bolt-slinger'], ['Resonance', 'portal-tuner']] as const) {
+      for (let index = 0; index < 200; index += 1) {
+        const state = createPlayer('Lab Tender', 0, `discipline-${index}`)
+        addBud(state, 'pebbleback', { ivs, sex: 'Female', trait: 'Keen' })
+        if (chooseDiscipline(publicState(state)) !== discipline) continue
+        state.stats.catches = 1
+        state.xp.Crafting = 4_000
+        state.inventory = { scrap: 20, fiber: 10, 'portal-compound': 2, 'capture-kit': 5 }
+        state.equipment.push({ id: 'gear-armor', definitionId: 'fiber-vest', slot: 'armor', bonus: 3 })
+        const order = starts(journeyActions(publicState(state)).commands).find(command => command.workerId === undefined)?.order
+        expect(order, discipline).toEqual({ kind: 'craft', recipeId: gearId, count: 1 })
+        break
+      }
+    }
+  })
+
+  it('assigns an idle Fishing Bud to Fishing and trains Fishing for a Fishing-gated input', () => {
+    const state = createPlayer('Lab Tender', 0, seed)
+    addBud(state, 'mirrorgill', { ivs, sex: 'Female', trait: 'Keen' })
+    state.stats.catches = 1
+    state.upgrades.worker = 1
+    const plan = starts(journeyActions(publicState(state)).commands)
+    expect(plan.find(command => command.workerId !== undefined)?.order).toEqual({ kind: 'gather', nodeId: 'earth-minnow' })
+  })
+
+  it('attempts the lowest uncleared challenge, stopping the patrol and restarting it', () => {
+    const state = createPlayer('Lab Tender', 0, seed)
+    addBud(state, 'pebbleback', { ivs, sex: 'Female', trait: 'Keen' })
+    addBud(state, 'pebbleback', { ivs, sex: 'Female', trait: 'Keen' })
+    state.stats.catches = 1
+    state.formation = [state.buds[1].id]
+    state.activities.tender = { ...applyCommand(state, { type: 'startActivity', order: { kind: 'battle', zoneId: 'earth' } }, 0).state.activities.tender }
+    const commands = journeyActions(publicState(state)).commands
+    const types = commands.map(command => command.type)
+    expect(commands).toContainEqual({ type: 'attemptChallenge', challengeId: 'bramble-warden' })
+    expect(types.indexOf('stopActivity')).toBeGreaterThanOrEqual(0)
+    expect(types.indexOf('stopActivity')).toBeLessThan(types.indexOf('attemptChallenge'))
+    expect(types.lastIndexOf('startActivity')).toBeGreaterThan(types.indexOf('attemptChallenge'))
+    // Off cooldown only: a recent attempt is not repeated.
+    state.challenges = { 'bramble-warden': { attempts: 1, clears: 0, lastAt: 0, last: { won: false, waves: [] } } }
+    expect(journeyActions(publicState(state)).commands.some(command => command.type === 'attemptChallenge')).toBe(false)
+  })
 })

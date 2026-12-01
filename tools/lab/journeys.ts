@@ -1,10 +1,10 @@
 import { advance, createPlayer, levelForXp, OFFLINE_CAP_MS, publicState } from '../../src/game/index.ts'
 import { activityAssigned } from '../../src/game/breeding.ts'
-import { itemLabel, RECIPES, SKILLS } from '../../src/data/catalog.ts'
+import { CHALLENGES, GEAR_DEFINITIONS, itemLabel, RECIPES, SKILLS } from '../../src/data/catalog.ts'
 import { itemSources } from '../../src/data/item-index.ts'
 import { sourceShortfall, unmet, workRequirements } from '../../src/game/requirements.ts'
 import type { GameState, PlayerView } from '../../src/game/types.ts'
-import { DECISION_CATEGORIES, journeyActions } from './journey-policy.ts'
+import { chooseDiscipline, DECISION_CATEGORIES, journeyActions } from './journey-policy.ts'
 import type { Decision } from './journey-policy.ts'
 import { digest } from './provenance.ts'
 import type { ScenarioContext, ScenarioDefinition } from './types.ts'
@@ -110,7 +110,7 @@ function playSession(context: ScenarioContext, until: number): number {
 const journeyLimits = { maxActions: 1_500, maxEvents: 400_000, maxSimulatedMs: HORIZON_MS + HOUR, maxWallMs: 120_000 }
 
 const freshJourney: ScenarioDefinition = {
-  id: 'fresh-journey', version: 2, fixtureVersion: 1, policyVersion: 3,
+  id: 'fresh-journey', version: 2, fixtureVersion: 1, policyVersion: 4,
   description: 'A new Tender earns every kit, Bud, zone, gear piece and egg through normal commands and elapsed time, with no prepared fixture.',
   question: 'Does a legal public-view player reach the first kit, catch, worker, zones, gear, breeding and hatch, under frequent or daily returns?',
   variants: ['frequent', 'daily'], limits: journeyLimits,
@@ -178,6 +178,18 @@ const freshJourney: ScenarioDefinition = {
     context.metric('final.workerUpgrades', view.upgrades.worker)
     for (const skill of SKILLS) context.metric(`level.${skill}`, levelForXp(view.xp[skill]))
     context.metric('goalReached', MILESTONES.every(id => reached[id] !== null))
+    context.metric('discipline', chooseDiscipline(view))
+    context.metric('fishingAssignments', decisionLog.filter(decision => decision.category === 'assignment' && decision.detail.endsWith('to Fishing: earth-minnow')).length)
+    for (const slot of ['weapon', 'armor'] as const) {
+      const worn = view.equipment.find(gear => gear.id === view.loadout[slot])
+      context.metric(`worn.${slot}`, worn ? `${GEAR_DEFINITIONS[worn.definitionId].name} +${worn.bonus}` : null)
+    }
+    for (const id of Object.keys(CHALLENGES)) {
+      const record = view.challenges?.[id]
+      context.metric(`challenge.${id}.attempts`, record?.attempts ?? 0)
+      context.metric(`challenge.${id}.clears`, record?.clears ?? 0)
+      context.metric(`challenge.${id}.firstClearMs`, record?.firstClearAt ?? null)
+    }
     for (const id of GEAR_PROBE) {
       context.metric(`gear.${id}.levelMs`, gearProbe[id].levelMs)
       context.metric(`gear.${id}.inputsMs`, gearProbe[id].inputsMs)

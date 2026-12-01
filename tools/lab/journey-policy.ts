@@ -1,9 +1,11 @@
-import { CAPTURE_ITEMS, GEAR_DEFINITIONS, NODES, RECIPES, SPECIES, UPGRADES, ZONES } from '../../src/data/catalog.ts'
+import { CAPTURE_ITEMS, CHALLENGES, GEAR_DEFINITIONS, NODES, RECIPES, SPECIES, UPGRADES, ZONES } from '../../src/data/catalog.ts'
 import { activityAssigned } from '../../src/game/breeding.ts'
 import { levelForXp, MAX_EGGS, TENDER_ID, upgradeRequirement, workerCapacity } from '../../src/game/index.ts'
+import { challengeRequirements } from '../../src/game/challenges.ts'
+import { unmet, workRequirements } from '../../src/game/requirements.ts'
 import type { ActivityOrder, Bud, GameCommand, GearSlot, PlayerView, ProductionSkill, Skill, Upgrade, ZoneId } from '../../src/game/types.ts'
 
-export const DECISION_CATEGORIES = ['zoneTarget', 'captureFilter', 'recipe', 'assignment', 'gear', 'formation', 'upgrade', 'breeding', 'hatch'] as const
+export const DECISION_CATEGORIES = ['zoneTarget', 'captureFilter', 'recipe', 'assignment', 'gear', 'formation', 'upgrade', 'breeding', 'hatch', 'challenge'] as const
 export type DecisionCategory = typeof DECISION_CATEGORIES[number]
 export interface Decision { category: DecisionCategory; detail: string }
 export interface JourneyPlan { commands: GameCommand[]; decisions: Decision[] }
@@ -13,8 +15,40 @@ export type JourneyMemory = Record<string, never>
 export interface JourneyOptions { departing?: boolean }
 
 const ZONE_ORDER: readonly ZoneId[] = ['earth', 'glassreach', 'hollowtide']
-const WORKER_SKILLS: readonly ProductionSkill[] = ['Mining', 'Crafting', 'Woodcutting', 'Farming', 'Synthesis']
-const GEAR_RECIPE: Record<GearSlot, string> = { weapon: 'scrap-blade', armor: 'fiber-vest' }
+const WORKER_SKILLS: readonly ProductionSkill[] = ['Mining', 'Crafting', 'Woodcutting', 'Farming', 'Synthesis', 'Fishing']
+export const DISCIPLINES = ['Melee', 'Ranged', 'Resonance'] as const
+export type Discipline = typeof DISCIPLINES[number]
+
+/**
+ * The account's weapon discipline, fixed by a stable hash of its first Bud's id (the account name is the same for every
+ * lab account). The id is in the public view and never changes, so the choice never changes. Melee until a first Bud exists.
+ */
+export function chooseDiscipline(view: PlayerView): Discipline {
+  const key = `${view.name}:${view.buds[0]?.id ?? ''}`
+  let hash = 0x811c9dc5
+  for (let index = 0; index < key.length; index += 1) hash = Math.imul(hash ^ key.charCodeAt(index), 0x01000193) >>> 0
+  return view.buds.length ? DISCIPLINES[hash % DISCIPLINES.length] : 'Melee'
+}
+
+interface Rung { recipeId: string; gearId: string }
+/**
+ * Craftable gear for a slot and discipline from the existing recipes, ordered by Crafting level. Armor with no skill suits
+ * everyone; weapons and skilled armor only the chosen discipline. A rung that is no bonus improvement over an easier one is dropped.
+ */
+function gearLadder(slot: GearSlot, discipline: Discipline): Rung[] {
+  const rungs = Object.entries(RECIPES).flatMap(([recipeId, recipe]) => 'gearId' in recipe.output ? [{ recipeId, gearId: recipe.output.gearId }] : [])
+    .filter(({ gearId }) => {
+      const definition = GEAR_DEFINITIONS[gearId]
+      return definition.slot === slot && (definition.skill === discipline || (slot === 'armor' && definition.skill === undefined))
+    })
+    .sort((a, b) => RECIPES[a.recipeId].level - RECIPES[b.recipeId].level)
+  let best = 0
+  return rungs.filter(({ gearId }) => {
+    if (GEAR_DEFINITIONS[gearId].maxBonus <= best) return false
+    best = GEAR_DEFINITIONS[gearId].maxBonus
+    return true
+  })
+}
 const PRODUCER: Record<string, string> = Object.fromEntries(Object.entries(RECIPES).flatMap(([id, recipe]) =>
   'itemId' in recipe.output ? [[recipe.output.itemId, id]] : []))
 
@@ -100,6 +134,12 @@ export function journeyActions(view: PlayerView, _memory: JourneyMemory = {}, op
     }
   }
   const assignments: GameCommand[] = []
+  // Recipes a Bud is crafting, or would craft, whose inputs are not on hand: the Tender supplies them instead of leaving the Bud blocked.
+  const shortRecipes = new Set<string>()
+  const inputsOnHand = (recipeId: string) => Object.entries(RECIPES[recipeId].inputs).every(([item, quantity]) => have(item) >= quantity)
+  for (const activity of working.values()) {
+    if (activity.order.kind === 'craft' && !inputsOnHand(activity.order.recipeId)) shortRecipes.add(activity.order.recipeId)
+  }
   let slots = workerCapacity(view) - working.size
   for (const skill of WORKER_SKILLS) {
     if (slots <= 0) break
@@ -110,8 +150,10 @@ export function journeyActions(view: PlayerView, _memory: JourneyMemory = {}, op
       : skill === 'Woodcutting' ? { kind: 'gather', nodeId: 'earth-fiber' }
         : skill === 'Farming' ? { kind: 'gather', nodeId: 'earth-greens' }
           : skill === 'Crafting' ? (have('capture-kit') < 10 || options.departing ? { kind: 'craft', recipeId: 'capture-kit', count: options.departing ? null : 10 } : null)
-            : view.stats.wins > 0 ? { kind: 'craft', recipeId: 'portal-compound', count: options.departing ? null : 5 } : null
+            : skill === 'Synthesis' ? (view.stats.wins > 0 ? { kind: 'craft', recipeId: 'portal-compound', count: options.departing ? null : 5 } : null)
+              : { kind: 'gather', nodeId: 'earth-minnow' }
     if (!order) continue
+    if (order.kind === 'craft' && !inputsOnHand(order.recipeId)) { shortRecipes.add(order.recipeId); continue }
     assignments.push({ type: 'startActivity', workerId: bud.id, order })
     decide('assignment', `${SPECIES[bud.speciesId].name} to ${skill}: ${target(order)}`)
     pool = pool.filter(candidate => candidate.id !== bud.id)
@@ -130,10 +172,12 @@ export function journeyActions(view: PlayerView, _memory: JourneyMemory = {}, op
   }).slice(0, 5).map(bud => bud.id)
   const formationChanged = JSON.stringify(formation) !== JSON.stringify(view.formation)
   const equips: GameCommand[] = []
+  const discipline = chooseDiscipline(view)
   for (const slot of ['weapon', 'armor'] as const) {
     const best = view.equipment.filter(gear => {
       if (gear.slot !== slot) return false
       const definition = GEAR_DEFINITIONS[gear.definitionId]
+      if (slot === 'weapon' && definition.skill !== discipline) return false
       return level(definition.skill ?? 'Vitality') >= definition.level
     }).sort((a, b) => b.bonus - a.bonus)[0]
     if (best && view.loadout[slot] !== best.id) {
@@ -143,7 +187,12 @@ export function journeyActions(view: PlayerView, _memory: JourneyMemory = {}, op
   }
   const tender = view.activities[TENDER_ID]
   const fighting = tender?.order.kind === 'battle' && activityAssigned(tender)
-  const stopTender = fighting && (formationChanged || equips.length > 0)
+  // 5b. Challenges: the lowest uncleared one that can be attempted now (the patrol is stopped for it and restarted after),
+  // otherwise the lowest one that can be repeated. Requirements are read as they will stand after this plan's formation change.
+  const afterPlan: PlayerView = { ...view, formation, activities: Object.fromEntries(Object.entries(view.activities).filter(([workerId]) => workerId !== TENDER_ID)) }
+  const attemptable = Object.keys(CHALLENGES).filter(id => !unmet(challengeRequirements(afterPlan, id)))
+  const challengeId = attemptable.find(id => !view.challenges?.[id]?.clears) ?? attemptable[0]
+  const stopTender = fighting && (formationChanged || equips.length > 0 || challengeId !== undefined)
 
   // 6. Upgrades whose requirements are met now. Worker slots first; tools and storage once those are full.
   const purchases: GameCommand[] = []
@@ -175,10 +224,33 @@ export function journeyActions(view: PlayerView, _memory: JourneyMemory = {}, op
     }
     return level(definition.skill) < need.level ? train(definition.skill, 1) : 'done'
   }
+  // Gear: the best rung of the discipline's ladder that is craftable and wearable now, if it beats everything owned.
+  // The first rung may be reached by training; later rungs wait until Crafting, discovery and combat level are all met.
+  function gearStep(slot: GearSlot): Step {
+    if (view.stats.catches === 0) return 'done'
+    const ladder = gearLadder(slot, discipline)
+    const owned = ladder.findLastIndex(rung => view.equipment.some(gear => gear.definitionId === rung.gearId))
+    const target = ladder.findLastIndex((rung, index) => index === 0 || (!unmet(workRequirements(view, { kind: 'craft', recipeId: rung.recipeId }))
+      && level(GEAR_DEFINITIONS[rung.gearId].skill ?? 'Vitality') >= GEAR_DEFINITIONS[rung.gearId].level))
+    return target > owned ? craftStep(ladder[target].recipeId, 1, 0) : 'done'
+  }
+  // A slot whose first rung needs Crafting training waits behind the other slot, so cheap gear is never held up by a grind.
+  const waits = (slot: GearSlot) => Number(level('Crafting') < RECIPES[gearLadder(slot, discipline)[0].recipeId].level)
+  const gearSlots = (['weapon', 'armor'] as const).toSorted((a, b) => waits(a) - waits(b))
+  function supplyStep(): Step {
+    for (const recipeId of shortRecipes) {
+      for (const [item, quantity] of Object.entries(RECIPES[recipeId].inputs)) {
+        if (have(item) >= quantity) continue
+        const step = obtain(item, quantity * 5)
+        if (step && step !== 'done') return step
+      }
+    }
+    return 'done'
+  }
   const needs: readonly (() => Step)[] = [
     () => have(kit) < 1 ? obtain(kit, view.stats.catches === 0 ? 1 : kit === 'capture-kit' ? 3 : 1) : 'done',
-    ...(['weapon', 'armor'] as const).map(slot => () => view.stats.catches > 0 && !view.equipment.some(gear => gear.slot === slot)
-      ? craftStep(GEAR_RECIPE[slot], 1, 0) : 'done'),
+    supplyStep,
+    ...gearSlots.map(slot => () => gearStep(slot)),
     workerUpgradeStep,
   ]
   let wanted: ActivityOrder = { kind: 'battle', zoneId: zone }
@@ -203,6 +275,10 @@ export function journeyActions(view: PlayerView, _memory: JourneyMemory = {}, op
     decide('formation', `${formation.length} Bud${formation.length === 1 ? '' : 's'} beside the Tender`)
   }
   commands.push(...equips, ...assignments, ...hatchCommands, ...breedCommands, ...purchases)
+  if (challengeId !== undefined) {
+    commands.push({ type: 'attemptChallenge', challengeId })
+    decide('challenge', `${CHALLENGES[challengeId].name}${view.challenges?.[challengeId]?.clears ? ' (repeat)' : ' (first clear)'}`)
+  }
   if (restart) {
     commands.push({ type: 'startActivity', order: wanted })
     if (wanted.kind === 'battle') decide('zoneTarget', `battle ${ZONES[wanted.zoneId].name} with ${kit}`)
