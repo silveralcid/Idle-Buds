@@ -3,7 +3,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { advance, applyCommand, assertGameCommand, createPlayer, levelForXp, OFFLINE_CAP_MS, publicState, RuleError } from '../../src/game/index.ts'
-import { RECIPES } from '../../src/data/catalog.ts'
+import { GEAR_DEFINITIONS, RECIPES } from '../../src/data/catalog.ts'
+import { xpForLevel } from '../../src/game/index.ts'
 import type { GameCommand, GameState, PlayerView } from '../../src/game/types.ts'
 import { addBud, breedingPreview } from '../../src/game/breeding.ts'
 import { budCombatStats } from '../../src/game/battle.ts'
@@ -446,5 +447,53 @@ describe('journey policy v4', () => {
     // Off cooldown only: a recent attempt is not repeated.
     state.challenges = { 'bramble-warden': { attempts: 1, clears: 0, lastAt: 0, last: { won: false, waves: [] } } }
     expect(journeyActions(publicState(state)).commands.some(command => command.type === 'attemptChallenge')).toBe(false)
+  })
+})
+
+describe('gear and Fishing (policy 8)', () => {
+  const ivs = { attack: 1, health: 1, gather: 1, craft: 1 }
+  const give = (state: GameState, ...ids: string[]) => {
+    for (const [index, definitionId] of ids.entries()) {
+      const definition = GEAR_DEFINITIONS[definitionId]
+      state.equipment.push({ id: `g${index}`, definitionId, slot: definition.slot, bonus: definition.minBonus, technique: definition.techniques[0] })
+    }
+  }
+  /** A progressed account in Glassreach that owns every tier-1 piece, holds a Bud, and whose Tender just battled. */
+  function progressed(name: string, craftingLevel: number) {
+    const state = createPlayer(name, 0, seed)
+    addBud(state, 'tinwhisker', { ivs, sex: 'Asexual', trait: 'Keen' })
+    state.stats.catches = 1
+    state.stats.wins = 9
+    state.upgrades.worker = 1
+    state.unlockedZones = ['earth', 'glassreach']
+    state.xp.Crafting = xpForLevel(craftingLevel, 'tender')
+    state.xp.Fishing = xpForLevel(12, 'tender')
+    state.xp.Melee = state.xp.Ranged = state.xp.Resonance = xpForLevel(12, 'tender')
+    state.inventory = { 'capture-kit': 12, scrap: 60, fiber: 30, quartz: 20, resin: 20, 'portal-compound': 5 }
+    give(state, 'scrap-blade', 'bolt-slinger', 'portal-tuner', 'fiber-vest')
+    state.activities.tender = applyCommand(state, { type: 'startActivity', order: { kind: 'battle', zoneId: 'earth' } }, 0).state.activities.tender
+    return state
+  }
+  const tenderOrder = (state: GameState) => journeyActions(publicState(state)).commands
+    .find((command): command is Extract<GameCommand, { type: 'startActivity' }> => command.type === 'startActivity' && command.workerId === undefined)?.order
+
+  it('crafts a tier-2 piece once Crafting allows it and its inputs are on hand', () => {
+    const order = tenderOrder(progressed('Lab Tender', 14))
+    expect(order?.kind).toBe('craft')
+    if (order?.kind === 'craft') expect(RECIPES[order.recipeId].level).toBeGreaterThanOrEqual(10)
+  })
+
+  it('trains Crafting toward a tier-2 piece instead of issuing a craft it cannot make', () => {
+    const order = tenderOrder(progressed('Lab Tender', 1))
+    expect(order).toMatchObject({ kind: 'craft', recipeId: 'capture-kit' })
+  })
+
+  it('assigns a Bud to Fishing when a wanted recipe needs a fish', () => {
+    let state = progressed('Lab Tender', 12)
+    for (let index = 0; chooseDiscipline(publicState(state)) !== 'Ranged'; index += 1) state = progressed(`Lab Tender ${index}`, 12)
+    state.equipment = []
+    give(state, 'scrap-blade', 'bolt-slinger', 'portal-tuner', 'fiber-vest')
+    const assignment = journeyActions(publicState(state)).commands.find(command => command.type === 'startActivity' && command.workerId !== undefined)
+    expect(assignment).toMatchObject({ order: { kind: 'gather', nodeId: 'glass-skater' } })
   })
 })

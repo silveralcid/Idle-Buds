@@ -1,6 +1,6 @@
-import { advance, createPlayer, levelForXp, OFFLINE_CAP_MS, publicState } from '../../src/game/index.ts'
+import { advance, createPlayer, levelForXp, OFFLINE_CAP_MS, publicState, TENDER_ID } from '../../src/game/index.ts'
 import { activityAssigned } from '../../src/game/breeding.ts'
-import { CHALLENGES, GEAR_DEFINITIONS, itemLabel, RECIPES, SKILLS } from '../../src/data/catalog.ts'
+import { CHALLENGES, GEAR_DEFINITIONS, itemLabel, NODES, RECIPES, SKILLS } from '../../src/data/catalog.ts'
 import { itemSources } from '../../src/data/item-index.ts'
 import { sourceShortfall, unmet, workRequirements } from '../../src/game/requirements.ts'
 import type { GameState, PlayerView } from '../../src/game/types.ts'
@@ -118,11 +118,11 @@ function playSession(context: ScenarioContext, until: number): number {
   return checkIns
 }
 
-// Five seeds took 39–49 s on the Cloud host; the cap leaves margin while still bounding a run.
-const journeyLimits = { maxActions: 1_500, maxEvents: 400_000, maxSimulatedMs: HORIZON_MS + HOUR, maxWallMs: 120_000 }
+// Five seeds took 39-49 s on the Cloud host but 95-125 s on a loaded shared desktop (policies 7 and 8). The wall cap is a host-dependent safety bound, not a result; the event and action caps still bound the simulation.
+const journeyLimits = { maxActions: 1_500, maxEvents: 400_000, maxSimulatedMs: HORIZON_MS + HOUR, maxWallMs: 300_000 }
 
 const freshJourney: ScenarioDefinition = {
-  id: 'fresh-journey', version: 2, fixtureVersion: 1, policyVersion: 7,
+  id: 'fresh-journey', version: 2, fixtureVersion: 1, policyVersion: 8,
   description: 'A new Tender earns every kit, Bud, zone, gear piece and egg through normal commands and elapsed time, with no prepared fixture.',
   question: 'Does a legal public-view player reach the first kit, catch, worker, zones, gear, breeding and hatch, under frequent or daily returns?',
   variants: ['frequent', 'daily'], limits: journeyLimits,
@@ -142,6 +142,8 @@ const freshJourney: ScenarioDefinition = {
     let blockedObservations = 0
     let inputShortageObservations = 0
     let stoppedWork = 0
+    let fishingBudCheckIns = 0
+    const fishingBuds = new Set<string>()
     const observe = () => {
       const view = context.observe()
       for (const id of MILESTONES) if (reached[id] === null && REACHED[id](view)) reached[id] = view.lastAt
@@ -153,6 +155,7 @@ const freshJourney: ScenarioDefinition = {
       if (at > 0 && at > context.observe().lastAt) context.advanceTo(at)
       checkIns += 1
       for (const activity of Object.values(observe().activities)) {
+        if (activity.workerId !== TENDER_ID && activityAssigned(activity) && activity.order.kind === 'gather' && NODES[activity.order.nodeId].skill === 'Fishing') { fishingBudCheckIns += 1; fishingBuds.add(activity.workerId) }
         if (activity.status === 'blocked') {
           blockedObservations += 1
           const reason = activity.stopReason ?? 'Blocked.'
@@ -191,7 +194,17 @@ const freshJourney: ScenarioDefinition = {
     for (const skill of SKILLS) context.metric(`level.${skill}`, levelForXp(view.xp[skill]))
     context.metric('goalReached', MILESTONES.every(id => reached[id] !== null))
     context.metric('discipline', chooseDiscipline(view))
-    context.metric('fishingAssignments', decisionLog.filter(decision => decision.category === 'assignment' && decision.detail.endsWith('to Fishing: earth-minnow')).length)
+    context.metric('fishingBudCheckIns', fishingBudCheckIns)
+    context.metric('xp.Fishing', view.xp.Fishing)
+    context.metric('fishingBudXp', view.buds.filter(bud => fishingBuds.has(bud.id)).reduce((sum, bud) => sum + bud.xp, 0))
+    // Gear tier by recipe level: below 10 is tier 1, 10 to 21 tier 2, 22 and up tier 3. Challenge first-clear gear is not crafted, so one copy per cleared reward is excluded.
+    const tierOf = (definitionId: string) => RECIPES[definitionId].level >= 22 ? 3 : RECIPES[definitionId].level >= 10 ? 2 : 1
+    const rewardGear = Object.entries(CHALLENGES).filter(([id]) => (view.challenges?.[id]?.clears ?? 0) > 0).map(([, challenge]) => challenge.firstClear.gearId)
+    const tier2Owned = view.equipment.filter(gear => tierOf(gear.definitionId) >= 2).map(gear => gear.definitionId)
+    for (const reward of rewardGear) { const index = tier2Owned.indexOf(reward ?? ''); if (index >= 0) tier2Owned.splice(index, 1) }
+    context.metric('gear.craftedTier2plus', tier2Owned.length)
+    context.metric('gear.wornTier2plus', Object.values(view.loadout).filter(id => { const gear = view.equipment.find(item => item.id === id); return gear !== undefined && tierOf(gear.definitionId) >= 2 && !rewardGear.includes(gear.definitionId) }).length)
+    context.metric('fishingAssignments', decisionLog.filter(decision => decision.category === 'assignment' && decision.detail.includes(' to Fishing: ')).length)
     for (const slot of ['weapon', 'armor'] as const) {
       const worn = view.equipment.find(gear => gear.id === view.loadout[slot])
       context.metric(`worn.${slot}`, worn ? `${GEAR_DEFINITIONS[worn.definitionId].name} +${worn.bonus}` : null)
