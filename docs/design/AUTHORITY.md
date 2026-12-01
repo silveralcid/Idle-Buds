@@ -12,15 +12,21 @@ The [Current Release Specification](../project/CURRENT-RELEASE.md) records the c
 
 ## Owner-directed foundations wave (December 1, 2026)
 
-After the balance-focused queue, Silver asked what can be done before playtesting and directed the work toward "expanding system foundations instead of balancing", with "go wide". This adds a foundations wave to the November 30 authorization. Its issues are F1–F6 (#62–#67), tracked in master issue #6.
+After the balance-focused queue, Silver asked what can be done before playtesting and directed the work toward "expanding system foundations instead of balancing", with "go wide". This adds foundations work to the November 30 authorization, tracked in master issue #6. Later "continue" instructions extended it in further waves under the same limits:
 
-The wave covers:
-- in-game feedback and crash capture;
-- local save backup and restore;
-- a statistics and completion view;
-- an event journal with notifications;
-- account self-service;
-- check-suite headroom.
+- **F1–F6** (#62–#67):
+  - in-game feedback and crash capture;
+  - local save backup and restore;
+  - a statistics and completion view;
+  - an event journal with notifications;
+  - account self-service;
+  - check-suite headroom.
+- **F7–F8** (#71–#72): an accessibility audit and an owner `world:status` command.
+- **F9–F11** (#78–#80): notification preferences, an owner moderation command with an audit log, and lab policy 7.
+- **F12–F15** (#84–#87): dependency advisories, lab policy 8, an owner `world:check` save-integrity command, and a colour-contrast audit.
+- **F16–F17** (#92–#93): a bounded, self-verifying `test:restore`, and this record.
+
+Lab policies are measuring instruments: each one is measured on fresh holdout seeds declared before evaluation, and none changes game rules.
 
 These are system capabilities, not content or balance. They add no species, zones, tiers or skills, no new runtime dependencies, no hosted or paid services, and no change to battle or progression numbers. Online and offline progression keep one rules path. Feedback reports stay in the local database. The same delivery rules apply: an isolated branch per issue, the registered gate on the exact head, merges pinned to that verified head, and evidence records.
 
