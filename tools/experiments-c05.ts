@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { MAX_BATTLE_ROUNDS, resolveBattle } from '../src/game/index.ts'
 import type { BattleResult, BattleTeam } from '../src/game/types.ts'
-import { tierFixtures, tierFixturesM2, TIERS, type StyleFixture, type TierId } from './c05-fixtures.ts'
+import { setCandidate, tierFixtures, tierFixturesM2, TIERS, type StyleFixture, type TierId } from './c05-fixtures.ts'
 
 // C05 phase 1: measure the current rules (C0) on budget-matched style fixtures. Default battle options only.
 const mode = process.argv[process.argv.indexOf('--seeds') + 1]
@@ -10,6 +10,9 @@ assert.ok(mode === 'baseline' || mode === 'holdout', 'Usage: node tools/experime
 const arg = (name: string, fallback: string) => process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : fallback
 const method = arg('--method', 'm2')
 assert.ok(method === 'm1' || method === 'm2', 'Usage: --method m1|m2 (default m2)')
+const candidate = arg('--candidate', 'c0')
+assert.ok(candidate === 'c0' || candidate === 'g1' || candidate === 'g2', 'Usage: --candidate c0|g1|g2 (default c0)')
+setCandidate(candidate)
 const PAIR_SEEDS = 200
 const MIRROR_SEEDS = method === 'm1' ? 2_000 : 20_000
 const prefix = (kind: 'baseline' | 'holdout') => kind === 'baseline' ? 'c05-base' : 'c05-hold'
@@ -56,7 +59,7 @@ function mirror(team: BattleTeam, tag: string) {
 
 const round = (value: number, digits = 3) => Number(value.toFixed(digits))
 const tiers = Object.keys(TIERS) as TierId[]
-const out: Record<string, unknown> = { rules: 'C0 (current)', method, seeds: mode, pairSeeds: PAIR_SEEDS, mirrorSeeds: MIRROR_SEEDS, tiers: {} }
+const out: Record<string, unknown> = { rules: candidate, method, seeds: mode, pairSeeds: PAIR_SEEDS, mirrorSeeds: MIRROR_SEEDS, tiers: {} }
 const summary: string[] = []
 
 for (const tier of tiers) {
@@ -83,11 +86,12 @@ for (const tier of tiers) {
     fixtures = m2
     budLed = m2.budLed
     const tenderPick = pickBest(m2.tenderLed.map((entry) => entry.fixture), [budLed, m2.hybrid[1].fixture])
-    const chosenTender = m2.tenderLed.find((entry) => entry.fixture.style === tenderPick.chosen)!
+    // Candidates keep C0's declared fixtures (Tender-led +0, Hybrid +3); the picks above are informational only.
+    const chosenTender = candidate === 'c0' ? m2.tenderLed.find((entry) => entry.fixture.style === tenderPick.chosen)! : m2.tenderLed[0]
     const hybridPick = pickBest(m2.hybrid.map((entry) => entry.fixture), [budLed, chosenTender.fixture])
-    const chosenHybrid = m2.hybrid.find((entry) => entry.fixture.style === hybridPick.chosen)!
+    const chosenHybrid = candidate === 'c0' ? m2.hybrid.find((entry) => entry.fixture.style === hybridPick.chosen)! : m2.hybrid[1]
     tender = chosenTender.fixture; hybrid = chosenHybrid.fixture
-    choice = { tender: tenderPick, hybrid: hybridPick }
+    choice = { used: { tender: chosenTender.fixture.style, hybrid: chosenHybrid.fixture.style }, informationalPicks: { tender: tenderPick, hybrid: hybridPick } }
     unspendable = { 'Tender-led': round(chosenTender.unspendableMinutes), Hybrid: round(chosenHybrid.unspendableMinutes) }
   }
   const styles = { 'Tender-led': tender, 'Bud-led': budLed, Hybrid: hybrid }
@@ -136,5 +140,5 @@ for (const tier of tiers) {
 }
 
 await mkdir('.repo-local', { recursive: true })
-await writeFile(`.repo-local/c05-${mode}${method === 'm1' ? '-m1' : ''}.json`, JSON.stringify(out, null, 2) + '\n')
+await writeFile(`.repo-local/c05-${mode}${method === 'm1' ? '-m1' : ''}${candidate === 'c0' ? '' : `-${candidate}`}.json`, JSON.stringify(out, null, 2) + '\n')
 console.log(summary.join('\n'))

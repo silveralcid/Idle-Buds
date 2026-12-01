@@ -18,6 +18,11 @@ export type TierId = keyof typeof TIERS
 
 /** One neutral genetics for every Bud: all IVs 5, trait Diligent (no stat effect), Female. */
 export const NEUTRAL_GENETICS = { sex: 'Female', trait: 'Diligent', ivs: { attack: 5, health: 5, gather: 5, craft: 5 } } as const
+/** Harness-only candidates (C05): g1 counts each commander gear bonus twice, g2 counts it 1.5 times rounded down. c0 is the current rules. */
+export type Candidate = 'c0' | 'g1' | 'g2'
+let candidate: Candidate = 'c0'
+export const setCandidate = (next: Candidate) => { candidate = next }
+const extraBonus = (bonus: number) => candidate === 'g1' ? bonus : candidate === 'g2' ? Math.floor(1.5 * bonus) - bonus : 0
 export const BUD_MAX = { 'Bud-led': 5, Hybrid: 3, 'Tender-led': 1 } as const
 
 /** The tier's Tender: every production skill at the Crafting level, every combat skill at the combat level, no Buds or gear. */
@@ -97,6 +102,10 @@ function realize(tier: TierId, style: string, gear: GearAsset[], buds: BudAsset[
   }
   state = applyCommand(state, { type: 'setFormation', budIds: state.buds.map(({ id }) => id) }, 0).state
   const team = buildFormation(state)
+  // Candidate scaling, applied to the raw commander before battleRoster halves a reserve Tender; bonuses come from the equipped gear.
+  const equipped = (slot: 'weapon' | 'armor') => state.equipment.find((entry) => entry.id === state.loadout[slot])?.bonus ?? 0
+  team.commander.attack += extraBonus(equipped('weapon'))
+  team.commander.health += extraBonus(equipped('armor'))
   const spentMinutes = gear.reduce((sum, asset) => sum + asset.minutes, 0) + buds.reduce((sum, asset) => sum + asset.minutes, 0)
   assert.ok(spentMinutes <= budgetMinutes + 1e-9, `${style} exceeds its budget`)
   return {

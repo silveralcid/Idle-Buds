@@ -1,6 +1,6 @@
 # Evidence — Gear balance at equal acquisition budget (C05) — 2026-12-01
 
-**Status:** DECLARED. This file is committed before any measurement under this method. **Kind:** TEST. **Executor:** Claude desktop session (Opus integration owner; Sonnet implementer). **Issue:** [C05 #45](https://github.com/silveralcid/Idle-Buds/issues/45). **Base:** `main` `42e6477` (battle rules v2, K2 abilities).
+**Status:** EVALUATED — candidates did not meet targets; current rules kept (holdout not run because no candidate was selected). The method sections below were each committed before their measurement. **Kind:** TEST. **Executor:** Claude desktop session (Opus integration owner; Sonnet implementer). **Issue:** [C05 #45](https://github.com/silveralcid/Idle-Buds/issues/45). **Base:** `main` `42e6477` (battle rules v2, K2 abilities).
 
 **References:**
 - Melvor Idle: equipment is tiered, costs materials and levels, and is weighed against what the same time could otherwise buy.
@@ -141,3 +141,60 @@ Both use the allowed knob, *Tender gear scaling for battles not yet fought*. Gea
 3. Then implement it in `buildFormation` and check pacing (target 5) on lab `baseline`, `select`, then holdout once.
 
 If neither candidate meets targets 1–4, C0 stays. Both results are recorded, and #45 stays open with the evidence.
+
+## Candidate results (baseline; holdout not run)
+
+`node tools/experiments-c05.ts --seeds baseline --candidate g1|g2` writes `.repo-local/c05-baseline-<candidate>.json`. The integrator re-ran G1, and its output was byte-identical to the implementer's.
+
+Fixtures and count choices are C0's. The choice procedure would also pick C0's counts under both candidates.
+
+**Tender stats (attack / health):**
+
+| Style | T1 | T2 | T3 |
+| --- | --- | --- | --- |
+| Tender-led, G1 | 12/31 | 19/41 | 26/47 |
+| Tender-led, G2 | 10/28 | 16/37 | 22/43 |
+| Bud-led | one armor step lower than the others | | |
+
+**Tender-led vs Bud-led** (first-side win share):
+
+| Candidate | T1 | T2 | T3 |
+| --- | --- | --- | --- |
+| C0 | 0.670 | 0 | 0 |
+| G1 | 0.670 | 0 | 0.338 |
+| G2 | 0.670 | 0 | 0.338 |
+
+**Tender-led vs Hybrid** (first-side win share):
+
+| Candidate | T1 | T2 | T3 |
+| --- | --- | --- | --- |
+| C0 | 0.948 | 0.075 | 0.058 |
+| G1 | 0.948 | 0.075 | 0.938 |
+| G2 | 0.948 | 0.075 | 0.892 |
+
+Bud-led beats Hybrid by at least 0.95 at every tier under every candidate. Draws are 0. Mirror bias stays within ± 3 pp.
+
+**Targets:**
+
+| Candidate | Target 1 (every style can win) | Target 2 (no style dominates) | Targets 3 and 4 |
+| --- | --- | --- | --- |
+| G1 | Fails at every tier | Fails at T2 | Pass |
+| G2 | Fails at every tier | Fails at T2 | Pass |
+
+## Decision
+
+**C0 stays.** Neither candidate meets targets 1 and 2, so no runtime rule changes. The method (M1, M2) and the harness are kept as tools-only measurement. #45 stays open with this evidence.
+
+**What was learned:**
+- **The C01/C02 failure was the proxy, not Tender dominance.** At equal acquisition budget, gear costs under a Tender-minute and is soon capped, so every style can afford it.
+- **Gear is a complement, not an alternative to Buds.** With gear on every Tender, Bud count decides T2 and T3: five Buds win. At T1 a geared lone Tender beats Bud teams.
+- **Gear scaling alone cannot fix this.**
+  - Scaling the Tender's gear changes T3 (Tender-led beats Hybrid and takes a third of games against Bud-led).
+  - It leaves T1 and T2 essentially unchanged.
+  - The three-Bud Hybrid loses to the five-Bud team at every tier.
+  - Gear scaling and the reserve or Command values cannot make "fewer Buds plus the same gear" competitive with "more Buds plus the same gear".
+
+**Recommendation for a later attempt.** This is outside the knobs C05 allowed.
+- Give Tender-led play a real budget sink. Melvor ties player power to tiered, level-gated equipment, so higher gear tiers or levels would fit that model.
+- Or define the styles as formations of the same owned assets, with composition-aware templates, instead of how many Buds were bought.
+- Either option needs its own declared targets.
