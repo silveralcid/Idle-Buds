@@ -6,7 +6,7 @@ import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { buildApp } from '../../server/app.ts'
 import { fillTax } from '../../server/market.ts'
 import type { WorldCommand, WorldView } from '../../server/world-types.ts'
-import { CHALLENGES } from '../../src/data/catalog.ts'
+import { CHALLENGE_COOLDOWN_MS, CHALLENGES } from '../../src/data/catalog.ts'
 import { activityAssigned, isBudCommitted } from '../../src/game/breeding.ts'
 import type { AdvanceSummary, Bud, GameCommand, PlayerView } from '../../src/game/types.ts'
 import { journeyActions } from '../../tools/lab/journey-policy.ts'
@@ -264,28 +264,30 @@ describe('combined multiplayer candidate journey', () => {
     // ---- Phase 2b: a Bramble Warden attempt (a clear is not required) ----
     now += 5 * SECOND
     const challenger = a
+    // Policy v4 attempts challenges itself in phase 1, so this attempt may follow earlier ones: wait out the rest period.
+    if ((await challenger.state()).challenges?.['bramble-warden']) now += CHALLENGE_COOLDOWN_MS
     const before = await prepare(challenger)
-    expect(before.challenges?.['bramble-warden']).toBeUndefined()
+    const prior = before.challenges?.['bramble-warden']
     await challenger.send({ type: 'attemptChallenge', challengeId: 'bramble-warden' })
     const attempted = await challenger.state()
     const record = attempted.challenges!['bramble-warden']
-    expect(record).toMatchObject({ attempts: 1, lastAt: now })
+    expect(record).toMatchObject({ attempts: (prior?.attempts ?? 0) + 1, lastAt: now })
     expect(record.last.waves).toHaveLength(1)
     expect(record.last.waves.length).toBeLessThanOrEqual(CHALLENGES['bramble-warden'].waves.length)
     expect(record.last.waves[0].winner === 'left').toBe(record.last.won)
-    expect(record.clears).toBe(record.last.won ? 1 : 0)
+    expect(record.clears).toBe((prior?.clears ?? 0) + (record.last.won ? 1 : 0))
     expect(attempted.coins).toBe(before.coins)
-    if (record.last.won) {
+    if (record.last.won && !prior?.clears) {
       expect(record.firstClearAt).toBe(now)
       expect(items(attempted, 'portal-compound') + sum(Object.values(attempted.pendingRewards).map((entry) => entry.items['portal-compound'] ?? 0)))
         .toBe(items(before, 'portal-compound') + 6)
-    } else {
-      expect(record.firstClearAt).toBeUndefined()
+    } else if (!record.last.won) {
+      expect(record.firstClearAt).toBe(prior?.firstClearAt)
       expect(items(attempted, 'portal-compound')).toBe(items(before, 'portal-compound'))
     }
     const early = await challenger.send({ type: 'attemptChallenge', challengeId: 'bramble-warden' }, 'rejected')
     expect(early.body.message).toContain('recovering')
-    expect((await challenger.state()).challenges!['bramble-warden'].attempts).toBe(1)
+    expect((await challenger.state()).challenges!['bramble-warden'].attempts).toBe((prior?.attempts ?? 0) + 1)
     log.challenge = { id: 'bramble-warden', challenger: challenger.name, cleared: record.last.won, waves: record.last.waves.length, rounds: record.last.waves.map((wave) => wave.winner) }
 
     mark('phase2b')
@@ -365,6 +367,12 @@ describe('combined multiplayer candidate journey', () => {
     mark('phase4')
     // ---- Phase 5: ranked unlock, publish, availability, a match against the other account's defense ----
     now += 5 * SECOND
+    // Ranked pairs accounts of equal progression (zones unlocked). The policy paces each account differently, so keep playing
+    // both with ordinary check-ins until they match (bounded; a mismatch that never closes fails the availability check below).
+    for (let extra = 0; extra < 60 && (await a.state()).unlockedZones.length !== (await b.state()).unlockedZones.length; extra += 1) {
+      now += CHECK_IN_MS
+      for (const player of [a, b]) await player.play(false)
+    }
     for (const player of [a, b]) {
       const view = await prepare(player)
       expect(view.stats.catches).toBeGreaterThan(0)
