@@ -8,6 +8,12 @@ export type Tier = 1 | 2 | 3
 export type IVs = Record<'attack' | 'health' | 'gather' | 'craft', number>
 export type Trait = 'Stalwart' | 'Keen' | 'Diligent' | 'Precise'
 export type Technique = 'Guard' | 'Strike' | 'Mend'
+/** Triggered signature abilities, one per species (battle rules version 2). */
+export type AbilityId = 'rally' | 'bulwark' | 'pierce' | 'second-wind' | 'avenge' | 'last-gift'
+export type AbilityName = 'Rally' | 'Bulwark' | 'Pierce' | 'Second Wind' | 'Avenge' | 'Last Gift'
+export type AbilityTrigger = 'battle start' | 'enters the frontline' | 'first attack' | 'survives a hit at half health or less' | 'an ally Bud is defeated' | 'this Bud is defeated'
+/** Battle ability effects: techniques, the version-2 Command aura and the signature abilities. */
+export type BattleEffect = Technique | 'Command' | AbilityName
 export type Sex = 'Female' | 'Male' | 'Asexual'
 export type Upgrade = 'tool' | 'worker' | 'storage' | 'remote'
 export type GearSlot = 'weapon' | 'armor'
@@ -23,6 +29,8 @@ export interface Species {
   health: number
   aptitudes: readonly ProductionSkill[]
   ability: Technique
+  /** Triggered battle ability. Separate from the technique `ability`. */
+  signature: AbilityId
   techniques: readonly Technique[]
   breedingGroup: string
   asexual?: boolean
@@ -95,6 +103,8 @@ export interface BattleUnit {
   affinity?: Affinity
   ability?: Technique
   technique?: Technique
+  /** Triggered signature ability of a Bud; the Tender has none. */
+  signature?: AbilityId
 }
 
 export interface BattleTeam {
@@ -110,7 +120,7 @@ export interface BattleEvent {
   amount?: number
   /** Authoritative resulting target HP for hits and healing. */
   health?: number
-  effect?: Technique
+  effect?: BattleEffect
   text: string
 }
 

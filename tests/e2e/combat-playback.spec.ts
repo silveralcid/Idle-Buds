@@ -47,11 +47,14 @@ test('visual battle controls follow the recorded turns while the server patrol c
   const step = Number(beforeStep.match(/(\d+)\//)?.[1])
   await replay.getByRole('button', { name: 'Step', exact: true }).click()
   await expect(replay.locator('.battle-heading > small')).toContainText(`Paused · ${step + 1}/`)
-  for (let i = 0; i < 8 && !/damage/.test(await replay.locator('.battle-caption').innerText()); i += 1) {
+  // Guard (incl. Bulwark) can absorb a hit and a defeated frontliner is replaced at once (rules v2),
+  // so step until the recorded events leave a damaged unit on the frontline.
+  const damaged = () => replay.locator('.battle-frontline meter').evaluateAll((meters) => meters.some((meter) => (meter as HTMLMeterElement).value < (meter as HTMLMeterElement).max))
+  for (let i = 0; i < 30 && !(await damaged()); i += 1) {
     await replay.getByRole('button', { name: 'Step', exact: true }).click()
   }
-  await expect(replay.locator('.battle-caption')).toContainText('damage')
-  expect(await replay.locator('.battle-frontline meter').evaluateAll((meters) => meters.some((meter) => (meter as HTMLMeterElement).value < (meter as HTMLMeterElement).max))).toBe(true)
+  expect(await damaged()).toBe(true)
+  await expect(replay.locator('.battle-caption')).not.toHaveText('')
   await page.screenshot({ path: testInfo.outputPath('combat-playback.png'), fullPage: true })
   await replay.getByRole('combobox', { name: 'Playback speed' }).selectOption('4')
   await replay.getByRole('button', { name: 'Skip', exact: true }).click()

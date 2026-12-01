@@ -57,8 +57,8 @@ describe('versioned XP curve', () => {
   })
 
   it('bumps the save version but not the battle-rules version', () => {
-    // RULES_VERSION seeds battle RNG and keys ranked defenses; G01 changes progression, not battle rules.
-    expect([RULES_VERSION, SAVE_VERSION]).toEqual([1, 3])
+    // RULES_VERSION seeds battle RNG and keys ranked defenses; version 2 adds the C01 combat roles.
+    expect([RULES_VERSION, SAVE_VERSION]).toEqual([2, 3])
     expect(createPlayer('Tester', 0, 'seed').version).toBe(3)
   })
 })

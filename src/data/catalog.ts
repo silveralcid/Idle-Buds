@@ -1,5 +1,5 @@
 import type {
-  Affinity, CombatSkill, GearSlot, ProductionSkill, Rarity, Skill, Species, Technique, Tier, Upgrade, ZoneId,
+  AbilityId, AbilityName, AbilityTrigger, Affinity, CombatSkill, GearSlot, ProductionSkill, Rarity, Skill, Species, Technique, Tier, Upgrade, ZoneId,
 } from '../game/types.ts'
 
 export const PRODUCTION_SKILLS: readonly ProductionSkill[] = [
@@ -138,13 +138,43 @@ export const GEAR_DEFINITIONS: Readonly<Record<string, GearDefinition>> = {
   'tide-shell': { name: 'Tide Shell', slot: 'armor', skill: 'Resonance', level: 22, minBonus: 3, maxBonus: 6, techniques: ['Mend', 'Guard'] },
 }
 
+export interface AbilityDefinition {
+  id: AbilityId
+  name: AbilityName
+  description: string
+  trigger: AbilityTrigger
+  target: string
+  /** Candidate K1 amount (K2 doubles it, except Pierce). Pierce has no amount. */
+  amount: number
+  limit: number
+}
+
+/** Triggered signature abilities (docs/evidence/tests/abilities-c02-2026-12-01.md, candidate K1). */
+export const ABILITIES: Readonly<Record<AbilityId, AbilityDefinition>> = {
+  rally: { id: 'rally', name: 'Rally', trigger: 'battle start', target: 'Every other Bud on its team that shares its affinity', amount: 1, limit: 1, description: 'At the start of battle, every other Bud on its team with the same affinity gains +1 attack.' },
+  bulwark: { id: 'bulwark', name: 'Bulwark', trigger: 'enters the frontline', target: 'Itself', amount: 2, limit: 1, description: 'When it first enters the frontline, it gains 2 Guard.' },
+  pierce: { id: 'pierce', name: 'Pierce', trigger: 'first attack', target: 'The enemy frontliner', amount: 0, limit: 1, description: 'Its first attack ignores the enemy Guard, which stays up.' },
+  'second-wind': { id: 'second-wind', name: 'Second Wind', trigger: 'survives a hit at half health or less', target: 'Itself', amount: 3, limit: 1, description: 'Once, when a hit leaves it at half health or less, it heals 3 health.' },
+  avenge: { id: 'avenge', name: 'Avenge', trigger: 'an ally Bud is defeated', target: 'Itself, while alive', amount: 2, limit: 2, description: 'When an ally Bud is defeated, it gains +2 attack (up to twice).' },
+  'last-gift': { id: 'last-gift', name: 'Last Gift', trigger: 'this Bud is defeated', target: 'The next unit on its team', amount: 3, limit: 1, description: 'When defeated, the next unit on its team gains +3 health and heals 3.' },
+}
+
+const SIGNATURES: Readonly<Record<string, AbilityId>> = {
+  pebbleback: 'bulwark', shardram: 'bulwark', breakwater: 'bulwark',
+  coilbit: 'pierce', voltrail: 'pierce',
+  spriglet: 'second-wind', latticelark: 'second-wind', roothalo: 'second-wind',
+  whispermoth: 'last-gift', mirrorgill: 'last-gift',
+  tinwhisker: 'avenge', chantfin: 'avenge',
+  sparkshrew: 'rally', beaconorb: 'rally', kelpkeeper: 'rally',
+}
+
 function species(
   id: string, name: string, affinity: Affinity, tier: Tier, rarity: Rarity, attack: number, health: number,
   aptitudes: readonly ProductionSkill[], ability: Technique, breedingGroup: string, capturePenalty: number,
   asexual = false,
 ): Species {
   const techniques: readonly Technique[] = ability === 'Guard' ? ['Strike', 'Mend'] : ['Guard', ability]
-  return { id, name, affinity, tier, rarity, attack, health, aptitudes, ability, techniques, breedingGroup, capturePenalty, asexual }
+  return { id, name, affinity, tier, rarity, attack, health, aptitudes, ability, signature: SIGNATURES[id], techniques, breedingGroup, capturePenalty, asexual }
 }
 
 const roster = [

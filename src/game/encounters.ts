@@ -52,7 +52,7 @@ function chooseSpecies(zoneId: ZoneId, random: Random): Species {
 }
 
 function wildUnit(species: Species, id: string): BattleUnit {
-  return { id, name: species.name, speciesId: species.id, attack: species.attack, health: species.health, affinity: species.affinity, ability: species.ability }
+  return { id, name: species.name, speciesId: species.id, attack: species.attack, health: species.health, affinity: species.affinity, ability: species.ability, signature: species.signature }
 }
 
 export function completeEncounter(state: GameState, zoneId: ZoneId, at: number): void {

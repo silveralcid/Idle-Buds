@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict'
 import { performance } from 'node:perf_hooks'
 import { writeFile, mkdir } from 'node:fs/promises'
-import { advance, applyCommand, buildFormation, createPlayer, MAX_BATTLE_ROUNDS, resolveBattle } from '../src/game/index.ts'
+import { advance, applyCommand, buildFormation, COMMAND_AURA, createPlayer, MAX_BATTLE_ROUNDS, resolveBattle, RULES_VERSION, TENDER_ID } from '../src/game/index.ts'
 import { NODES, SPECIES } from '../src/data/catalog.ts'
 import { addBud, rollGenetics } from '../src/game/breeding.ts'
 import { sourceFor } from '../src/game/random.ts'
-import type { ActivityOrder, BattleResult, BattleTeam, GameState, Gear } from '../src/game/types.ts'
+import type { ActivityOrder, BattleResult, BattleTeam, BattleUnit, GameState, Gear, Technique } from '../src/game/types.ts'
 import { progressedFixture } from './fixtures.ts'
 import { runScenario } from './lab/runner.ts'
 
@@ -99,14 +99,14 @@ function relativeWinner(result: BattleResult, swap: boolean) {
   return (result.winner === 'left') !== swap ? 'wins' : 'losses'
 }
 
-function checkedBattle(left: BattleTeam, right: BattleTeam, seed: string, effects = true) {
-  const result = resolveBattle(left, right, seed, { effects })
+function checkedBattle(left: BattleTeam, right: BattleTeam, seed: string, effects = true, aura?: number, abilityScale?: number) {
+  const result = resolveBattle(left, right, seed, { effects, aura, abilityScale })
   assert.ok(result.rounds <= MAX_BATTLE_ROUNDS)
-  assert.deepEqual(resolveBattle(left, right, seed, { effects }), result)
+  assert.deepEqual(resolveBattle(left, right, seed, { effects, aura, abilityScale }), result)
   return result
 }
 
-function combat() {
+function combatStyles() {
   const weapon: Gear = { id: 'lab-weapon', definitionId: 'tide-resonator', slot: 'weapon', bonus: 5, technique: 'Strike' }
   const armor: Gear = { id: 'lab-armor', definitionId: 'fiber-vest', slot: 'armor', bonus: 5, technique: 'Guard' }
   const styles = {
@@ -119,6 +119,11 @@ function combat() {
       { speciesId: 'coilbit', attack: 0, health: 3 }, { speciesId: 'pebbleback', attack: 0, health: 6 },
     ], [weapon]),
   }
+  return styles
+}
+
+function combat() {
+  const styles = combatStyles()
   const entries = Object.entries(styles)
   const strengths = Object.fromEntries(entries.map(([name, team]) => [name, teamStrength(team)]))
   assert.equal(new Set(Object.values(strengths)).size, 1)
@@ -151,7 +156,7 @@ function combat() {
   }
   return {
     note: 'Three prepared styles with three assets each, equal Tender XP and equal ranked strength. Asset acquisition time and market price are uncontrolled. Seeds can change event order while preserving win/loss outcomes. Wins and losses are from the first style’s perspective.',
-    disposition: 'Keep the implemented effects as the playtest variant. These pairings qualify replay and position symmetry. Human play and a larger set of compositions are needed for a balance decision.',
+    disposition: 'Keep the implemented effects as the playtest variant. These pairings qualify replay and position symmetry under sequential first-strike battle rules; the combat-candidates section compares the Command aura rates. Human play and a larger set of compositions are needed for a balance decision.',
     strengths, rows,
   }
 }
@@ -191,7 +196,7 @@ async function production() {
   }
 }
 
-function rankedCoverage() {
+function rankedCoverage(aura?: number, abilityScale?: number) {
   const formationCount = 100
   const snapshots = Array.from({ length: formationCount }, (_, index) => {
     const random = sourceFor('ranked-lab', 'formation', index)
@@ -221,6 +226,7 @@ function rankedCoverage() {
   let mostCandidates = 0
   let positionDisagreements = 0
   const results = { wins: 0, losses: 0, draws: 0 }
+  let nonTerminating = 0
   const noMatch = []
   for (const challenger of snapshots) {
     // Same static bands as the server. Real matchmaking also checks blocks,
@@ -243,8 +249,11 @@ function rankedCoverage() {
     minimumRatio = Math.min(minimumRatio, ratio)
     assert.ok(ratio >= 0.65)
     const seed = `ranked-${challenger.index}`
-    const left = relativeWinner(checkedBattle(challenger.team, opponent.team, seed), false)
-    const right = relativeWinner(checkedBattle(opponent.team, challenger.team, seed), true)
+    const first = checkedBattle(challenger.team, opponent.team, seed, true, aura, abilityScale)
+    const second = checkedBattle(opponent.team, challenger.team, seed, true, aura, abilityScale)
+    nonTerminating += Number(first.rounds >= MAX_BATTLE_ROUNDS && first.winner === 'draw') + Number(second.rounds >= MAX_BATTLE_ROUNDS && second.winner === 'draw')
+    const left = relativeWinner(first, false)
+    const right = relativeWinner(second, true)
     results[left] += 1
     positionDisagreements += Number(left !== right)
     matched += 1
@@ -254,19 +263,140 @@ function rankedCoverage() {
     disposition: 'Exercise rated matching during the internal playtest. A varied synthetic denominator with a known isolation case establishes coverage for this fixture only.',
     snapshots: formationCount, matched, noMatch, strengthBySlots, fewestCandidates, mostCandidates,
     smallestSelectedStrengthRatio: Number(minimumRatio.toFixed(3)), positionDisagreements, results,
+    drawRate: matched ? results.draws / matched : 0, nonTerminating,
   }
+}
+
+// C02 candidates K1 and K2 (triggered signature abilities on battle rules version 2; Command aura 0.15; no volley).
+// K1 uses the tabled amounts and K2 doubles them (Pierce unchanged). Proxy fixtures, not acquisition cost.
+const ABILITY_EFFECTS = ['Rally', 'Bulwark', 'Pierce', 'Second Wind', 'Avenge', 'Last Gift'] as const
+
+function countAbilities(result: BattleResult, into: Record<string, number>) {
+  for (const event of result.events) if (event.type === 'ability' && event.effect && (ABILITY_EFFECTS as readonly string[]).includes(event.effect)) into[event.effect] = (into[event.effect] ?? 0) + 1
+}
+
+/** Paired-seed share of `first` against `second`, both side orders, over `seeds` seeds. */
+function pairedShare(first: BattleTeam, second: BattleTeam, seeds: number, abilityScale: number, tag: string) {
+  const share = { firstWins: 0, secondWins: 0, draws: 0 }
+  const abilityEvents: Record<string, number> = {}
+  let nonTerminating = 0
+  for (let seed = 0; seed < seeds; seed += 1) {
+    for (const swap of [false, true]) {
+      const result = swap ? checkedBattle(second, first, `${tag}-${seed}`, true, undefined, abilityScale) : checkedBattle(first, second, `${tag}-${seed}`, true, undefined, abilityScale)
+      nonTerminating += Number(result.rounds >= MAX_BATTLE_ROUNDS && result.winner === 'draw')
+      const outcome = relativeWinner(result, swap)
+      share[outcome === 'wins' ? 'firstWins' : outcome === 'losses' ? 'secondWins' : 'draws'] += 1
+      countAbilities(result, abilityEvents)
+    }
+  }
+  const battles = seeds * 2
+  return { battles, firstWinShare: share.firstWins / battles, secondWinShare: share.secondWins / battles, drawShare: share.draws / battles, abilityEvents, nonTerminating }
+}
+
+function speciesUnit(speciesId: string, slot: number, technique?: Technique): BattleUnit {
+  const species = SPECIES[speciesId]
+  return { id: `${speciesId}-${slot}`, name: species.name, speciesId, attack: species.attack, health: species.health, affinity: species.affinity, ability: species.ability, signature: species.signature, technique }
+}
+
+/** A hand-built composition: Buds in formation order, led by an average Tender (which gets the Command aura). */
+function composition(budIds: string[], techniques: Record<string, Technique> = {}): BattleTeam {
+  return { buds: budIds.map((id, slot) => speciesUnit(id, slot, techniques[id])), commander: { id: TENDER_ID, name: 'Tender', attack: 8, health: 20 } }
+}
+
+const COMPOSITIONS: Record<string, BattleTeam> = {
+  'Bulwark front + Avenge back': composition(['pebbleback', 'shardram', 'tinwhisker', 'chantfin']),
+  'Rally Surge trio': composition(['sparkshrew', 'beaconorb', 'voltrail']),
+  'Pierce line': composition(['coilbit', 'voltrail', 'coilbit']),
+  'Last Gift chain': composition(['whispermoth', 'mirrorgill', 'breakwater']),
+  'Second Wind line': composition(['spriglet', 'latticelark', 'roothalo']),
+}
+
+function compositionSection(abilityScale: number) {
+  const entries = Object.entries(COMPOSITIONS)
+  const pairings = []
+  for (const [index, [firstName, first]] of entries.entries()) {
+    for (const [secondName, second] of entries.slice(index + 1)) {
+      pairings.push({ first: firstName, second: secondName, pairedSeeds: 100, ...pairedShare(first, second, 100, abilityScale, 'composition') })
+    }
+  }
+  const favorable = pairings.filter((row) => Math.max(row.firstWinShare, row.secondWinShare) >= 0.65 && row.drawShare <= 0.05).length
+  return { pairings, pairingsAtLeast65_35: favorable }
+}
+
+/** Same Buds in reversed order, and one changed learned technique, against each other composition. */
+function sensitivitySection(abilityScale: number) {
+  const subject = ['pebbleback', 'tinwhisker', 'sparkshrew', 'coilbit']
+  const variants = {
+    base: composition(subject),
+    reversed: composition([...subject].reverse()),
+    'front Guard': composition(subject, { pebbleback: 'Guard' }),
+    'front Strike': composition(subject, { pebbleback: 'Strike' }),
+  }
+  const rows = Object.entries(COMPOSITIONS).map(([opponent, team]) => {
+    const results = Object.fromEntries(Object.entries(variants).map(([name, variant]) => [name, pairedShare(variant, team, 100, abilityScale, 'sensitivity')]))
+    const delta = (a: string, b: string) => Math.round((results[a].firstWinShare - results[b].firstWinShare) * 100)
+    return {
+      opponent,
+      winShare: Object.fromEntries(Object.entries(results).map(([name, row]) => [name, row.firstWinShare])),
+      abilityEvents: Object.fromEntries(Object.entries(results).map(([name, row]) => [name, row.abilityEvents])),
+      reversedOrderChangePp: delta('reversed', 'base'), techniqueChangePp: delta('front Strike', 'front Guard'),
+    }
+  })
+  return { subject, rows, largestOrderChangePp: Math.max(...rows.map((row) => Math.abs(row.reversedOrderChangePp))), largestTechniqueChangePp: Math.max(...rows.map((row) => Math.abs(row.techniqueChangePp))) }
+}
+
+function combatCandidates() {
+  const styles = combatStyles()
+  const entries = Object.entries(styles)
+  const mirrorSeeds = 2_000
+  const candidates = [1, 2].map((abilityScale) => {
+    const matchups = []
+    let nonTerminating = 0
+    for (const [index, [firstStyle, first]] of entries.entries()) {
+      for (const [secondStyle, second] of entries.slice(index + 1)) {
+        const row = pairedShare(first, second, 100, abilityScale, 'combat')
+        nonTerminating += row.nonTerminating
+        matchups.push({ firstStyle, secondStyle, battles: row.battles, firstWinShare: row.firstWinShare, secondWinShare: row.secondWinShare, drawShare: row.drawShare, abilityEvents: row.abilityEvents })
+      }
+    }
+    const ranked = rankedCoverage(COMMAND_AURA, abilityScale)
+    const mirror = entries.map(([style, team]) => {
+      let leftWins = 0
+      let rightWins = 0
+      let draws = 0
+      for (let seed = 0; seed < mirrorSeeds; seed += 1) {
+        const result = checkedBattle(team, structuredClone(team), `mirror-${seed}`, true, undefined, abilityScale)
+        nonTerminating += Number(result.rounds >= MAX_BATTLE_ROUNDS && result.winner === 'draw')
+        if (result.winner === 'left') leftWins += 1
+        else if (result.winner === 'right') rightWins += 1
+        else draws += 1
+      }
+      const decided = leftWins + rightWins
+      return {
+        style, seeds: mirrorSeeds, leftWinShare: leftWins / mirrorSeeds, rightWinShare: rightWins / mirrorSeeds, drawShare: draws / mirrorSeeds,
+        sigmaFromEven: decided ? Math.abs(leftWins - decided / 2) / (Math.sqrt(decided) / 2) : 0,
+      }
+    })
+    nonTerminating += ranked.nonTerminating
+    return {
+      candidate: abilityScale === 1 ? 'K1' : 'K2', abilityScale, aura: COMMAND_AURA, matchups,
+      rankedDrawRate: ranked.drawRate, rankedBattles: ranked.matched, mirror, nonTerminating,
+      composition: compositionSection(abilityScale), sensitivity: sensitivitySection(abilityScale),
+    }
+  })
+  return { note: 'K1 tabled amounts, K2 doubled (Pierce unchanged); Command aura 0.15, no support volley. Style matchups are paired seeds in both side orders. Proxy fixtures, not acquisition cost; holdout is run once afterwards.', candidates }
 }
 
 const started = performance.now()
 const results = {
-  rulesVersion: 1, onboarding: onboarding(), offline: offline(), combat: combat(), breeding: breeding(),
-  production: await production(), rankedCoverage: rankedCoverage(),
+  rulesVersion: RULES_VERSION, onboarding: onboarding(), offline: offline(), combat: combat(), breeding: breeding(),
+  production: await production(), rankedCoverage: rankedCoverage(), combatCandidates: combatCandidates(),
 }
 await mkdir('.repo-local', { recursive: true })
 await writeFile('.repo-local/experiments.json', JSON.stringify({ ...results, runtimeMs: performance.now() - started }, null, 2) + '\n')
 console.log(JSON.stringify({
   onboarding: { ...results.onboarding, outcomes: undefined },
   offline: results.offline, combat: results.combat, breeding: results.breeding, production: results.production,
-  rankedCoverage: results.rankedCoverage,
+  rankedCoverage: results.rankedCoverage, combatCandidates: results.combatCandidates,
   runtimeMs: Math.round(performance.now() - started),
 }, null, 2))
