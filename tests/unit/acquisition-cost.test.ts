@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { RECIPES } from '../../src/data/catalog.ts'
+import { GEAR_DEFINITIONS, RECIPES } from '../../src/data/catalog.ts'
 import { bonusAtLeast, budMinutes, gearMinutes, itemMinutes, recipeMinutes } from '../../tools/acquisition-cost.ts'
-import { tierFixtures, tierState, TIERS, type TierId } from '../../tools/c05-fixtures.ts'
+import { tierFixtures, tierFixturesM2, tierState, TIERS, type TierId } from '../../tools/c05-fixtures.ts'
 
 const tiers = Object.keys(TIERS) as TierId[]
 
@@ -35,6 +35,19 @@ describe('acquisition cost', () => {
       const first = tierFixtures(tier)
       for (const fixture of Object.values(first.styles)) if (fixture) expect(fixture.spentMinutes).toBeLessThanOrEqual(first.budgetMinutes + 1e-9)
       expect(tierFixtures(tier)).toEqual(first)
+    }
+  })
+
+  it('keeps M2 fixtures within budget, with Bud-led spending exactly B_T and gear never above its maximum bonus', () => {
+    for (const tier of tiers) {
+      const m2 = tierFixturesM2(tier)
+      expect(m2.budLed.spentMinutes).toBeCloseTo(m2.budgetMinutes, 9)
+      expect(m2.budLed.buds).toHaveLength(5)
+      for (const { fixture } of [...m2.hybrid, ...m2.tenderLed]) {
+        expect(fixture.spentMinutes).toBeLessThanOrEqual(m2.budgetMinutes + 1e-9)
+        for (const piece of fixture.gear) expect(piece.bonus).toBeLessThanOrEqual(GEAR_DEFINITIONS[piece.definitionId].maxBonus)
+      }
+      expect(tierFixturesM2(tier).budLed.formation).toEqual(m2.budLed.formation)
     }
   })
 })

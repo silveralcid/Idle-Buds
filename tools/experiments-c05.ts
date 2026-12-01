@@ -2,13 +2,16 @@ import assert from 'node:assert/strict'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { MAX_BATTLE_ROUNDS, resolveBattle } from '../src/game/index.ts'
 import type { BattleResult, BattleTeam } from '../src/game/types.ts'
-import { tierFixtures, TIERS, type StyleFixture, type TierId } from './c05-fixtures.ts'
+import { tierFixtures, tierFixturesM2, TIERS, type StyleFixture, type TierId } from './c05-fixtures.ts'
 
 // C05 phase 1: measure the current rules (C0) on budget-matched style fixtures. Default battle options only.
 const mode = process.argv[process.argv.indexOf('--seeds') + 1]
 assert.ok(mode === 'baseline' || mode === 'holdout', 'Usage: node tools/experiments-c05.ts --seeds baseline|holdout')
+const arg = (name: string, fallback: string) => process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : fallback
+const method = arg('--method', 'm2')
+assert.ok(method === 'm1' || method === 'm2', 'Usage: --method m1|m2 (default m2)')
 const PAIR_SEEDS = 200
-const MIRROR_SEEDS = 2_000
+const MIRROR_SEEDS = method === 'm1' ? 2_000 : 20_000
 const prefix = (kind: 'baseline' | 'holdout') => kind === 'baseline' ? 'c05-base' : 'c05-hold'
 
 function battle(left: BattleTeam, right: BattleTeam, seed: string): BattleResult {
@@ -45,28 +48,49 @@ function mirror(team: BattleTeam, tag: string) {
   }
   return {
     seeds: MIRROR_SEEDS, leftWinShare: left / MIRROR_SEEDS, rightWinShare: right / MIRROR_SEEDS, drawShare: draws / MIRROR_SEEDS, nonTerminating,
-    // Left's deviation from an even split of every battle, in percentage points: (left - right) / (2 * seeds).
-    sideBiasPp: 100 * (left - right) / (2 * MIRROR_SEEDS),
+    // M1: left's deviation from an even split, (left - right) / (2 * seeds). M2: (left - right) / battles, with its standard error.
+    sideBiasPp: 100 * (left - right) / (method === 'm1' ? 2 : 1) / MIRROR_SEEDS,
+    sideBiasStdErrPp: 100 * Math.sqrt(((left + right) / MIRROR_SEEDS - ((left - right) / MIRROR_SEEDS) ** 2) / MIRROR_SEEDS) / (method === 'm1' ? 2 : 1),
   }
 }
 
 const round = (value: number, digits = 3) => Number(value.toFixed(digits))
 const tiers = Object.keys(TIERS) as TierId[]
-const out: Record<string, unknown> = { rules: 'C0 (current)', seeds: mode, pairSeeds: PAIR_SEEDS, mirrorSeeds: MIRROR_SEEDS, tiers: {} }
+const out: Record<string, unknown> = { rules: 'C0 (current)', method, seeds: mode, pairSeeds: PAIR_SEEDS, mirrorSeeds: MIRROR_SEEDS, tiers: {} }
 const summary: string[] = []
 
 for (const tier of tiers) {
-  const fixtures = tierFixtures(tier)
-  // The Tender-led formation is chosen on baseline seeds only, against the other two styles.
-  const others = [fixtures.styles['Bud-led'], fixtures.styles.Hybrid]
-  const variants = [fixtures.styles['Tender-led'], fixtures.styles['Tender-led+Bud']].filter((entry): entry is StyleFixture => entry !== null)
-  const tally = variants.map((variant) => ({
-    variant: variant.style,
-    wins: others.reduce((sum, other) => sum + pairedShare(variant.team, other.team, prefix('baseline')).firstWins, 0),
-  }))
-  const chosen = tally.reduce((best, entry) => entry.wins > best.wins ? entry : best, tally[0])
-  const tender = variants.find((variant) => variant.style === chosen.variant)!
-  const styles = { 'Tender-led': tender, 'Bud-led': fixtures.styles['Bud-led'], Hybrid: fixtures.styles.Hybrid }
+  const wins = (variant: StyleFixture, others: StyleFixture[]) => others.reduce((sum, other) => sum + pairedShare(variant.team, other.team, prefix('baseline')).firstWins, 0)
+  // Counts are chosen on baseline seeds only, in order: Tender-led against Bud-led and the first Hybrid, then Hybrid against Bud-led and the chosen Tender-led. Ties keep the first listed.
+  const pickBest = (variants: StyleFixture[], others: StyleFixture[]) => {
+    const tally = variants.map((variant) => ({ variant: variant.style, wins: wins(variant, others) }))
+    return { tally, chosen: tally.reduce((best, entry) => entry.wins > best.wins ? entry : best, tally[0]).variant }
+  }
+  let fixtures: { spec: (typeof TIERS)[TierId]; budgetMinutes: number; weapon: unknown; armor: unknown; budOptions: { speciesId: string; minutes: number; value: number }[] }
+  let tender: StyleFixture, hybrid: StyleFixture, budLed: StyleFixture
+  let choice: Record<string, unknown>
+  let unspendable: Record<string, number> = {}
+  if (method === 'm1') {
+    const m1 = tierFixtures(tier)
+    fixtures = m1
+    budLed = m1.styles['Bud-led']; hybrid = m1.styles.Hybrid
+    const variants = [m1.styles['Tender-led'], m1.styles['Tender-led+Bud']].filter((entry): entry is StyleFixture => entry !== null)
+    const picked = pickBest(variants, [budLed, hybrid])
+    tender = variants.find((variant) => variant.style === picked.chosen)!
+    choice = { tender: picked }
+  } else {
+    const m2 = tierFixturesM2(tier)
+    fixtures = m2
+    budLed = m2.budLed
+    const tenderPick = pickBest(m2.tenderLed.map((entry) => entry.fixture), [budLed, m2.hybrid[1].fixture])
+    const chosenTender = m2.tenderLed.find((entry) => entry.fixture.style === tenderPick.chosen)!
+    const hybridPick = pickBest(m2.hybrid.map((entry) => entry.fixture), [budLed, chosenTender.fixture])
+    const chosenHybrid = m2.hybrid.find((entry) => entry.fixture.style === hybridPick.chosen)!
+    tender = chosenTender.fixture; hybrid = chosenHybrid.fixture
+    choice = { tender: tenderPick, hybrid: hybridPick }
+    unspendable = { 'Tender-led': round(chosenTender.unspendableMinutes), Hybrid: round(chosenHybrid.unspendableMinutes) }
+  }
+  const styles = { 'Tender-led': tender, 'Bud-led': budLed, Hybrid: hybrid }
   const names = Object.keys(styles) as (keyof typeof styles)[]
   const tag = prefix(mode)
 
@@ -95,22 +119,22 @@ for (const tier of tiers) {
     formation: fixture.formation,
   })
   ;(out.tiers as Record<string, unknown>)[tier] = {
-    levels: fixtures.spec, budgetMinutes: round(fixtures.budgetMinutes), weapon: fixtures.weapon, armor: fixtures.armor, tenderRemainderMinutes: round(fixtures.tenderRemainder),
+    levels: fixtures.spec, budgetMinutes: round(fixtures.budgetMinutes), weapon: fixtures.weapon, armor: fixtures.armor,
     budOptions: fixtures.budOptions.map((b) => ({ ...b, minutes: round(b.minutes), valuePerMinute: round(b.value / b.minutes) })),
-    tenderChoice: { rule: 'more wins vs Bud-led and Hybrid on baseline seeds; ties keep solo', tally, chosen: chosen.variant, withBudAvailable: fixtures.styles['Tender-led+Bud'] !== null },
+    choice, unspendableMinutes: unspendable,
     fixtures: names.map((name) => describe(styles[name])), pairs, mirrors, nonTerminating, targets,
   }
-  summary.push(`\n== ${tier} (${fixtures.spec.zoneId}) budget ${round(fixtures.budgetMinutes)} min; Tender-led choice: ${chosen.variant}`)
+  summary.push(`\n== ${tier} (${fixtures.spec.zoneId}) budget ${round(fixtures.budgetMinutes)} min; ${tender.style}, ${hybrid.style}`)
   for (const name of names) {
     const f = styles[name]
     summary.push(`  ${name}: spent ${round(f.spentMinutes)} | Tender ${f.tender.attack}/${f.tender.health} | gear ${f.gear.map((g) => `${g.definitionId}+${g.bonus}`).join(',') || '-'} | buds ${f.formation.map((b) => `${b.speciesId} ${b.attack}/${b.health}`).join(', ') || '-'}`)
   }
   for (const row of pairs) summary.push(`  ${row.first} vs ${row.second}: ${round(row.firstWinShare)} / ${round(row.secondWinShare)} / draws ${round(row.drawShare)}`)
-  for (const name of names) summary.push(`  mirror ${name}: L ${round(mirrors[name].leftWinShare)} R ${round(mirrors[name].rightWinShare)} D ${round(mirrors[name].drawShare)} bias ${round(mirrors[name].sideBiasPp, 2)}pp`)
+  for (const name of names) summary.push(`  mirror ${name}: ±${round(mirrors[name].sideBiasStdErrPp, 2)}se L ${round(mirrors[name].leftWinShare)} R ${round(mirrors[name].rightWinShare)} D ${round(mirrors[name].drawShare)} bias ${round(mirrors[name].sideBiasPp, 2)}pp`)
   summary.push(`  non-terminating: ${nonTerminating}`)
   for (const [label, target] of Object.entries(targets)) summary.push(`  [${target.pass ? 'PASS' : 'FAIL'}] ${label}`)
 }
 
 await mkdir('.repo-local', { recursive: true })
-await writeFile(`.repo-local/c05-${mode}.json`, JSON.stringify(out, null, 2) + '\n')
+await writeFile(`.repo-local/c05-${mode}${method === 'm1' ? '-m1' : ''}.json`, JSON.stringify(out, null, 2) + '\n')
 console.log(summary.join('\n'))

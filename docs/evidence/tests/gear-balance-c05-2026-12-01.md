@@ -99,3 +99,45 @@ Target 4 also had too few seeds. Identical mirror teams give the same battle in 
 **Mirror bias.** 20,000 seeds per style per tier, giving a standard error of about 0.7 pp. Targets 1–4 are otherwise unchanged.
 
 **Candidates.** The candidate rule is unchanged. C0 is measured under M2 on baseline. If it fails, at most two candidates are declared here before they are evaluated, and the holdout is run once.
+
+## C0 under M2 (baseline; holdout not run)
+
+200 paired seeds per matchup, in both side orders. Draws 0 and non-terminating battles 0 everywhere. Win shares are first style / second style.
+
+| Matchup | T1 | T2 | T3 |
+| --- | --- | --- | --- |
+| Tender-led vs Bud-led | 0.670 / 0.330 | 0 / 1 | 0 / 1 |
+| Tender-led vs Hybrid | 0.948 / 0.052 | 0.075 / 0.925 | 0.058 / 0.943 |
+| Bud-led vs Hybrid | 0.970 / 0.030 | 1 / 0 | 0.978 / 0.022 |
+
+**Fixtures.**
+- *Tender-led:* solo, which was chosen over adding one Bud at every tier. It leaves 4.4 / 11.2 / 20.8 Tender-minutes of budget it cannot spend, because gear reaches its maximum bonus.
+- *Hybrid:* three Buds, chosen over two.
+- *Bud-led:* five Buds of the best value-per-minute species: Coilbit, Shardram or Kelpkeeper.
+
+**Mirror bias** (20,000 seeds; standard error 0.71 pp) runs from −0.33 to −1.77 pp. All are within ± 3 pp, but every value leans the same way. This is recorded for M01's paired-side follow-up.
+
+**Targets.**
+- 1 fails at every tier.
+- 2 fails at T2 and T3.
+- 3 and 4 pass.
+
+**Reading.** At equal budget, gear is cheap and soon capped, so a lone Tender has nowhere to spend its budget. Bud count then decides T2 and T3. At T1 the solo geared Tender still beats Bud teams.
+
+## Candidates (declared before evaluation)
+
+Both use the allowed knob, *Tender gear scaling for battles not yet fought*. Gear stays as owned (no reroll), and each change only raises the value of a piece. The gear bonus grows with tier (+2 / +4 at T1 up to +7 / +7 at T3), so scaling it adds more Tender power at higher tiers, where the Tender falls behind.
+
+- **G1:** the Tender's weapon bonus counts twice toward attack, and its armor bonus twice toward health.
+- **G2:** both bonuses count 1.5 times, rounded down.
+
+**How they are evaluated:**
+- In the harness, by adjusting the commander's stats after `buildFormation`.
+- Same fixtures, M2 templates and tier choices as C0, on baseline seeds.
+
+**Rule:**
+1. Take G2 if it meets targets 1–4 at every tier. Otherwise take G1 if it does.
+2. Confirm the chosen candidate on holdout once.
+3. Then implement it in `buildFormation` and check pacing (target 5) on lab `baseline`, `select`, then holdout once.
+
+If neither candidate meets targets 1–4, C0 stays. Both results are recorded, and #45 stays open with the evidence.

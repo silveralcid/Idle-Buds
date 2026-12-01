@@ -124,3 +124,47 @@ export function tierFixtures(tier: TierId) {
     },
   }
 }
+
+/** One bonus step up for a piece if the total stays within `limit`; otherwise unchanged. */
+function raiseOne(piece: GearAsset, limit: number, spent: number, state: GameState, crafting: number) {
+  if (piece.bonus >= GEAR_DEFINITIONS[piece.definitionId].maxBonus) return { piece, spent }
+  const minutes = gearMinutes(piece.definitionId, piece.bonus + 1, crafting, state)
+  if (spent - piece.minutes + minutes > limit + 1e-9) return { piece, spent }
+  return { piece: { ...piece, bonus: piece.bonus + 1, minutes }, spent: spent - piece.minutes + minutes }
+}
+
+/**
+ * Method M2. B_T = median-bonus weapon and armor plus the greedy five-Bud team. Every Tender wears the median set.
+ * Bud-led: five Buds. Hybrid (2 or 3 Buds) raises its weapon to the limit, then its armor. Tender-led (0 or 1 Bud)
+ * alternates one step on weapon then armor. The caller picks the Hybrid and Tender-led counts on baseline seeds.
+ */
+export function tierFixturesM2(tier: TierId) {
+  const state = tierState(tier)
+  const { crafting } = TIERS[tier]
+  const weapon = bestGear(tier, 'weapon', state)
+  const armor = bestGear(tier, 'armor', state)
+  const options = budOptions(tier, state)
+  const team = buyBuds(options, Infinity, 5)
+  const budget = weapon.minutes + armor.minutes + team.reduce((sum, bud) => sum + bud.minutes, 0)
+  const build = (name: string, count: number, order: 'weaponFirst' | 'alternate') => {
+    const buds = buyBuds(options, Infinity, count)
+    let spent = weapon.minutes + armor.minutes + buds.reduce((sum, bud) => sum + bud.minutes, 0)
+    const pieces = [weapon, armor]
+    const step = (index: number) => {
+      const next = raiseOne(pieces[index], budget, spent, state, crafting)
+      const changed = next.piece !== pieces[index]
+      pieces[index] = next.piece
+      spent = next.spent
+      return changed
+    }
+    if (order === 'weaponFirst') for (const index of [0, 1]) while (step(index));
+    else for (let progressed = true; progressed;) progressed = [0, 1].map(step).some(Boolean)
+    return { count, unspendableMinutes: budget - spent, fixture: realize(tier, name, pieces, buds, budget) }
+  }
+  return {
+    tier, spec: TIERS[tier], budgetMinutes: budget, weapon, armor, budOptions: options,
+    budLed: realize(tier, 'Bud-led', [weapon, armor], team, budget),
+    hybrid: [2, 3].map((count) => build(`Hybrid+${count}`, count, 'weaponFirst')),
+    tenderLed: [0, 1].map((count) => build(`Tender-led+${count}`, count, 'alternate')),
+  }
+}
