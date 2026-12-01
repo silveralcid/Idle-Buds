@@ -13,6 +13,8 @@ export const PARENT_IV_WEIGHT = 0.4
 export const ENHANCED_PARENT_IV_WEIGHT = 0.45
 /** Chance the trait comes from each parent. */
 export const PARENT_TRAIT_WEIGHT = 0.4
+/** IVs run 0..MAX_IV; a fresh roll is uniform over them. */
+export const MAX_IV = 10
 export const IV_KEYS = ['attack', 'health', 'gather', 'craft'] as const
 
 export function activityAssigned(activity: Activity | undefined): boolean {
@@ -50,7 +52,7 @@ export function startBreeding(state: GameState, primaryId: string, secondaryId: 
 }
 
 function randomIv(random: Random): number {
-  return Math.floor(random() * 11)
+  return Math.floor(random() * (MAX_IV + 1))
 }
 
 export function rollGenetics(species: Species, random: Random, parents?: { primary: Bud; secondary: Bud; enhanced: boolean }): EggGenetics {

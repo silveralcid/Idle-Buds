@@ -1,4 +1,4 @@
-import type { GameState, PlayerView, SpeciesRecord } from './types.ts'
+import type { GameState, PlayerView } from './types.ts'
 
 export type SpeciesEvent = 'caught' | 'hatched' | 'received'
 
@@ -11,14 +11,19 @@ export function recordSpecies(state: Pick<PlayerView, 'speciesLog'>, speciesId: 
 }
 
 /**
- * Save v3 -> v4. Seeds a record for each owned species and counts known wild captures (wild eggs).
- * Other history is not recoverable. Existing records are kept, so running it again changes nothing.
+ * Makes sure an already-owned species is discovered without crediting any event: a zero-count record
+ * marked `migrated` (earlier history unknown). An existing record is left untouched.
+ */
+export function noteOwnedSpecies(state: Pick<PlayerView, 'speciesLog'>, speciesId: string, at: number): void {
+  if (!Object.hasOwn(state.speciesLog, speciesId)) state.speciesLog[speciesId] = { caught: 0, hatched: 0, received: 0, firstAt: at, migrated: true }
+}
+
+/**
+ * Save v3 -> v4: one zero-count migrated record per owned species. Unhatched eggs and Buds escrowed in
+ * market listings are not recoverable here; a listed Bud is noted when it returns on cancel. Re-running
+ * changes nothing because existing records are kept and no counts are added.
  */
 export function seedSpeciesLog(state: GameState): void {
   state.speciesLog ??= {}
-  const seed = (speciesId: string): SpeciesRecord => Object.hasOwn(state.speciesLog, speciesId)
-    ? state.speciesLog[speciesId]
-    : (state.speciesLog[speciesId] = { caught: 0, hatched: 0, received: 0, firstAt: state.lastAt, migrated: true })
-  for (const bud of state.buds) seed(bud.speciesId)
-  for (const egg of state.eggs) if (egg.source === 'wild') seed(egg.speciesId).caught += 1
+  for (const bud of state.buds) noteOwnedSpecies(state, bud.speciesId, state.lastAt)
 }

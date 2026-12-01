@@ -88,7 +88,6 @@ export function completeEncounter(state: GameState, zoneId: ZoneId, at: number):
     result = capture(state, species, random, at)
     if (canFindEgg && state.eggs.length + Number(state.breeding !== null) < MAX_EGGS && random() < 0.06) {
       addEgg(state, species.id, rollGenetics(species, random), at, 'wild')
-      recordSpecies(state, species.id, 'caught', at)
     }
 
     for (const [id, discovery] of Object.entries(DISCOVERIES)) {

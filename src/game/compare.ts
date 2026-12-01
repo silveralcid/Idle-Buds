@@ -1,5 +1,5 @@
 import { NODES, PRODUCTION_SKILLS, RECIPES, SPECIES } from '../data/catalog.ts'
-import { activityAssigned, breedingPreview, ENHANCED_PARENT_IV_WEIGHT, IV_KEYS, PARENT_IV_WEIGHT, PARENT_TRAIT_WEIGHT } from './breeding.ts'
+import { activityAssigned, breedingPreview, ENHANCED_PARENT_IV_WEIGHT, IV_KEYS, MAX_IV, PARENT_IV_WEIGHT, PARENT_TRAIT_WEIGHT } from './breeding.ts'
 import { activityDuration } from './activities.ts'
 import { budCombatStats } from './battle.ts'
 import { unmet, workRequirements } from './requirements.ts'
@@ -21,6 +21,8 @@ export interface BudComparisonSide {
   attack: number
   health: number
   technique: Technique
+  /** The Bud's learned technique, if any (separate from its species technique). */
+  learned?: Technique
   signature: AbilityId
   sex: Sex
   trait: Trait
@@ -36,6 +38,11 @@ export interface InheritanceOdds {
   b: number | string
   parent: number
   enhancedParent: number
+  /** Chance of a fresh random roll (IVs 0..MAX_IV, or any trait), at base and tonic-enhanced odds. */
+  random: number
+  enhancedRandom: number
+  /** Highest IV; absent for the trait line. */
+  max?: number
 }
 
 export interface BudComparison {
@@ -93,18 +100,19 @@ export function compareBuds(state: PlayerView, aId: string, bId: string, skill?:
     const stats = budCombatStats(bud)
     const aptitude = species.aptitudes.includes(chosen)
     return {
-      bud, ...status(state, bud), attack: stats.attack, health: stats.health, technique: species.ability, signature: species.signature,
+      bud, ...status(state, bud), attack: stats.attack, health: stats.health, technique: species.ability, learned: bud.technique, signature: species.signature,
       sex: bud.sex, trait: bud.trait, breedingGroup: species.breedingGroup,
       work: { aptitude, cycleMs: aptitude && order ? activityDuration(state, bud.id, order) : undefined },
     }
   }
   const preview = breedingPreview(state, aId, bId)
-  const odds = (key: string, label: string, a: number | string, b: number | string, parent: number, enhancedParent: number): InheritanceOdds => ({ key, label, a, b, parent, enhancedParent })
+  const odds = (key: string, label: string, a: number | string, b: number | string, parent: number, enhancedParent: number, max?: number): InheritanceOdds =>
+    ({ key, label, a, b, parent, enhancedParent, random: 1 - 2 * parent, enhancedRandom: 1 - 2 * enhancedParent, max })
   return {
     skill: chosen, order, workReason: reason, a: side(budA), b: side(budB),
     pair: { canBreed: preview.speciesId !== null && preview.reason === null, offspringSpeciesId: preview.speciesId, reason: preview.reason },
     inheritance: [
-      ...IV_KEYS.map((iv) => odds(iv, `${iv[0].toUpperCase()}${iv.slice(1)} IV`, budA.ivs[iv], budB.ivs[iv], PARENT_IV_WEIGHT, ENHANCED_PARENT_IV_WEIGHT)),
+      ...IV_KEYS.map((iv) => odds(iv, `${iv[0].toUpperCase()}${iv.slice(1)} IV`, budA.ivs[iv], budB.ivs[iv], PARENT_IV_WEIGHT, ENHANCED_PARENT_IV_WEIGHT, MAX_IV)),
       odds('trait', 'Trait', budA.trait, budB.trait, PARENT_TRAIT_WEIGHT, PARENT_TRAIT_WEIGHT),
     ],
   }

@@ -73,6 +73,7 @@ function ComparePanel({ state, aId, bId, close }: { state: GamePanelProps['state
   if (!result) return null
   const { a, b } = result
   const statusText = (side: typeof a) => side.order ? `Working · ${activityName(side.order)}` : STATUS_TEXT[side.status]
+  const techniqueText = (side: typeof a) => side.learned ? `Learned: ${side.learned}` : `Not learned (species: ${side.technique})`
   const workText = (side: typeof a) => !side.work.aptitude ? 'No aptitude' : side.work.cycleMs === undefined ? 'Aptitude · no open order' : `Aptitude · ${duration(side.work.cycleMs)} per cycle`
   const row = (label: string, x: string | number, y: string | number) => <tr key={label}><th scope="row">{label}</th><td>{x}</td><td>{y}</td></tr>
   return <Modal title="Compare Buds" close={close}><div className="stack compare">
@@ -81,7 +82,7 @@ function ComparePanel({ state, aId, bId, close }: { state: GamePanelProps['state
       {row('Status', statusText(a), statusText(b))}
       {row('Attack', a.attack, b.attack)}
       {row('Health', a.health, b.health)}
-      {row('Technique', a.technique, b.technique)}
+      {row('Technique', techniqueText(a), techniqueText(b))}
       {row('Signature', ABILITIES[a.signature].name, ABILITIES[b.signature].name)}
       {row(`${skill} work`, workText(a), workText(b))}
       {row('Sex', a.sex, b.sex)}
@@ -90,8 +91,8 @@ function ComparePanel({ state, aId, bId, close }: { state: GamePanelProps['state
     </tbody></table>
     <p className="muted">{result.order ? `${skill} work is compared on ${activityName(result.order)}, the highest-level order you can start now.` : `No ${skill} order is open to you yet${result.workReason ? ` · ${result.workReason}` : ''}`}</p>
     <p><strong>Breeding</strong> · {result.pair.canBreed ? `These Buds can breed (${speciesName(result.pair.offspringSpeciesId!)}).` : result.pair.reason}</p>
-    <ul className="list">{result.inheritance.map((line) => <li key={line.key}>{line.label}: {percent(line.parent)} {line.a} (A) · {percent(line.parent)} {line.b} (B) · {percent(1 - 2 * line.parent)} random{line.key === 'trait' ? '' : ' 0–10'}</li>)}</ul>
-    <small>With a Brood Tonic each IV share rises to {percent(result.inheritance[0].enhancedParent)} per parent.</small>
+    <ul className="list">{result.inheritance.map((line) => <li key={line.key}>{line.label}: {percent(line.parent)} {line.a} (A) · {percent(line.parent)} {line.b} (B) · {percent(line.random)} random{line.max === undefined ? '' : ` 0–${line.max}`}</li>)}</ul>
+    <small>With a Brood Tonic each IV share rises to {percent(result.inheritance[0].enhancedParent)} per parent, leaving {percent(result.inheritance[0].enhancedRandom)} random.</small>
     <div className="row"><button onClick={close}>Close</button></div>
   </div></Modal>
 }

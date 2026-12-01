@@ -77,19 +77,17 @@ describe('save migration 3 to 4', () => {
     addBud(state, 'pebbleback', genes(2))
     addBud(state, 'spriglet', genes(3))
     addEgg(state, 'coilbit', genes(4), 0, 'wild')
-    addEgg(state, 'coilbit', genes(5), 0, 'wild')
     addEgg(state, 'spriglet', genes(6), 0, 'bred')
     return state
   }
 
-  it('seeds owned species and counts wild eggs, leaving everything else equal', () => {
+  it('seeds owned species only (eggs are not catches), leaving everything else equal', () => {
     const old = v3()
     const migrated = migrateState(old)
     expect(migrated.version).toBe(SAVE_VERSION)
     expect(migrated.speciesLog).toEqual({
       pebbleback: { caught: 0, hatched: 0, received: 0, firstAt: 77, migrated: true },
       spriglet: { caught: 0, hatched: 0, received: 0, firstAt: 77, migrated: true },
-      coilbit: { caught: 2, hatched: 0, received: 0, firstAt: 77, migrated: true },
     })
     expect({ ...migrated, speciesLog: {}, version: 0 }).toEqual({ ...old, speciesLog: {}, version: 0 })
   })
@@ -102,7 +100,7 @@ describe('save migration 3 to 4', () => {
     old.version = 2
     Reflect.deleteProperty(old, 'speciesLog')
     expect(migrateState(old).speciesLog).toEqual(once.speciesLog)
-    expect(advance(v3(), 100).state.speciesLog.coilbit.caught).toBe(2)
+    expect(advance(v3(), 100).state.speciesLog).toEqual(once.speciesLog)
   })
 })
 
@@ -154,11 +152,24 @@ describe('compareBuds', () => {
     expect(result.inheritance.find((line) => line.key === 'trait')).toMatchObject({ a: 'Keen', b: 'Diligent', parent: PARENT_TRAIT_WEIGHT })
   })
 
-  it('shows formation and work status, a locked-skill reason, and the default skill', () => {
+  it('defaults to the first shared aptitude, else Mining', () => {
+    const state = setup()
+    const pair = (x: string, y: string) => defaultCompareSkill({ ...state.buds[0], speciesId: x }, { ...state.buds[0], speciesId: y })
+    expect(pair('pebbleback', 'breakwater')).toBe('Mining')
+    const shared = PRODUCTION_FIRST_SHARED({ ...state.buds[0], speciesId: 'spriglet' }, { ...state.buds[0], speciesId: 'kelpkeeper' })
+    expect(pair('spriglet', 'kelpkeeper')).toBe(shared)
+    const species = Object.keys(SPECIES)
+    const disjoint = species.flatMap((x) => species.filter((y) => !SPECIES[x].aptitudes.some((skill) => SPECIES[y].aptitudes.includes(skill))).map((y) => [x, y]))[0]
+    if (disjoint) expect(pair(disjoint[0], disjoint[1])).toBe('Mining')
+  })
+
+  it('shows formation and work status, a locked-skill reason, and learned technique', () => {
     let state = setup()
     state = apply(state, { type: 'setFormation', budIds: [state.buds[0].id] })
     const [a, b] = state.buds
     expect(defaultCompareSkill(a, b)).toBe(PRODUCTION_FIRST_SHARED(a, b))
+    state.buds[0].technique = 'Guard'
+    expect(compareBuds(state, a.id, b.id)!.a.learned).toBe('Guard')
     const result = compareBuds(state, a.id, b.id, 'Synthesis')!
     expect(result.a.status).toBe('formation')
     expect(result.pair.reason).toBe(breedingPreview(state, a.id, b.id).reason)

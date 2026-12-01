@@ -4,6 +4,7 @@ import type { Pool } from 'pg'
 import { createPlayer } from '../src/game/index.ts'
 import { COMBAT_SKILLS, SPECIES, ITEM_DEFINITIONS, PRODUCTION_SKILLS, SKILLS } from '../src/data/catalog.ts'
 import { xpForLevel } from '../src/game/xp-curve.ts'
+import { recordSpecies } from '../src/game/collection.ts'
 import { addBud, rollGenetics } from '../src/game/breeding.ts'
 import { eventRandom } from '../src/game/random.ts'
 import type { GameState, ProductionSkill } from '../src/game/types.ts'
@@ -28,6 +29,7 @@ export function progressedFixture(name: string, now: number): GameState {
   state.stats.zoneWins = { earth: 10, glassreach: 10, hollowtide: 10 }
   for (const id of ['pebbleback', 'coilbit', 'spriglet', 'tinwhisker', 'shardram', 'kelpkeeper']) {
     addBud(state, id, rollGenetics(SPECIES[id], eventRandom(state, `fixture-${id}`)))
+    recordSpecies(state, id, 'caught', now)
   }
   // The first two are a compatible pair for testing primary-parent inheritance.
   state.buds[0].sex = 'Female'
@@ -47,6 +49,7 @@ export function preparedFixture(name: string, now: number, species: string[], le
   state.activities = {}
   state.formation = species.map((id, index) => {
     addBud(state, id, rollGenetics(SPECIES[id], eventRandom(state, `prepared-${index}`)))
+    recordSpecies(state, id, 'caught', now)
     const bud = state.buds[state.buds.length - 1]
     bud.xp = xpForLevel(level, 'bud')
     return bud.id

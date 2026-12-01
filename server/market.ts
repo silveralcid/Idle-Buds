@@ -4,7 +4,7 @@ import { ITEM_DEFINITIONS } from '../src/data/index.ts'
 import { isBudCommitted, canReceiveItems, canReceiveGear, budSlotsUsed, MAX_BUDS, MAX_COINS } from '../src/game/index.ts'
 import type { Bud, GameState, Gear } from '../src/game/types.ts'
 import { TAX_BENEFIT_STAGE } from '../src/game/clan-goals.ts'
-import { recordSpecies } from '../src/game/collection.ts'
+import { noteOwnedSpecies, recordSpecies } from '../src/game/collection.ts'
 import { fillTax } from '../src/game/market-rules.ts'
 import { lockRawPlayer, reconcilePlayer, savePlayer } from './db.ts'
 import { requireRule } from './errors.ts'
@@ -169,8 +169,11 @@ export async function marketCommand(
         requireRule(Number.isSafeInteger(total), 'This item stack has reached the numeric limit.')
         state.inventory[listing.item_id] = total
       } else if (listing.asset_kind === 'gear' && listing.instance) state.equipment.push(listing.instance as Gear)
-      else if (listing.asset_kind === 'bud' && listing.instance) state.buds.push(listing.instance as Bud)
-      else giveEscrow(state, listing, listing.remaining)
+      else if (listing.asset_kind === 'bud' && listing.instance) {
+        state.buds.push(listing.instance as Bud)
+        // A Bud listed before the species log existed has no record; a sale of such a listing is not credited to the seller.
+        noteOwnedSpecies(state, (listing.instance as Bud).speciesId, now)
+      } else giveEscrow(state, listing, listing.remaining)
     }
     await db.query('UPDATE market_listings SET remaining = 0 WHERE id = $1', [listing.id])
     return 'Listing cancelled. Remaining goods or credits were returned.'

@@ -41,7 +41,7 @@ async function seededAccount(page: Page) {
 
 const noHorizontalScroll = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)
 
-test('discovery outlives a sale and two Buds can be compared', async ({ page }) => {
+test('discovery outlives a market listing and two Buds can be compared', async ({ page }) => {
   const errors: string[] = []
   page.on('pageerror', (error) => errors.push(error.message))
   const breakwaterId = await seededAccount(page)
