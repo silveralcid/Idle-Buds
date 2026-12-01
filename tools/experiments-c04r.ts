@@ -14,7 +14,7 @@ import { preparedFixture } from './fixtures.ts'
 // C04R: measure challenge difficulty at the levels lab fresh-journey accounts actually have at their first attempt.
 const arg = (name: string, fallback: string) => process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : fallback
 const mode = arg('--seeds', '')
-assert.ok(mode === 'baseline' || mode === 'holdout', 'Usage: node tools/experiments-c04r.ts --seeds baseline|holdout [--k <challengeId>=<k>,...]')
+assert.ok(mode === 'baseline' || mode === 'holdout', 'Usage: node tools/experiments-c04r.ts --seeds baseline|holdout [--k <challengeId>=<k>,...] [--method m2 --tide-k <k>]')
 const kArg = arg('--k', '')
 const multipliers: Record<string, number> = Object.fromEntries(Object.keys(CHALLENGES).map(id => [id, 1]))
 for (const entry of kArg.split(',').filter(Boolean)) {
@@ -63,6 +63,48 @@ function winRate(state: () => GameState, id: string, seeds: number): number {
 interface Observed {
   seed: string; variant: string; challengeId: string; at: number; won: boolean | null; state: GameState
   budLevels: number[]; species: string[]; discipline: string; disciplineLevel: number; vitality: number; weaponBonus: number; armorBonus: number
+}
+
+// M2: Tide Leviathan in real journeys. The foe-scale override is harness-only and restored afterwards.
+if (arg('--method', 'm1') === 'm2') {
+  const tideK = Number(arg('--tide-k', '1'))
+  assert.ok(tideK > 0, 'Usage: --tide-k <k>')
+  const tide = CHALLENGES['tide-leviathan'] as { foeScale: { attack: number; health: number } }
+  const original = { ...tide.foeScale }
+  if (tideK !== 1) tide.foeScale = { attack: round(original.attack * tideK, 2), health: round(original.health * tideK, 2) }
+  const scenario = getScenario('fresh-journey')
+  const journeys: Record<string, unknown>[] = []
+  try {
+    for (const seed of SEED_SETS[mode]) {
+      for (const variant of scenario.variants) {
+        const attempts: { atMin: number; won: boolean | null }[] = []
+        observeChallengeAttempts(attempt => {
+          if (attempt.accepted && attempt.challengeId === 'tide-leviathan') attempts.push({ atMin: round(attempt.before.lastAt / 60_000, 1), won: attempt.won })
+        })
+        const report = executeScenario(scenario, seed, variant, scenario.limits)
+        observeChallengeAttempts(undefined)
+        const clearIndex = attempts.findIndex(entry => entry.won)
+        journeys.push({
+          seed, variant, status: report.status, firstAttemptWon: attempts.length ? attempts[0].won : null, attempts: attempts.length,
+          attemptsBeforeFirstClear: clearIndex < 0 ? null : clearIndex, firstClearMin: clearIndex < 0 ? null : attempts[clearIndex].atMin,
+          assertions: report.assertions.length, assertionsPassed: report.assertions.filter(assertion => assertion.passed).length,
+          allAssertionsPass: report.assertions.length > 0 && report.assertions.every(assertion => assertion.passed),
+        })
+        console.log(`journey ${seed} ${variant}: ${JSON.stringify(journeys.at(-1))}`)
+      }
+    }
+  } finally { tide.foeScale = original; observeChallengeAttempts(undefined) }
+  const frequent = journeys.filter(row => row.variant === 'frequent')
+  const lostFirst = frequent.filter(row => row.firstAttemptWon === false).length
+  const cleared = frequent.filter(row => row.firstClearMin !== null).length
+  const allPass = journeys.filter(row => row.allAssertionsPass).length
+  const targets = { 'A >=3 of 5 frequent lose first Tide attempt': lostFirst >= 3, 'B all 5 frequent clear Tide': cleared === frequent.length, 'C every journey passes all assertions': allPass === journeys.length }
+  const result = { method: 'm2', seeds: mode, tideK, foeScale: tide.foeScale, scaled: tideK === 1 ? original : { attack: round(original.attack * tideK, 2), health: round(original.health * tideK, 2) }, journeys, frequentFirstAttemptLosses: lostFirst, frequentClears: cleared, journeysAllAssertionsPass: allPass, targets }
+  await mkdir('.repo-local', { recursive: true })
+  await writeFile(`.repo-local/c04r-m2-${mode}-k${tideK}.json`, JSON.stringify(result, null, 2) + '\n')
+  console.log(`\nM2 ${mode} tide k=${tideK} scale ${JSON.stringify(result.scaled)}: frequent first-attempt losses ${lostFirst}/5, clears ${cleared}/5, all-assertions journeys ${allPass}/${journeys.length}`)
+  for (const [label, ok] of Object.entries(targets)) console.log(`  [${ok ? 'PASS' : 'FAIL'}] ${label}`)
+  process.exit(0)
 }
 
 // Replay fresh-journey (policy 6) in process; the observer copies the state before each first attempt of a challenge.
