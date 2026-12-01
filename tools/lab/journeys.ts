@@ -122,7 +122,7 @@ function playSession(context: ScenarioContext, until: number): number {
 const journeyLimits = { maxActions: 1_500, maxEvents: 400_000, maxSimulatedMs: HORIZON_MS + HOUR, maxWallMs: 120_000 }
 
 const freshJourney: ScenarioDefinition = {
-  id: 'fresh-journey', version: 2, fixtureVersion: 1, policyVersion: 6,
+  id: 'fresh-journey', version: 2, fixtureVersion: 1, policyVersion: 7,
   description: 'A new Tender earns every kit, Bud, zone, gear piece and egg through normal commands and elapsed time, with no prepared fixture.',
   question: 'Does a legal public-view player reach the first kit, catch, worker, zones, gear, breeding and hatch, under frequent or daily returns?',
   variants: ['frequent', 'daily'], limits: journeyLimits,

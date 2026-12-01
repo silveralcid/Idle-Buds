@@ -6,7 +6,8 @@ import { advance, applyCommand, assertGameCommand, createPlayer, levelForXp, OFF
 import { RECIPES } from '../../src/data/catalog.ts'
 import type { GameCommand, GameState, PlayerView } from '../../src/game/types.ts'
 import { addBud, breedingPreview } from '../../src/game/breeding.ts'
-import { chooseDiscipline, journeyActions } from '../../tools/lab/journey-policy.ts'
+import { budCombatStats } from '../../src/game/battle.ts'
+import { chooseDiscipline, formationOrder, journeyActions } from '../../tools/lab/journey-policy.ts'
 import { advanceAbsence, PARTITION_MS } from '../../tools/lab/journeys.ts'
 import { digest } from '../../tools/lab/provenance.ts'
 import { executeScenario, readReport, replayRun, runScenario, selectCandidate, summarizeReport } from '../../tools/lab/runner.ts'
@@ -175,6 +176,23 @@ describe('breeding policy (v3)', () => {
     run({ type: 'hatch', eggId: egg.id })
     expect(state.buds.length).toBe(buds + 1)
     expect(state.stats.hatched).toBeGreaterThan(0)
+  })
+})
+
+describe('formation order (policy 7)', () => {
+  it('ranks a leveled Bud above a fresh catch of a stronger species by effective stats, ties by id', () => {
+    const state = createPlayer('Lab Tender', 0, seed)
+    const strong = { attack: 1, health: 1, gather: 1, craft: 1 }
+    const veteran = { attack: 20, health: 20, gather: 1, craft: 1 }
+    addBud(state, 'voltrail', { ivs: strong, sex: 'Female', trait: 'Keen' })
+    addBud(state, 'pebbleback', { ivs: veteran, sex: 'Female', trait: 'Keen' })
+    const [fresh, leveled] = state.buds
+    leveled.xp = 1_000_000
+    const value = (bud: typeof fresh) => { const stats = budCombatStats(bud); return 2 * stats.attack + stats.health }
+    expect(value(leveled)).toBeGreaterThan(value(fresh))
+    expect(formationOrder([fresh, leveled])).toEqual([leveled.id, fresh.id])
+    const early = { ...fresh, id: 'a-early' }, late = { ...fresh, id: 'z-late' }
+    expect(formationOrder([late, early])).toEqual(['a-early', 'z-late'])
   })
 })
 
