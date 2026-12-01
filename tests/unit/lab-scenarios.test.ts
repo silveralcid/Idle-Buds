@@ -22,7 +22,7 @@ describe('current game scenarios', () => {
           expect(result.metrics.manualRestarts).toBe(0)
           expect(result.metrics.tenderXp).toBe(0)
         }
-      }, 120_000)
+      })
     }
   }
 

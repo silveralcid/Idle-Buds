@@ -94,8 +94,11 @@ export function executeScenario(
   }
   function reconcile(now: number) {
     const budget = OFFLINE_CAP_MS - Math.min(OFFLINE_CAP_MS, state.lastAt - foregroundAt)
-    const result = advance(state, now, budget)
-    state = result.state
+    // advance() deep-copies the state at every engine deadline, and challenge battle logs are most of a late state's size.
+    // Advancement never reads or writes them, so they are set aside for the step instead of being copied each time.
+    const { challenges, ...rest } = state
+    const result = advance(rest as GameState, now, budget)
+    state = challenges === undefined ? result.state : { ...result.state, challenges }
     counts.simulatedMs += result.summary.simulatedMs
     counts.discardedMs += result.summary.discardedMs
     return result.summary.cycles
