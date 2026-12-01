@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { AFFINITIES, CAPTURE_ITEMS, COMBAT_SKILLS, GEAR_DEFINITIONS, SPECIES, ZONES } from '../data/index.ts'
+import { ABILITIES, AFFINITIES, CAPTURE_ITEMS, COMBAT_SKILLS, GEAR_DEFINITIONS, SPECIES, ZONES } from '../data/index.ts'
 import { buildFormation, isBudCommitted, levelForXp, MAX_CAPTURE_RULES, TENDER_ID } from '../game/index.ts'
 import { activityAssigned } from '../game/breeding.ts'
 import type { CaptureFilter, GearSlot, ZoneId } from '../game/types.ts'
@@ -121,7 +121,7 @@ export function FormationPanel({ state, disabled, run }: GamePanelProps) {
       <div className="spread"><h2>Lineup</h2><span className="tag">{active.length}/5 Buds</span></div>
       {active.length === 0 && <Empty>Your Tender is fighting solo.</Empty>}
       {active.length > 0 && <ol className="clean-list stack">{team.buds.map((unit, index) => <li key={unit.id}>
-        <div className="spread"><div><h3>{unit.name}</h3><small>{unit.attack} Attack · {unit.health} Health · {unit.ability}{unit.technique && ` · ${unit.technique}`}</small></div>
+        <div className="spread"><div><h3>{unit.name}</h3><small>{unit.attack} Attack · {unit.health} Health · {unit.ability}{unit.technique && ` · ${unit.technique}`}{unit.signature && ` · ${ABILITIES[unit.signature].name}`}</small></div>
           <div className="row">
             <button className="small quiet" disabled={editingDisabled || index === 0} onClick={() => move(index, -1)} aria-label={`Move ${unit.name} forward`}>Forward</button>
             <button className="small quiet" disabled={editingDisabled || index === active.length - 1} onClick={() => move(index, 1)} aria-label={`Move ${unit.name} back`}>Back</button>

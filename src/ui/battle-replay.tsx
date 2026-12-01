@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
 import { battleFrame } from '../game/battle-playback.ts'
 import type { PlaybackUnit } from '../game/battle-playback.ts'
+import { ABILITIES } from '../data/index.ts'
 import type { BattleEvent, BattleResult, BattleUnit } from '../game/types.ts'
 import './battle-replay.css'
 
@@ -48,8 +49,9 @@ function UnitCard({ unit, event, side, compact = false, step }: {
 }) {
   const hit = event?.type === 'hit' && event.target === unit.id
   const attacking = event?.type === 'hit' && event.actor === unit.id
-  const healing = event?.effect === 'Mend' && event.target === unit.id
-  const ability = event?.type === 'ability' && event.actor === unit.id
+  const healing = (event?.effect === 'Mend' || event?.effect === 'Second Wind' || event?.effect === 'Last Gift') && event.target === unit.id
+  // Last Gift is shown on the unit that receives it; the giver has already left the frontline.
+  const ability = event?.type === 'ability' && (event.effect === 'Last Gift' ? event.target : event.actor) === unit.id
   return <div className={`fighter ${compact ? 'fighter-compact' : ''} ${unit.defeated ? 'fighter-defeated' : ''}`} data-side={side} data-affinity={unit.affinity}>
     <div key={step} className={`fighter-image ${hit ? 'fighter-hit' : ''} ${attacking ? 'fighter-attack' : ''} ${healing ? 'fighter-heal' : ''}`}>
       <BattlePortrait unit={unit} />
@@ -58,7 +60,7 @@ function UnitCard({ unit, event, side, compact = false, step }: {
       {!compact && unit.defeated && <span className="battle-defeat">Defeated</span>}
     </div>
     <strong className="fighter-name">{unit.name}</strong>
-    {!compact && <small>{unit.commander ? 'Commander' : unit.affinity}{unit.ability ? ` · ${unit.ability}` : ''}{unit.technique ? ` · ${unit.technique}` : ''}</small>}
+    {!compact && <small>{unit.commander ? 'Commander' : unit.affinity}{unit.ability ? ` · ${unit.ability}` : ''}{unit.technique ? ` · ${unit.technique}` : ''}{unit.signature ? ` · ${ABILITIES[unit.signature].name}` : ''}</small>}
     <div className="fighter-stats"><span aria-label={`${unit.attack} attack`}>⚔ {unit.attack}</span><span aria-label={`${unit.hp} of ${unit.health} health`}>♥ {unit.hp}<small>/{unit.health}</small></span>{unit.shield > 0 && <span title="Guard">◇ {unit.shield}</span>}</div>
     <meter className="fighter-health" aria-label={`${unit.name} health`} min={0} max={unit.health} value={unit.hp} />
   </div>

@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { advance, applyCommand, battleRoster, buildFormation, COMMAND_AURA, createPlayer, MAX_BATTLE_ROUNDS, resolveBattle, RULES_VERSION } from '../../src/game/index.ts'
-import { SPECIES, ZONES } from '../../src/data/catalog.ts'
+import { advance, applyCommand, battleRoster, budCombatStats, buildFormation, COMMAND_AURA, createPlayer, MAX_BATTLE_ROUNDS, resolveBattle, RULES_VERSION } from '../../src/game/index.ts'
+import { ABILITIES, SPECIES, ZONES } from '../../src/data/catalog.ts'
 import { addBud } from '../../src/game/breeding.ts'
-import type { BattleTeam, BattleUnit, GameState } from '../../src/game/types.ts'
+import type { AbilityId, BattleResult, BattleTeam, BattleUnit, GameState } from '../../src/game/types.ts'
 
 function unit(id: string, attack: number, health: number): BattleUnit {
   return { id, name: id, attack, health }
@@ -144,7 +144,7 @@ describe('the shared battle engine', () => {
     const tender = duel('tender', 4, 16)
     for (const speciesId of Object.keys(ZONES.earth.encounters)) {
       const species = SPECIES[speciesId]
-      const wild = { buds: [], commander: { id: 'wild', name: species.name, speciesId, attack: species.attack, health: species.health, affinity: species.affinity, ability: species.ability } }
+      const wild = { buds: [], commander: { id: 'wild', name: species.name, speciesId, attack: species.attack, health: species.health, affinity: species.affinity, ability: species.ability, signature: species.signature } }
       const first = new Set<string>()
       for (let index = 0; index < 30; index += 1) {
         const result = resolveBattle(tender, wild, `earth-${index}`)
@@ -209,6 +209,187 @@ describe('the shared battle engine', () => {
     expect(after.xp.Vitality).toBe(6)
     expect(after.lastEncounter?.battle.initial?.left).toEqual(startingTeam)
     expect(after.lastEncounter).toMatchObject({ id: 'encounter-1', completedAt: 12_000 })
+  })
+})
+
+function sig(id: string, attack: number, health: number, signature?: AbilityId, extra: Partial<BattleUnit> = {}): BattleUnit {
+  return { id, name: id, attack, health, signature, ...extra }
+}
+const squad = (buds: BattleUnit[], commander = sig('cap', 1, 100)): BattleTeam => ({ buds, commander })
+const abilityEvents = (result: BattleResult, effect: string) => result.events.filter((event) => event.effect === effect)
+
+describe('triggered signature abilities', () => {
+  it('assigns exactly one defined ability to every species per the declared assignment', () => {
+    expect(Object.keys(ABILITIES).sort()).toEqual(['avenge', 'bulwark', 'last-gift', 'pierce', 'rally', 'second-wind'])
+    const groups: Record<string, string[]> = {}
+    for (const species of Object.values(SPECIES)) (groups[species.signature] ??= []).push(species.id)
+    expect(groups).toEqual({
+      bulwark: ['pebbleback', 'shardram', 'breakwater'], pierce: ['coilbit', 'voltrail'],
+      'second-wind': ['spriglet', 'latticelark', 'roothalo'], 'last-gift': ['whispermoth', 'mirrorgill'],
+      avenge: ['tinwhisker', 'chantfin'], rally: ['sparkshrew', 'beaconorb', 'kelpkeeper'],
+    })
+    const state = createPlayer('Tender', 0, 'signature')
+    addBud(state, 'coilbit', { trait: 'Diligent', sex: 'Female', ivs: { attack: 0, health: 0, gather: 0, craft: 0 } })
+    expect(budCombatStats(state.buds[0])).toMatchObject({ signature: 'pierce', ability: 'Strike' })
+  })
+
+  it('Rally: at battle start, +1 attack to every other same-affinity Bud on its team, left team first, before round one', () => {
+    const left = squad([sig('r', 2, 9, 'rally', { affinity: 'Surge' }), sig('a', 2, 9, undefined, { affinity: 'Surge' }), sig('b', 2, 9, undefined, { affinity: 'Core' }), sig('c', 2, 9, undefined, { affinity: 'Surge' })])
+    const right = squad([sig('r2', 2, 9, 'rally', { affinity: 'Bloom' }), sig('lonely', 2, 9, undefined, { affinity: 'Core' })])
+    const result = resolveBattle(left, right, 'rally')
+    const rallies = abilityEvents(result, 'Rally')
+    expect(rallies.map((event) => [event.actor, event.target, event.amount, event.round])).toEqual([['left:r', 'left:a', 1, 1], ['left:r', 'left:c', 1, 1]])
+    expect(result.events.indexOf(rallies[1])).toBeLessThan(result.events.findIndex((event) => event.type === 'enter'))
+    expect(abilityEvents(resolveBattle(left, right, 'rally', { abilityScale: 2 }), 'Rally').map((event) => event.amount)).toEqual([2, 2])
+    const both = resolveBattle(left, squad([sig('r2', 2, 9, 'rally', { affinity: 'Bloom' }), sig('x', 2, 9, undefined, { affinity: 'Bloom' })]), 'rally')
+    expect(abilityEvents(both, 'Rally').map((event) => event.actor)).toEqual(['left:r', 'left:r', 'right:r2'])
+  })
+
+  it('Rally: nothing happens without a same-affinity ally, and the Tender is never a target', () => {
+    const left = squad([sig('r', 2, 9, 'rally', { affinity: 'Surge' }), sig('o', 2, 9, undefined, { affinity: 'Echo' })], sig('tender', 4, 16))
+    expect(abilityEvents(resolveBattle(left, squad([], sig('wild', 1, 5)), 'rally-none'), 'Rally')).toHaveLength(0)
+  })
+
+  it('Bulwark: +2 Guard to itself when it first enters, once, stacking with Guard, and absorbing the first hit only', () => {
+    const left = squad([sig('plain', 1, 1), sig('w', 1, 20, 'bulwark', { technique: 'Guard' })])
+    const right = squad([], sig('brute', 6, 100))
+    const result = resolveBattle(left, right, 'bulwark')
+    const bulwark = abilityEvents(result, 'Bulwark')
+    expect(bulwark).toHaveLength(1)
+    expect(bulwark[0]).toMatchObject({ actor: 'left:w', target: 'left:w', amount: 2 })
+    const entry = result.events.findIndex((event) => event.type === 'enter' && event.actor === 'left:w')
+    expect(result.events[entry + 1]).toMatchObject({ effect: 'Guard', amount: 1 })
+    expect(result.events[entry + 2]).toBe(bulwark[0])
+    const hits = result.events.filter((event) => event.type === 'hit' && event.target === 'left:w')
+    expect(hits.slice(0, 2).map((event) => event.amount)).toEqual([3, 6])
+    expect(abilityEvents(resolveBattle(left, right, 'bulwark', { abilityScale: 2 }), 'Bulwark')[0].amount).toBe(4)
+    // Enter triggers resolve with each unit's enter, left then right.
+    const duel = resolveBattle(squad([], sig('a', 1, 9, 'bulwark')), squad([], sig('b', 1, 9, 'bulwark')), 'bulwark-both')
+    expect(duel.events.slice(0, 4).map((event) => [event.type, event.actor])).toEqual([['enter', 'left:a'], ['ability', 'left:a'], ['enter', 'right:b'], ['ability', 'right:b']])
+  })
+
+  it('Pierce: only its first attack ignores Guard, which is not consumed; it is spent even without Guard', () => {
+    const pierce = squad([], sig('p', 3, 40, 'pierce'))
+    const shielded = squad([], sig('g', 1, 20, undefined, { technique: 'Guard' }))
+    for (const seed of ['p1', 'p2', 'p3', 'p4']) {
+      const result = resolveBattle(pierce, shielded, seed)
+      expect(abilityEvents(result, 'Pierce')).toHaveLength(1)
+      const hits = result.events.filter((event) => event.type === 'hit' && event.actor === 'left:p').map((event) => event.amount)
+      // First attack ignores Guard (3). The Guard remained, so the second attack is reduced (2) and consumes it; then 3 again.
+      expect(hits.slice(0, 3)).toEqual([3, 2, 3])
+      const at = result.events.findIndex((event) => event.effect === 'Pierce')
+      expect(result.events[at]).toMatchObject({ actor: 'left:p', target: 'right:g', amount: 1 })
+      expect(result.events[at + 1]).toMatchObject({ type: 'hit', actor: 'left:p' })
+    }
+    expect(abilityEvents(resolveBattle(pierce, squad([], sig('g', 1, 20)), 'pierce-bare'), 'Pierce')).toHaveLength(0)
+    // The first attack lands on an unguarded Bud, so a later Guard is not pierced.
+    const late = resolveBattle(squad([], sig('p', 3, 40, 'pierce')), squad([sig('open', 1, 1)], sig('g2', 1, 20, undefined, { technique: 'Guard' })), 'pierce-late')
+    expect(abilityEvents(late, 'Pierce')).toHaveLength(0)
+    expect(abilityEvents(resolveBattle(pierce, shielded, 'p1', { effects: false }), 'Pierce')).toHaveLength(0)
+  })
+
+  it('Second Wind: heals 3 once when a hit leaves it at half health or less, capped at its health', () => {
+    const wind = (health: number) => squad([], sig('s', 1, health, 'second-wind'))
+    const foe = (attack: number) => squad([], sig('e', attack, 100))
+    const result = resolveBattle(wind(10), foe(4), 'wind')
+    const heals = abilityEvents(result, 'Second Wind')
+    expect(heals).toHaveLength(1)
+    expect(heals[0]).toMatchObject({ actor: 'left:s', target: 'left:s', amount: 3, health: 5 })
+    expect(result.events[result.events.indexOf(heals[0]) - 1]).toMatchObject({ type: 'hit', target: 'left:s', health: 2 })
+    expect(abilityEvents(resolveBattle(wind(10), foe(5), 'wind'), 'Second Wind')[0]).toMatchObject({ amount: 3, health: 8 })
+    expect(abilityEvents(resolveBattle(wind(10), foe(2), 'wind'), 'Second Wind')[0]).toMatchObject({ health: 7 })
+    expect(abilityEvents(resolveBattle(wind(4), foe(3), 'wind'), 'Second Wind')[0]).toMatchObject({ amount: 3, health: 4 })
+    expect(abilityEvents(resolveBattle(wind(10), foe(10), 'wind'), 'Second Wind')).toHaveLength(0)
+    expect(abilityEvents(resolveBattle(wind(10), foe(4), 'wind', { abilityScale: 2 }), 'Second Wind')[0]).toMatchObject({ amount: 6, health: 8 })
+  })
+
+  it('Avenge: +2 attack to itself per ally Bud defeated, at most twice, while alive; enemy and own defeats do nothing', () => {
+    const left = squad([sig('f', 1, 1), sig('a', 1, 2, 'avenge'), sig('f3', 1, 1), sig('a2', 1, 40, 'avenge')])
+    const result = resolveBattle(left, squad([], sig('e', 3, 100)), 'avenge')
+    const avenges = abilityEvents(result, 'Avenge')
+    expect(avenges.map((event) => [event.actor, event.amount])).toEqual([['left:a', 2], ['left:a2', 2], ['left:a2', 2]])
+    const defeats = result.events.filter((event) => event.type === 'defeat')
+    expect(result.events.indexOf(avenges[0])).toBe(result.events.indexOf(defeats[0]) + 1)
+    expect(result.events.indexOf(avenges[1])).toBe(result.events.indexOf(defeats[0]) + 2)
+    expect(result.events.indexOf(avenges[2])).toBe(result.events.indexOf(defeats[1]) + 1)
+    expect(abilityEvents(resolveBattle(left, squad([], sig('e', 3, 100)), 'avenge', { abilityScale: 2 }), 'Avenge').map((event) => event.amount)).toEqual([4, 4, 4])
+    // Two avenges (the limit), so every a2 attack is 1 + 2 + 2.
+    const attacks = result.events.filter((event) => event.type === 'hit' && event.actor === 'left:a2').map((event) => event.amount)
+    expect(attacks.length).toBeGreaterThan(3)
+    expect(attacks.every((value) => value === 5)).toBe(true)
+    const enemyDies = resolveBattle(squad([], sig('hero', 9, 100, 'avenge')), squad([sig('weak', 1, 1)], sig('wild', 1, 5)), 'avenge-enemy')
+    expect(abilityEvents(enemyDies, 'Avenge')).toHaveLength(0)
+    expect(abilityEvents(resolveBattle(squad([sig('solo', 1, 1, 'avenge')]), squad([], sig('e', 5, 50)), 'avenge-self'), 'Avenge')).toHaveLength(0)
+  })
+
+  it('Last Gift: +3 health and current health to the next unit on its team, once; nothing without a next unit', () => {
+    const left = squad([sig('g', 1, 1, 'last-gift'), sig('n', 1, 5)])
+    const result = resolveBattle(left, squad([], sig('e', 3, 100)), 'gift')
+    const gifts = abilityEvents(result, 'Last Gift')
+    expect(gifts).toHaveLength(1)
+    expect(gifts[0]).toMatchObject({ actor: 'left:g', target: 'left:n', amount: 3, health: 8 })
+    const defeat = result.events.findIndex((event) => event.type === 'defeat' && event.actor === 'left:g')
+    expect(result.events.indexOf(gifts[0])).toBe(defeat + 1)
+    expect(result.events.find((event) => event.type === 'hit' && event.target === 'left:n')).toMatchObject({ health: 5 })
+    expect(abilityEvents(resolveBattle(left, squad([], sig('e', 3, 100)), 'gift', { abilityScale: 2 }), 'Last Gift')[0]).toMatchObject({ amount: 6, health: 11 })
+    const chain = resolveBattle(squad([sig('g1', 1, 1, 'last-gift'), sig('g2', 1, 1, 'last-gift'), sig('n', 1, 5)]), squad([], sig('e', 3, 100)), 'gift')
+    expect(abilityEvents(chain, 'Last Gift').map((event) => [event.actor, event.target, event.health])).toEqual([['left:g1', 'left:g2', 4], ['left:g2', 'left:n', 8]])
+    expect(abilityEvents(resolveBattle(squad([], sig('g', 1, 1, 'last-gift')), squad([], sig('e', 3, 100)), 'gift'), 'Last Gift')).toHaveLength(0)
+    const cmd = resolveBattle(squad([sig('g', 1, 1, 'last-gift')], sig('boss', 1, 5)), squad([], sig('e', 3, 100)), 'gift')
+    expect(abilityEvents(cmd, 'Last Gift')[0]).toMatchObject({ target: 'left:boss', health: 8 })
+  })
+
+  it('resolves simultaneous defeat triggers as defeat, then Avenge on surviving allies, then Last Gift', () => {
+    const result = resolveBattle(squad([sig('g', 1, 1, 'last-gift'), sig('a', 1, 20, 'avenge')]), squad([], sig('e', 3, 100)), 'phases')
+    const defeat = result.events.findIndex((event) => event.type === 'defeat' && event.actor === 'left:g')
+    expect(result.events.slice(defeat, defeat + 3).map((event) => event.effect ?? event.type)).toEqual(['defeat', 'Avenge', 'Last Gift'])
+    expect(result.events[defeat + 1].actor).toBe('left:a')
+    expect(result.events[defeat + 2]).toMatchObject({ actor: 'left:g', target: 'left:a', health: 23 })
+  })
+
+  it('turns every ability off with effects false and validates abilities and the scale', () => {
+    const left = squad([sig('r', 2, 9, 'rally', { affinity: 'Core' }), sig('a', 2, 9, 'avenge', { affinity: 'Core' }), sig('g', 2, 9, 'last-gift')])
+    const right = squad([sig('b', 2, 9, 'bulwark'), sig('p', 2, 9, 'pierce')])
+    expect(resolveBattle(left, right, 'off', { effects: false }).events.some((event) => event.type === 'ability')).toBe(false)
+    expect(resolveBattle(left, right, 'off').events.some((event) => event.type === 'ability')).toBe(true)
+    expect(() => resolveBattle(left, right, 'off', { abilityScale: 0 })).toThrow('Invalid ability scale.')
+    expect(() => resolveBattle(squad([sig('x', 1, 1, 'nope' as AbilityId)]), right, 'x')).toThrow('Invalid battle ability.')
+  })
+
+  it('terminates within 30 rounds and is deterministic across random species teams and both ability scales', () => {
+    const roster = Object.values(SPECIES)
+    const build = (seed: number, tag: string): BattleTeam => {
+      const buds = Array.from({ length: 1 + (seed % 5) }, (_, slot) => {
+        const species = roster[(seed * 7 + slot * 5 + tag.length) % roster.length]
+        return sig(`${tag}${slot}`, species.attack, species.health, species.signature, { affinity: species.affinity, ability: species.ability })
+      })
+      return squad(buds, sig(`${tag}c`, 4, 16))
+    }
+    for (let seed = 0; seed < 300; seed += 1) {
+      for (const abilityScale of [1, 2]) {
+        const result = resolveBattle(build(seed, 'L'), build(seed + 3, 'RR'), `term-${seed}`, { abilityScale })
+        expect(result.rounds).toBeLessThanOrEqual(MAX_BATTLE_ROUNDS)
+        expect(resolveBattle(build(seed, 'L'), build(seed + 3, 'RR'), `term-${seed}`, { abilityScale })).toEqual(result)
+      }
+    }
+  })
+
+  it('has no side bias for identical ability teams over 2,000 seeds (within 4 sigma)', () => {
+    const team = squad([
+      sig('r', 4, 8, 'rally', { affinity: 'Surge' }), sig('s', 3, 8, 'second-wind', { affinity: 'Surge' }), sig('b', 2, 9, 'bulwark'),
+      sig('a', 3, 7, 'avenge'), sig('g', 3, 7, 'last-gift'),
+    ], sig('tender', 4, 16))
+    for (const abilityScale of [1, 2]) {
+      let leftWins = 0
+      let decided = 0
+      for (let index = 0; index < 2_000; index += 1) {
+        const result = resolveBattle(team, structuredClone(team), `mirror-${index}`, { abilityScale })
+        if (result.winner !== 'draw') decided += 1
+        leftWins += Number(result.winner === 'left')
+      }
+      expect(decided).toBeGreaterThan(1_900)
+      expect(Math.abs(leftWins - decided / 2)).toBeLessThanOrEqual(4 * Math.sqrt(decided) / 2)
+    }
   })
 })
 

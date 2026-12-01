@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { battleFrame } from '../../src/game/battle-playback.ts'
 import { battleRoster, resolveBattle } from '../../src/game/battle.ts'
-import type { BattleResult, BattleTeam } from '../../src/game/types.ts'
+import type { BattleResult, BattleTeam, BattleUnit } from '../../src/game/types.ts'
 
 const team = (id: string): BattleTeam => ({ buds: [], commander: { id, name: id, attack: 4, health: 10 } })
 
@@ -49,7 +49,7 @@ const V1_GOLDEN: BattleResult = {
 function authoritativeHealth(result: BattleResult, expectedStart: Map<string, number>): Map<string, number> {
   const health = new Map(expectedStart)
   for (const event of result.events) {
-    if (event.target && event.health !== undefined && (event.type === 'hit' || event.effect === 'Mend')) health.set(event.target, event.health)
+    if (event.target && event.health !== undefined && (event.type === 'hit' || event.effect === 'Mend' || event.effect === 'Second Wind' || event.effect === 'Last Gift')) health.set(event.target, event.health)
     if (event.type === 'defeat' && event.actor) health.set(event.actor, 0)
   }
   return health
@@ -148,5 +148,69 @@ describe('recorded battle playback', () => {
 
   it('keeps old PvE logs readable without fabricating their initial formation', () => {
     expect(battleFrame({ version: 1, winner: 'draw', rounds: 1, events: [] }, 0)).toBeNull()
+  })
+})
+
+describe('triggered ability playback', () => {
+  const unit = (id: string, attack: number, health: number, extra: Partial<BattleUnit> = {}): BattleUnit => ({ id, name: id, attack, health, ...extra })
+  const left: BattleTeam = {
+    buds: [
+      unit('rally', 2, 6, { signature: 'rally', affinity: 'Surge', technique: 'Guard' }), unit('ally', 2, 6, { affinity: 'Surge', signature: 'avenge' }),
+      unit('wall', 2, 9, { signature: 'bulwark', technique: 'Guard' }), unit('wind', 2, 10, { signature: 'second-wind' }),
+      unit('gift', 2, 4, { signature: 'last-gift' }),
+    ],
+    commander: unit('cap', 4, 30),
+  }
+  const right: BattleTeam = {
+    buds: [unit('spear', 4, 12, { signature: 'pierce' }), unit('guard', 3, 12, { technique: 'Guard' }), unit('fodder', 2, 5)],
+    commander: unit('boss', 5, 30),
+  }
+
+  it('projects every new event exactly and ends on authoritative health, attack and maximum health', () => {
+    const seen = new Set<string>()
+    for (let index = 0; index < 60; index += 1) {
+      const result = resolveBattle(left, right, `playback-${index}`)
+      for (const event of result.events) if (event.type === 'ability' && event.effect) seen.add(event.effect)
+      finalHealth(result, result.version)
+      const frame = battleFrame(result, result.events.length)!
+      for (const side of ['left', 'right'] as const) {
+        for (const [position, played] of frame[side].entries()) {
+          const base = battleRoster(result.initial![side], side, result.version)[position]
+          const gained = (effects: string[]) => result.events.filter((event) => event.target === played.id && effects.includes(event.effect ?? '')).reduce((sum, event) => sum + (event.amount ?? 0), 0)
+          expect(played.attack, `${played.id} attack`).toBe(base.attack + gained(['Rally', 'Avenge']))
+          expect(played.health, `${played.id} max health`).toBe(base.health + gained(['Last Gift']))
+          expect(played.hp).toBeLessThanOrEqual(played.health)
+        }
+      }
+    }
+    expect([...seen].sort()).toEqual(expect.arrayContaining(['Avenge', 'Bulwark', 'Guard', 'Last Gift', 'Pierce', 'Rally', 'Second Wind']))
+  })
+
+  it('shows each event as it lands: Rally and Bulwark at once, Pierce keeps Guard up, Last Gift raises max health', () => {
+    const result = resolveBattle(left, right, 'playback-0')
+    const start = battleFrame(result, 0)!
+    const rally = result.events.findIndex((event) => event.effect === 'Rally')
+    expect(battleFrame(result, rally)!.left[1].attack).toBe(start.left[1].attack)
+    expect(battleFrame(result, rally + 1)!.left[1].attack).toBe(start.left[1].attack + 1)
+    const bulwark = result.events.findIndex((event) => event.effect === 'Bulwark')
+    if (bulwark >= 0) expect(battleFrame(result, bulwark + 1)!.left.find((entry) => entry.id === 'left:wall')!.shield).toBeGreaterThanOrEqual(2)
+    // A Pierce attack leaves the target's Guard up.
+    const guarded = resolveBattle({ buds: [], commander: unit('p', 3, 40, { signature: 'pierce' }) }, { buds: [], commander: unit('g', 1, 20, { technique: 'Guard' }) }, 'pierce-play')
+    const pierce = guarded.events.findIndex((event) => event.effect === 'Pierce')
+    expect(battleFrame(guarded, pierce)!.right[0].shield).toBe(1)
+    expect(battleFrame(guarded, pierce + 1)!.right[0].shield).toBe(1)
+    expect(battleFrame(guarded, pierce + 2)!.right[0]).toMatchObject({ shield: 1, hp: 17 })
+    const next = guarded.events.findIndex((event, at) => at > pierce + 1 && event.type === 'hit' && event.actor === 'left:p')
+    expect(battleFrame(guarded, next + 1)!.right[0].shield).toBe(0)
+    const gift = resolveBattle({ buds: [unit('g', 1, 1, { signature: 'last-gift' }), unit('n', 1, 5)], commander: unit('cap', 1, 50) }, { buds: [], commander: unit('e', 3, 100) }, 'gift-play')
+    const at = gift.events.findIndex((event) => event.effect === 'Last Gift')
+    expect(battleFrame(gift, at)!.left[1]).toMatchObject({ hp: 5, health: 5 })
+    expect(battleFrame(gift, at + 1)!.left[1]).toMatchObject({ hp: 8, health: 8 })
+  })
+
+  it('still replays a version-1 result recorded before abilities existed', () => {
+    const frame = battleFrame(V1_GOLDEN, V1_GOLDEN.events.length)!
+    expect(frame.finished).toBe(true)
+    expect(frame.left.map((entry) => entry.attack)).toEqual([5, 3, 6])
   })
 })
