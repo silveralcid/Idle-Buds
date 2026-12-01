@@ -76,13 +76,25 @@ function schedule(interval: number): { at: number; departing: boolean }[] {
   return times
 }
 
+/**
+ * Read-only observer for the C04R calibration harness: called around each accepted-or-not attemptChallenge the policy issues,
+ * with a copy of the full state taken before the command applies. It never changes the run; unset, the scenario is untouched.
+ */
+export interface ChallengeAttempt { challengeId: string; before: GameState; accepted: boolean; won: boolean | null }
+let attemptObserver: ((attempt: ChallengeAttempt) => void) | undefined
+export function observeChallengeAttempts(observer: ((attempt: ChallengeAttempt) => void) | undefined) { attemptObserver = observer }
+
 /** One policy check-in: observe, decide from the public view, act through normal commands. */
 function playCheckIn(context: ScenarioContext, rejections: Map<string, number>, decisionLog: Decision[], departing = false) {
   const plan = journeyActions(context.observe(), {}, { departing })
   let accepted = 0
   let rejected = 0
   for (const command of plan.commands) {
+    const before = attemptObserver && command.type === 'attemptChallenge' ? context.inspect() : undefined
     const result = context.act(command)
+    if (attemptObserver && before && command.type === 'attemptChallenge') {
+      attemptObserver({ challengeId: command.challengeId, before, accepted: result.accepted, won: context.inspect().challenges?.[command.challengeId]?.last.won ?? null })
+    }
     if (result.accepted) accepted += 1
     else {
       rejected += 1

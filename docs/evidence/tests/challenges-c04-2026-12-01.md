@@ -45,6 +45,6 @@ Same desktop environment as [G02](goals-g02-2026-11-30.md). The unit suite `test
 
 ## Limits
 
-- **Mid-game level is assumed, not measured.** "Mid-game" was taken as Bud and combat levels 10–15 with tier-1 gear. It was not cross-checked against lab fresh-journey 24 h accounts, and the lab policy never attempts challenges, so pacing milestones are unaffected and unmeasured here.
+- **Mid-game level is assumed, not measured.** "Mid-game" was taken as Bud and combat levels 10–15 with tier-1 gear. It was not cross-checked against lab fresh-journey 24 h accounts, and the lab policy never attempts challenges, so pacing milestones are unaffected and unmeasured here. *Measured December 1, 2026 in [C04R](challenges-c04r-2026-12-01.md):* in lab journeys, Bramble Warden and Prism Swarm first clear at 21–240 minutes, and Tide Leviathan is usually won at first sight. A 10 % harder Tide failed its holdout, so the foe scales are unchanged.
 - **Team size dominates.** A full five-Bud lineup clears Tide Leviathan at 80 % even without Last Gift. The order and Last Gift question is weaker than the other two, and balancing it is left to C05 (#45).
 - **No healing or consumables between waves.** Rewards and titles are recognition and crafting inputs only. No leaderboard, timer or coin reward was added.
