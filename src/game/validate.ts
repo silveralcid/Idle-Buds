@@ -1,5 +1,5 @@
 import { AFFINITIES, CAPTURE_ITEMS, FOOD_DURATION, NODES, RECIPES, SPECIES, UPGRADES, ZONES } from '../data/catalog.ts'
-import { MAX_CAPTURE_RULES, MAX_ORDER_COUNT, MAX_QUEUE, requireRule } from './limits.ts'
+import { MAX_CAPTURE_RULES, MAX_ORDER_COUNT, MAX_PRESETS, MAX_QUEUE, PRESET_NAME_MAX, requireRule } from './limits.ts'
 import type { GameCommand } from './types.ts'
 
 const TECHNIQUES = ['Guard', 'Strike', 'Mend']
@@ -42,6 +42,10 @@ function order(value: unknown): boolean {
 
 function position(value: unknown): boolean {
   return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 && value < MAX_QUEUE
+}
+
+function presetSlot(value: unknown): boolean {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 && value < MAX_PRESETS
 }
 
 function captureFilter(value: unknown): boolean {
@@ -90,6 +94,10 @@ function command(value: Record<string, unknown>): boolean {
       return matches('itemId', 'reserve') && (value.itemId === null || definedId(FOOD_DURATION, value.itemId))
         && (value.reserve === undefined || (typeof value.reserve === 'number' && Number.isSafeInteger(value.reserve) && value.reserve >= 0 && value.reserve <= 10_000))
     case 'eat': return matches('itemId') && definedId(FOOD_DURATION, value.itemId)
+    case 'savePreset':
+    case 'renamePreset': return matches('slot', 'name') && presetSlot(value.slot) && typeof value.name === 'string' && value.name.length >= 1 && value.name.length <= PRESET_NAME_MAX
+    case 'applyPreset':
+    case 'clearPreset': return matches('slot') && presetSlot(value.slot)
     default: return false
   }
 }

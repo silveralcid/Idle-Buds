@@ -1,13 +1,13 @@
 import { DISCOVERIES, GEAR_DEFINITIONS, itemLabel, NODES, PRODUCTION_SKILLS, RECIPES, UPGRADES, ZONES } from '../data/catalog.ts'
 import { LEARN_MIN_LEVEL, MAX_QUEUE, requireRule, TENDER_ID } from './limits.ts'
-import { budLevelForXp, itemCount, levelForXp, upgradeRequirement } from './progression.ts'
-import { activityAssigned } from './breeding.ts'
+import { budLevelForXp, inventoryCapacity, inventorySlotsUsed, itemCount, levelForXp, upgradeRequirement } from './progression.ts'
+import { activityAssigned, isBudCommitted } from './breeding.ts'
 import type { ItemSource } from '../data/item-index.ts'
 import type { ActivityOrder, Bud, GameState, Gear, PlayerView, Skill, Upgrade, ZoneId } from './types.ts'
 
 /** The single owner of every "can the player do this" rule. Commands throw `message`; the UI shows `label` plus progress. */
 export interface Requirement {
-  kind: 'level' | 'items' | 'coins' | 'catch' | 'zone' | 'wins' | 'discovery' | 'budLevel' | 'anyOf' | 'limit' | 'queue'
+  kind: 'level' | 'items' | 'coins' | 'catch' | 'zone' | 'wins' | 'discovery' | 'budLevel' | 'anyOf' | 'limit' | 'queue' | 'preset'
   met: boolean
   /** Short target text without progress, e.g. 'Mining Lv 10' or 'Scrap ×5'. */
   label: string
@@ -133,5 +133,40 @@ export function techniqueRequirements(state: PlayerView, bud?: Bud): Requirement
   return [
     { kind: 'budLevel', met: current >= LEARN_MIN_LEVEL, label: `Bud Lv ${LEARN_MIN_LEVEL}`, message, level: LEARN_MIN_LEVEL, current },
     { ...skillLevel(state, 'Vitality', LEARN_MIN_LEVEL), message },
+  ]
+}
+
+export const BATTLE_IDLE_MESSAGE = 'Stop the current battle order before changing your formation or gear.'
+export const UNEQUIP_STORAGE_MESSAGE = 'Free an inventory slot before unequipping.'
+
+const preset = (met: boolean, label: string, message: string): Requirement => ({ kind: 'preset', met, label, message })
+
+/**
+ * Applying a preset, in command order. Everything is checked against the current state before anything
+ * changes, so applyPreset is all-or-nothing. A Bud already in the current formation is not "committed".
+ */
+export function presetRequirements(state: PlayerView, slot: number): Requirement[] {
+  const saved = state.presets?.[slot]
+  if (!saved) return [preset(false, 'Save a preset in this slot first', 'This preset slot is empty.')]
+  const patrol = state.activities[TENDER_ID]
+  const missing = saved.budIds.filter((id) => !state.buds.some((bud) => bud.id === id)).length
+  const gear = (['weapon', 'armor'] as const).flatMap((gearSlot) => {
+    const id = saved[gearSlot]
+    const piece = id === null ? undefined : state.equipment.find((entry) => entry.id === id && entry.slot === gearSlot)
+    return id === null ? [] : [{ slot: gearSlot, id, piece }]
+  })
+  const owned = gear.flatMap((entry) => entry.piece ? [entry.piece] : [])
+  // Unequipping fits when the pieces leaving the loadout fit alongside the ones leaving storage.
+  const leaving = (['weapon', 'armor'] as const).filter((gearSlot) => state.loadout[gearSlot] && state.loadout[gearSlot] !== saved[gearSlot]).length
+  const entering = gear.filter((entry) => state.loadout[entry.slot] !== entry.id).length
+  return [
+    preset(true, 'Saved preset', 'This preset slot is empty.'),
+    preset(patrol?.order.kind !== 'battle' || !activityAssigned(patrol), 'Stop the patrol first', BATTLE_IDLE_MESSAGE),
+    preset(missing === 0, `${missing} saved ${missing === 1 ? 'Bud' : 'Buds'} no longer owned`, `${missing} ${missing === 1 ? 'Bud' : 'Buds'} in this preset ${missing === 1 ? 'is' : 'are'} no longer owned.`),
+    preset(saved.budIds.every((id) => state.formation.includes(id) || !isBudCommitted(state, id)), 'Free the preset Buds from work or breeding', 'A preset Bud is committed to work or breeding.'),
+    preset(new Set(saved.budIds).size === saved.budIds.length, 'Unique Buds', 'Preset Buds must be unique.'),
+    preset(owned.length === gear.length, 'Preset gear is no longer owned', 'Preset gear is no longer owned.'),
+    ...owned.flatMap((piece) => equipRequirements(state, piece)),
+    preset(leaving - entering <= 0 || inventorySlotsUsed(state) + leaving - entering <= inventoryCapacity(state), 'Free an inventory slot', UNEQUIP_STORAGE_MESSAGE),
   ]
 }

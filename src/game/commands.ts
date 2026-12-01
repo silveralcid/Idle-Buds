@@ -3,7 +3,8 @@ import { getBud, moveQueued, pauseActivity, queueActivity, removeQueued, resumeA
 import { activityAssigned, hatchEgg, isBudCommitted, startBreeding } from './breeding.ts'
 import { requireRule, TENDER_ID } from './limits.ts'
 import { canReceiveGear, spendCoins, takeItems, upgradeRequirement } from './progression.ts'
-import { equipRequirements, requireMet, techniqueRequirements, unlockEligibleZones, upgradeRequirements } from './requirements.ts'
+import { applyPreset, clearPreset, renamePreset, savePreset } from './presets.ts'
+import { BATTLE_IDLE_MESSAGE, equipRequirements, requireMet, techniqueRequirements, UNEQUIP_STORAGE_MESSAGE, unlockEligibleZones, upgradeRequirements } from './requirements.ts'
 import type { GameCommand, GameState, ZoneId } from './types.ts'
 
 export function unlockZone(state: GameState, zoneId: ZoneId): void {
@@ -13,7 +14,7 @@ export function unlockZone(state: GameState, zoneId: ZoneId): void {
 
 function ensureBattleIdle(state: GameState): void {
   const activity = state.activities[TENDER_ID]
-  requireRule(activity?.order.kind !== 'battle' || !activityAssigned(activity), 'Stop the current battle order before changing your formation or gear.')
+  requireRule(activity?.order.kind !== 'battle' || !activityAssigned(activity), BATTLE_IDLE_MESSAGE)
 }
 
 export function executeCommand(state: GameState, command: GameCommand, now: number): string {
@@ -54,7 +55,7 @@ export function executeCommand(state: GameState, command: GameCommand, now: numb
     case 'equip': {
       ensureBattleIdle(state)
       if (command.gearId === null) {
-        requireRule(!state.loadout[command.slot] || canReceiveGear(state), 'Free an inventory slot before unequipping.')
+        requireRule(!state.loadout[command.slot] || canReceiveGear(state), UNEQUIP_STORAGE_MESSAGE)
         delete state.loadout[command.slot]
         return 'Gear unequipped.'
       }
@@ -107,6 +108,10 @@ export function executeCommand(state: GameState, command: GameCommand, now: numb
       if (command.itemId === null) delete state.mealPlan
       else state.mealPlan = { itemId: command.itemId, reserve: command.reserve ?? 0 }
       return command.itemId === null ? 'Meal plan off.' : 'Meal plan set.'
+    case 'savePreset': return savePreset(state, command.slot, command.name)
+    case 'renamePreset': return renamePreset(state, command.slot, command.name)
+    case 'applyPreset': return applyPreset(state, command.slot)
+    case 'clearPreset': return clearPreset(state, command.slot)
     case 'eat':
       requireRule(state.foodUntil <= now, 'A food bonus is already active.')
       takeItems(state, { [command.itemId]: 1 })

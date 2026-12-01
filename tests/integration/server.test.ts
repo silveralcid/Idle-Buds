@@ -434,6 +434,35 @@ describe('multiplayer settlements', () => {
     expect((await player(a)).state.coins).toBe(before.state.coins + 67) // 70 gross − 3 tax (rounded down)
   })
 
+  it('persists formation presets across a restart, isolates accounts and refuses a preset whose Bud was sold without partial changes', async () => {
+    const a = await register('alpha', true)
+    const b = await register('beta', true)
+    const start = (await player(a)).state
+    const scout = start.buds[0]
+    await command(a, { type: 'setFormation', budIds: [scout.id] })
+    await command(a, { type: 'savePreset', slot: 0, name: 'Scout' })
+    await command(a, { type: 'setFormation', budIds: start.formation })
+    const saved = { name: 'Scout', budIds: [scout.id], weapon: null, armor: null }
+
+    await app.close()
+    app = await buildApp({ pool, clock: () => now, allowedOrigin: origin })
+    expect((await player(a)).state.presets).toEqual([saved])
+    expect((await player(b)).state.presets).toBeUndefined()
+    expect((await command(b, { type: 'savePreset', slot: 1, name: 'Mine' })).state.presets?.[0]).toBeNull()
+    expect((await player(a)).state.presets).toEqual([saved])
+
+    // Selling the saved Bud makes the preset unusable; nothing else changes.
+    await command(a, { type: 'market.list', asset: { kind: 'bud', instanceId: scout.id }, quantity: 1, unitPrice: 100 })
+    const before = (await player(a)).state
+    const refused = await send(a, { type: 'applyPreset', slot: 0 })
+    expect(refused.statusCode).toBe(409)
+    expect(refused.json<StateResponse>().message).toBe('1 Bud in this preset is no longer owned.')
+    const after = (await player(a)).state
+    expect(after.formation).toEqual(before.formation)
+    expect(after.loadout).toEqual(before.loadout)
+    expect(after.presets).toEqual([saved])
+  })
+
   it('awards exactly one owner after 100 concurrent unique Bud fills', async () => {
     const seller = await register('seller', true)
     const a = await register('alpha', true)
