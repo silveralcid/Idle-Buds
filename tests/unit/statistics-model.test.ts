@@ -3,15 +3,15 @@ import { CHALLENGES, DISCOVERIES, SKILLS, SPECIES, ZONES } from '../../src/data/
 import { createPlayer } from '../../src/game/index.ts'
 import { xpForLevel } from '../../src/game/xp-curve.ts'
 import { preparedFixture } from '../../tools/fixtures.ts'
-import { completionLog, discoveredSpecies, lifetimeTotals, MASTERY_CAP_LEVEL, skillContentCap, skillRows, totalLevel } from '../../src/ui/statistics-model.ts'
+import { completionLog, discoveredSpecies, lifetimeTotals, skillContentCap, skillRows, totalLevel } from '../../src/ui/statistics-model.ts'
 
 const byId = (log: ReturnType<typeof completionLog>, id: string) => log.categories.find((entry) => entry.id === id)!
 
 describe('statistics model', () => {
   it('a fresh account is at 0 percent, with totals from the catalog', () => {
     const log = completionLog(createPlayer('Fresh', 0, 'stats'))
-    expect(log.overall).toBe(4) // only the starting zone (1 of 3, 33 %) is done: floor(33 / 7)
-    for (const id of ['species', 'skills', 'mastery', 'challenges', 'titles', 'discoveries']) expect(byId(log, id).percent).toBe(0)
+    expect(log.overall).toBe(5) // only the starting zone (1 of 3, 33 %) is done: floor(33 / 6)
+    for (const id of ['species', 'skills', 'challenges', 'titles', 'discoveries']) expect(byId(log, id).percent).toBe(0)
     expect(byId(log, 'species').total).toBe(Object.keys(SPECIES).length)
     expect(byId(log, 'challenges').total).toBe(Object.keys(CHALLENGES).length)
     expect(byId(log, 'titles').total).toBe(Object.keys(CHALLENGES).length)
@@ -40,7 +40,6 @@ describe('statistics model', () => {
     // Production skills are level 25 (past every cap but Crafting's 25, which is met); combat skills are 40.
     expect(skillRows(state).filter((row) => row.cap !== null).every((row) => row.percent === 100)).toBe(true)
     expect(byId(log, 'skills').percent).toBe(100)
-    expect(byId(log, 'mastery')).toMatchObject({ done: 24, total: MASTERY_CAP_LEVEL - 1 })
     expect(lifetimeTotals(state).find((entry) => entry.label === 'Battles won')?.value).toBe(30)
     state.challenges = { 'bramble-warden': { attempts: 2, clears: 1, firstClearAt: 5, lastAt: 5, last: { won: true, waves: [] } }, 'prism-swarm': { attempts: 1, clears: 0, lastAt: 6, last: { won: false, waves: [] } } }
     const after = completionLog(state)

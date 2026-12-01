@@ -69,14 +69,11 @@ export function completionLog(state: PlayerView): { categories: CompletionCatego
   const discovered = new Set(discoveredSpecies(state))
   const cleared = new Set(clearedChallenges(state))
   const rows = skillRows(state).filter((row): row is SkillRow & { cap: number } => row.cap !== null)
-  const craftingLevel = levelForXp(state.xp.Crafting)
   const categories = [
     category('species', 'Species discovered', 'Species with a discovery record or owned now, of every catalog species.',
       Object.values(SPECIES).map((species) => one(species.id, species.name, discovered.has(species.id)))),
     category('skills', 'Skill levels', 'Levels above 1 toward the highest level this release’s content asks of each skill.',
       rows.map((row) => ({ id: row.skill, label: row.skill, done: Math.min(row.level, row.cap) - 1, total: row.cap - 1 }))),
-    category('mastery', 'Crafting mastery', `Crafting levels above 1 toward level ${MASTERY_CAP_LEVEL}, where the gear roll shift reaches its cap.`,
-      [{ id: 'mastery', label: 'Crafting mastery', done: Math.min(craftingLevel, MASTERY_CAP_LEVEL) - 1, total: MASTERY_CAP_LEVEL - 1 }]),
     category('zones', 'Zones unlocked', 'Zones you can travel to, of every catalog zone.',
       (Object.keys(ZONES) as ZoneId[]).map((id) => one(id, ZONES[id].name, state.unlockedZones.includes(id)))),
     category('discoveries', 'Recipes discovered', 'Discoverable recipes found, of every catalog discovery.',

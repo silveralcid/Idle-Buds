@@ -1,6 +1,6 @@
 import { CHALLENGES } from '../data/index.ts'
 import type { PlayerView } from '../game/types.ts'
-import { clearedChallenges, completionLog, lifetimeTotals, skillRows, totalLevel } from './statistics-model.ts'
+import { clearedChallenges, completionLog, lifetimeTotals, MASTERY_CAP_LEVEL, skillRows, totalLevel } from './statistics-model.ts'
 import { number } from './view-model.ts'
 
 export function StatisticsPanel({ state }: { state: PlayerView }) {
@@ -24,7 +24,7 @@ export function StatisticsPanel({ state }: { state: PlayerView }) {
       <p className="muted">Total level is a plain sum for reference. Content cap is the highest level this release’s content asks of the skill; levels continue to 99.</p>
       <table className="compare-table stat-table"><thead><tr><th scope="col">Skill</th><th scope="col" className="num">Level</th><th scope="col" className="num">Content cap</th><th scope="col" className="num">Progress</th></tr></thead><tbody>
         {skillRows(state).map((row) => <tr key={row.skill}>
-          <th scope="row">{row.skill}</th><td className="num">{row.level}</td>
+          <th scope="row">{row.skill}{row.skill === 'Crafting' && <><br /><small className="muted">Gear roll mastery is at its cap from level {MASTERY_CAP_LEVEL}.</small></>}</th><td className="num">{row.level}</td>
           <td className="num">{row.cap ?? 'None'}</td><td className="num">{row.percent === null ? 'n/a' : `${row.percent}%`}</td>
         </tr>)}
       </tbody></table>
