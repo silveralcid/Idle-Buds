@@ -32,7 +32,12 @@ export function BudMark({ speciesId, large = false }: { speciesId: string; large
 export function Modal({ title, children, close }: { title: string; children: ReactNode; close: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const titleId = useId()
-  useEffect(() => { dialog.current?.showModal() }, [])
+  // The dialog unmounts on close, so return focus to the control that opened it ourselves.
+  useEffect(() => {
+    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    dialog.current?.showModal()
+    return () => { if (opener?.isConnected) opener.focus({ preventScroll: true }) }
+  }, [])
   return <dialog ref={dialog} aria-labelledby={titleId} onCancel={close} onClose={close}>
     <h2 id={titleId}>{title}</h2>
     {children}
