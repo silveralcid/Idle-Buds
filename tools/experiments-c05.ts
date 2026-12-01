@@ -11,14 +11,14 @@ import { m4Builder, NEUTRAL_GENETICS, setCandidate, tierFixtures, tierFixturesM2
 const mode = process.argv[process.argv.indexOf('--seeds') + 1]
 const arg = (name: string, fallback: string) => process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : fallback
 const method = arg('--method', 'm2')
+// M3 now runs its style templates under the current Champion rule (design D3); its share-design results come from branch c05/tender-stance at 6a3cf1a.
 assert.ok(method === 'm1' || method === 'm2' || method === 'm3' || method === 'm4', 'Usage: --method m1|m2|m3|m4 (default m2)')
 assert.ok(mode === 'baseline' || mode === 'holdout' || (mode === 'dev' && (method === 'm3' || method === 'm4')), 'Usage: node tools/experiments-c05.ts --seeds baseline|holdout (m3, m4 also: dev)')
 // Passed to every battle through the resolver options; the defaults are the current rules.
-const share = Number(arg('--share', '1'))
 const aura = Number(arg('--aura', String(COMMAND_AURA)))
-assert.ok(Number.isFinite(share) && share > 0 && share <= 1, '--share must be in (0, 1]')
 assert.ok(Number.isFinite(aura) && aura >= 0, '--aura must be a non-negative number')
-const battleOptions = { aura, championShare: share }
+const battleOptions = { aura }
+const share = 'd3' // M4 and M5 evaluate the current Champion rule (design D3); the share design D1 is retired.
 const candidate = arg('--candidate', 'c0')
 assert.ok(candidate === 'c0' || candidate === 'g1' || candidate === 'g2', 'Usage: --candidate c0|g1|g2 (default c0)')
 setCandidate(candidate)

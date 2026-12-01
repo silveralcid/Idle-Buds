@@ -366,3 +366,53 @@ The Command aura stays at **0.15**. It is not a knob in M4, so existing teams ca
 4. Check targets 4–5.
 
 If nothing passes, the stance is not implemented and C05 records the result.
+
+## M4 exploration (dev compositions and seeds only)
+
+**Share design D1.** `node tools/experiments-c05.ts --method m4 --seeds dev --share <s>` (commit `a2b9d84`). Each cell gives the share of compositions for which Champion is better, then the mean \|*g*\|. Target 1 needs a share of 0.2–0.8, and target 2 a mean of at least 0.05. Draws were 0 everywhere.
+
+| *s* | T1 Command pool | T1 Champion pool | T2 Command pool | T2 Champion pool | T3 Command pool | T3 Champion pool |
+| --- | --- | --- | --- | --- | --- | --- |
+| 0.5 | 0.00 / 0.216 | 0.00 / 0.216 | 0.00 / 0.324 | 0.00 / 0.324 | 0.00 / 0.301 | 0.00 / 0.301 |
+| 0.55 | 0.00 / 0.186 | 0.00 / 0.186 | 0.00 / 0.323 | 0.00 / 0.323 | 0.00 / 0.255 | 0.00 / 0.255 |
+| 0.6 | 0.00 / 0.186 | 0.00 / 0.186 | 0.00 / 0.294 | 0.00 / 0.294 | 0.07 / 0.160 | 0.05 / 0.152 |
+| 0.65 | 0.15 / 0.105 | 0.17 / 0.108 | 0.00 / 0.216 | 0.03 / 0.217 | 0.10 / 0.133 | 0.10 / 0.126 |
+| 0.7 | 0.15 / 0.102 | 0.17 / 0.105 | 0.00 / 0.163 | 0.03 / 0.163 | 0.50 / 0.061 | 0.50 / 0.098 |
+| 0.75 | 0.17 / 0.090 | 0.30 / 0.092 | 0.17 / 0.102 | 0.20 / 0.104 | 1.00 / 0.165 | 0.93 / 0.171 |
+| 0.8 | 0.35 / 0.048 | 0.38 / 0.064 | 0.75 / 0.085 | 0.68 / 0.127 | 1.00 / 0.276 | 1.00 / 0.276 |
+| 0.85 | 0.55 / 0.041 | 0.60 / 0.053 | 0.78 / 0.091 | 0.65 / 0.108 | 1.00 / 0.317 | 1.00 / 0.317 |
+| 0.9 | 1.00 / 0.123 | 0.97 / 0.123 | 1.00 / 0.241 | 1.00 / 0.241 | 1.00 / 0.374 | 1.00 / 0.374 |
+| 1 | 1.00 / 0.208 | 1.00 / 0.208 | 1.00 / 0.374 | 1.00 / 0.374 | 1.00 / 0.447 | 1.00 / 0.447 |
+
+**No share passes at every tier.** The balance point drifts from about 0.8 at T1 to about 0.7 at T3. The Command aura rounds down: floor(attack × 0.15) is +1 per Bud at T1 (attack 8), +2 at T2 (14) and +2 at T3 (19). A share applied to the Tender's whole strength does not follow those steps, so the better stance depends on the tier rather than on the team.
+
+**Other Champion designs explored on dev.** Each was a temporary in-process switch that was never committed, and each was run at `--share 1`. In every design, Champion's Buds get no aura. The cells give Command pool / Champion pool shares, as above.
+
+| Design | Reserve Tender in Champion | T1 share | T2 share | T3 share | Result |
+| --- | --- | --- | --- | --- | --- |
+| concentrate | Half attack and health, plus the Command amount once per Bud | 0.83 / 0.68 | 1.00 / 0.85 | 0.75 / 0.65 | Champion too strong at T1–T2 |
+| concentrate-hp | As above, plus the same rate on health | 1.00 / 1.00 | 1.00 / 1.00 | 1.00 / 1.00 | Dominant |
+| lend | Half strength, plus 30 % of its Buds' attack and 15 % of their health | 1.00 / 0.90 | 0.90 / 0.73 | 1.00 / 1.00 | Dominant |
+| concentrate-1 | Half strength, plus the Command amount for each Bud but one | 0.18 / 0.23 | 0.48 / 0.38 | 0.63 / 0.55 | Close; T1 Command pool short |
+| **full-attack** | **Full attack, half health** | **0.18 / 0.23** | **0.48 / 0.38** | **0.75 / 0.65** | **Closest and simplest; T1 Command pool one composition short (7 of 40)** |
+
+For *full-attack* the mean \|*g*\| is 0.059–0.084 in every tier and pool, and the mean *g* is −0.059 (T1), −0.032 (T2) and +0.041 (T3). Command is slightly better early and Champion slightly better late, and the team decides within each tier.
+
+## Method M5 (declared before baseline; final attempt for C05 in this run)
+
+**Design D3, Tender stance:**
+- **Command** (default; exactly rules v2): the reserve Tender fights at half attack and health, and each Bud gains the Command aura, 15 % of the Tender's attack.
+- **Champion:** the reserve Tender keeps its **full attack** and fights at half health. Its Buds get no aura.
+
+D3 has no free parameter. Champion only changes where the Tender's attack goes: spread over the Buds (Command), or kept on the Tender (Champion).
+
+**Disclosure:** D3 was chosen after the M4 exploration above, on the dev compositions and seeds only. The baseline (`c05-m4-base`) and holdout (`c05-m4-hold`) compositions and seeds have not been used.
+
+**Method and targets:** M4's, unchanged. Targets 1–3 apply at every tier against both pools; targets 4–5 apply at implementation.
+
+**Candidate:** D3 only.
+
+**Rule:**
+1. Run baseline. If D3 meets targets 1–3 everywhere, run the holdout once with fresh compositions, random genetics and fresh seeds.
+2. If both pass, implement Champion stance as a player choice saved with formation presets, and check targets 4–5.
+3. Otherwise the stance is not implemented, and the record stands.

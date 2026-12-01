@@ -42,10 +42,11 @@ describe('Tender stance', () => {
     }
   })
 
-  it('champion keeps full Tender stats and gives the Buds no aura', () => {
+  it('champion keeps full Tender attack, halves its health and gives the Buds no aura', () => {
     const champion = team(squad(), 12, 30, 'champion')
     expect(battleRoster(champion, 'left', 2).map((entry) => [entry.id, entry.attack, entry.health]))
-      .toEqual([['left:a', 3, 9], ['left:b', 5, 6], ['left:c', 2, 12], ['left:tender', 12, 30]])
+      .toEqual([['left:a', 3, 9], ['left:b', 5, 6], ['left:c', 2, 12], ['left:tender', 12, 15]])
+    expect(battleRoster(team(squad(), 1, 1, 'champion'), 'left', 2).at(-1)).toMatchObject({ attack: 1, health: 1 })
     for (let index = 0; index < 10; index += 1) {
       const result = resolveBattle(champion, team([unit('x', 4, 10)], 9, 24), `champ-${index}`)
       expect(result.events.some((event) => event.effect === 'Command' && event.actor?.startsWith('left:'))).toBe(false)
@@ -54,29 +55,12 @@ describe('Tender stance', () => {
     expect(resolveBattle(team(squad(), 12, 30), team([], 9, 24), 'cmd').events.some((event) => event.effect === 'Command')).toBe(true)
   })
 
-  it('applies the share override with a floor of one', () => {
-    const champion = team(squad(), 12, 30, 'champion')
-    expect(battleRoster(champion, 'left', 2, 0.15, 0.5).at(-1)).toMatchObject({ attack: 6, health: 15 })
-    expect(battleRoster(team(squad(), 1, 1, 'champion'), 'left', 2, 0.15, 0.1).at(-1)).toMatchObject({ attack: 1, health: 1 })
-    const foe = team([unit('x', 4, 10)], 9, 24)
-    const full = resolveBattle(champion, foe, 'share')
-    const half = resolveBattle(champion, foe, 'share', { championShare: 0.5 })
-    expect(half.events).not.toEqual(full.events)
-    expect(resolveBattle(champion, foe, 'share', { championShare: 1 })).toEqual(full)
-  })
-
   it('leaves a solo Tender unchanged in either stance', () => {
     const foe = team([unit('x', 4, 10)], 9, 24)
     const solo = team([], 12, 30)
     const champion = team([], 12, 30, 'champion')
     expect(battleRoster(champion, 'left', 2).map(unstanced)).toEqual(battleRoster(solo, 'left', 2))
-    expect(resolveBattle(champion, foe, 'solo', { championShare: 0.5 }).events).toEqual(resolveBattle(solo, foe, 'solo').events)
+    expect(resolveBattle(champion, foe, 'solo').events).toEqual(resolveBattle(solo, foe, 'solo').events)
   })
 
-  it('rejects invalid shares', () => {
-    const a = team(squad(), 12, 30, 'champion')
-    for (const championShare of [0, -0.5, 1.01, Number.NaN, Number.POSITIVE_INFINITY]) {
-      expect(() => resolveBattle(a, a, 'bad', { championShare })).toThrow('Invalid champion share.')
-    }
-  })
 })
