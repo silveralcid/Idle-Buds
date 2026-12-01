@@ -301,10 +301,13 @@ export const CHALLENGES: Readonly<Record<string, Challenge>> = {
   },
 }
 
+/** The zone a new player starts in and the capture item their first capture rule uses. */
+export const STARTING: Readonly<{ zoneId: ZoneId; captureItemId: string }> = { zoneId: 'earth', captureItemId: 'capture-kit' }
+
 export const CATALOG = {
   items: ITEM_DEFINITIONS, nodes: NODES, recipes: RECIPES, gear: GEAR_DEFINITIONS,
   species: SPECIES, zones: ZONES, upgrades: UPGRADES, captureItems: CAPTURE_ITEMS, food: FOOD_DURATION,
-  gatherBonus: GATHER_BONUS_DROP, patrolWin: PATROL_WIN_DROP, discoveries: DISCOVERIES,
+  gatherBonus: GATHER_BONUS_DROP, patrolWin: PATROL_WIN_DROP, discoveries: DISCOVERIES, starting: STARTING,
 }
 export type ContentCatalog = typeof CATALOG
 

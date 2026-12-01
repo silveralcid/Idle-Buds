@@ -92,6 +92,8 @@ export function validateContent(catalog: Catalog = currentCatalog) {
     for (const id of Object.keys(table)) item(id, `${kind}.${id}`)
   }
   item('brood-tonic', 'breeding.enhanced')
+  check(exists(catalog.zones, catalog.starting.zoneId) && !catalog.zones[catalog.starting.zoneId].access, 'invalid_starting_zone', 'starting.zoneId', 'The starting zone must exist and need no access.')
+  check(exists(catalog.captureItems, catalog.starting.captureItemId), 'invalid_starting_capture', 'starting.captureItemId', 'The starting capture item must be a registered capture item.')
 
   // Fixed-point material reachability permits a cycle with an externally obtainable input.
   // It intentionally ignores XP gates, inventory management and combat feasibility.

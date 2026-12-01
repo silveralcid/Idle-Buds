@@ -1,11 +1,11 @@
-import { SKILLS } from '../data/catalog.ts'
+import { SKILLS, STARTING, ZONES } from '../data/catalog.ts'
 import { completeActivity, refreshActivities } from './activities.ts'
 import { completeBreeding } from './breeding.ts'
 import { executeCommand } from './commands.ts'
 import { OFFLINE_CAP_MS, requireRule, SAVE_VERSION } from './limits.ts'
 import { migrateState } from './migrate.ts'
 import { assertGameCommand } from './validate.ts'
-import type { AdvanceSummary, GameCommand, GameState, PlayerView, Skill } from './types.ts'
+import type { AdvanceSummary, GameCommand, GameState, PlayerView, Skill, ZoneId } from './types.ts'
 
 function validateTime(now: number): void {
   requireRule(Number.isSafeInteger(now) && now >= 0 && now <= Number.MAX_SAFE_INTEGER - 2 * OFFLINE_CAP_MS, 'Invalid server time.')
@@ -20,8 +20,8 @@ export function createPlayer(name: string, now: number, seed: string): GameState
     version: SAVE_VERSION,
     name: name.trim(),
     lastAt: now,
-    zoneId: 'earth',
-    unlockedZones: ['earth'],
+    zoneId: STARTING.zoneId,
+    unlockedZones: [STARTING.zoneId],
     discoveries: [],
     inventory: {},
     pendingRewards: {},
@@ -35,10 +35,10 @@ export function createPlayer(name: string, now: number, seed: string): GameState
     loadout: {},
     activities: {},
     upgrades: { tool: 0, worker: 0, storage: 0, remote: 0 },
-    captureFilters: [{ condition: 'any', itemId: 'capture-kit' }],
+    captureFilters: [{ condition: 'any', itemId: STARTING.captureItemId }],
     breeding: null,
     lastEncounter: null,
-    stats: { catches: 0, battles: 0, wins: 0, zoneWins: { earth: 0, glassreach: 0, hollowtide: 0 }, gathered: 0, crafted: 0, hatched: 0, coinsEarned: 0, coinsSpent: 0 },
+    stats: { catches: 0, battles: 0, wins: 0, zoneWins: Object.fromEntries(Object.keys(ZONES).map((zoneId) => [zoneId, 0])) as Record<ZoneId, number>, gathered: 0, crafted: 0, hatched: 0, coinsEarned: 0, coinsSpent: 0 },
     speciesLog: {},
     foodUntil: 0,
     seed,
