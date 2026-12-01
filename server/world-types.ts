@@ -47,8 +47,19 @@ export interface WorldView {
   friends: { username: string; status: 'accepted' | 'incoming' | 'outgoing' }[]
   blocked: string[]
   muted: string[]
-  clans: { name: string; members: number; total: number; target: number }[]
-  clan: { name: string; total: number; target: number; contributed: number; bonus: boolean } | null
+  clans: { name: string; members: number; completed: number; goal: string; progress: number; target: number }[]
+  clan: {
+    name: string
+    goal: { id: string; name: string; itemId: string; target: number }
+    progress: number
+    completed: number
+    /** Lifetime units from this player. */
+    contributed: number
+    /** Units from this player toward the current goal. */
+    stageContributed: number
+    bonus: boolean
+    history: { itemId: string; stage: number; quantity: number; at: number }[]
+  } | null
   ranked: {
     rating: number
     published: boolean

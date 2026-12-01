@@ -118,13 +118,17 @@ test('two Tenders breed and hatch, trade, cooperate, and play a blind ranked mat
     await alpha.getByLabel('New clan name').fill(clan)
     await alpha.getByRole('button', { name: 'Create clan' }).click()
     await beta.getByRole('button', { name: `Join ${clan}` }).click()
+    await expect(alpha.getByRole('heading', { name: 'Current goal: Bramble Bundle' })).toBeVisible()
+    await expect(alpha.getByText(/lowers your clan’s market sale tax/)).toBeVisible()
     for (const page of [alpha, beta]) {
       await page.getByLabel(/Fiber to contribute/).fill('20')
       await expectNoHorizontalOverflow('Community', page)
-      await page.getByRole('button', { name: 'Contribute fiber' }).click()
+      await page.getByRole('button', { name: 'Contribute Fiber' }).click()
     }
-    await expect(alpha.getByText(/Goal complete/)).toBeVisible()
-    await expect(beta.getByText(/Goal complete/)).toBeVisible()
+    for (const page of [alpha, beta]) {
+      await expect(page.getByRole('heading', { name: 'Current goal: Field Rations' })).toBeVisible()
+      await expect(page.getByText(/1 goal completed/)).toBeVisible()
+    }
 
     await Promise.all([alpha.getByRole('link', { name: 'Ranked', exact: true }).click(), beta.getByRole('link', { name: 'Ranked', exact: true }).click()])
     for (const page of [alpha, beta]) await expect(page.getByText('No ranked matches yet.')).toBeVisible()
