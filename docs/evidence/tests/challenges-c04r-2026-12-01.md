@@ -1,6 +1,6 @@
 # Evidence — Challenge difficulty recalibrated against lab journeys (C04R) — 2026-12-01
 
-**Status:** M1 measured: degenerate, so no change. M2 (Tide Leviathan in real journeys) declared before measuring. **Kind:** TEST. **Executor:** Claude desktop session (Opus integration owner; Sonnet implementer). **Issue:** [C04R #58](https://github.com/silveralcid/Idle-Buds/issues/58). **Base:** `main` `9862383` (lab policy 6).
+**Status:** EVALUATED. M1 was degenerate. Under M2, baseline selected *k* 1.1 for Tide Leviathan, but the holdout failed target A, so **every challenge keeps its current foe scales**. C04R closes with this record. **Kind:** TEST. **Executor:** Claude desktop session (Opus integration owner; Sonnet implementer). **Issue:** [C04R #58](https://github.com/silveralcid/Idle-Buds/issues/58). **Base:** `main` `9862383` (lab policy 6).
 
 **References:**
 - Melvor Idle dungeons: a fixed encounter should demand preparation at the point the player first reaches it, and stay a goal for a while rather than falling at first sight.
@@ -111,3 +111,48 @@ No other knob is tried. Rewards, cooldowns, questions and the battle rules (`RUL
 - Confirm it once on the holdout journeys, against the same targets.
 - If confirmed, write the scaled values to `CHALLENGES['tide-leviathan'].foeScale`. Rounding to two decimals is used for the game value.
 - If no *k* passes, or holdout fails, Tide keeps C0, the finding is recorded, and C04R closes with this record.
+
+## M2 result: baseline selected *k* 1.1; holdout failed, so C0 stays
+
+**Command:** `node tools/experiments-c04r.ts --method m2 --seeds baseline|holdout --tide-k <k>` (commit `3ebf32f`). Each run replays 10 journeys with policy 6. Each journey has 9 scenario assertions, so 5 seeds × 9 = 45 per variant.
+
+**Baseline** (frequent journeys judged; daily reported):
+
+| *k* | Tide foe scale (attack / health) | Frequent: first attempt lost | Frequent: cleared within 24 h | Journeys passing all assertions | Daily |
+| --- | --- | --- | --- | --- | --- |
+| 1 (C0) | 1.2 / 1.5 | 1 of 5 | 5 of 5 | 10 of 10 | 5 of 5 win their first attempt at the 24 h return |
+| **1.1** | 1.32 / 1.65 | **4 of 5** | 5 of 5 (first clears at minutes 241, 720, 1200, 960, 720) | 10 of 10 | 5 of 5 win their first attempt |
+| 1.25 | 1.5 / 1.88 | 5 of 5 | 5 of 5 | 10 of 10 | 5 of 5 win their first attempt |
+| 1.5 | 1.8 / 2.25 | 5 of 5 | 4 of 5 | 10 of 10 | 1 of 5 clears; 4 lose their only attempt |
+
+The declared rule takes the smallest passing *k*, which is **1.1**.
+
+**Holdout, run once at *k* 1.1** (2 minutes; holdout journeys not previously used by C04R):
+
+| Measure | Result | Target |
+| --- | --- | --- |
+| Frequent: first attempt lost | **2 of 5** (first clears at minutes 480, 240.5, 480, 240, 241) | A: FAIL |
+| Frequent: cleared within 24 h | 5 of 5 | B: pass |
+| Journeys passing all assertions | 10 of 10 | C: pass |
+| Daily | 5 of 5 win their first attempt at the 24 h return | reported |
+
+## Decision
+
+**Tide Leviathan keeps C0, and so do Bramble Warden and Prism Swarm.** No foe scale changes, and C04R closes with this record. *k* 1.1 sits on the edge of target A: 4 of 5 journeys lost the first attempt on baseline, but only 2 of 5 on holdout. Under the declared rule, the holdout was not used to pick another *k*.
+
+**What C04R established:**
+- **C04's limit is now measured, not assumed.** In real journeys:
+  - Bramble Warden first clears at 33–240 minutes and Prism Swarm at 21–240 minutes. Both are lost at first eligibility, and both work as early goals.
+  - Tide Leviathan is usually won at first sight by frequent players (4 of 5) and always by daily players. It is a weak boss, but the line between "falls at first sight" and "a goal" is narrow. *k* 1.1 changed outcomes on some seeds and not others.
+- **First eligibility is the wrong observation point.** The lab policy attempts every challenge as soon as it is allowed, and its formations mix leveled Buds with fresh level-1 catches (sorted by species strength, not level). Both make "the first attempt" a noisy measure of difficulty.
+
+**A later attempt** would need to change one of two things:
+- the policy's formation choice, to field leveled Buds first; or
+- the boss's question itself, so that level alone cannot answer it.
+
+It would also need fresh holdout seeds, because this result has now been seen. Neither change is planned here.
+
+**Harness kept for reproducibility** (tools only, except one behavior-preserving extraction):
+- `fightWaves` is exported from `src/game/challenges.ts`, and `attemptChallenge` calls it with the same seed order.
+- A read-only `observeChallengeAttempts` hook in `tools/lab/journeys.ts`. It is unset in normal runs, and `lab:smoke` and the journey tests are unchanged.
+- `SEED_SETS` is exported from `tools/lab/runner.ts`.
