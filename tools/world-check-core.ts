@@ -1,0 +1,61 @@
+import type { Pool } from 'pg'
+import { reconcilePlayer } from '../server/db.ts'
+
+// Owner-only save-integrity check. One READ ONLY transaction reads every player and runs each save through the
+// same pure path the server runs when a player connects (reconcilePlayer: validation, migration, catch-up).
+// Nothing is written. Output holds account ids and rule error messages only: never state bodies, hashes, tokens or IPs.
+
+export interface WorldCheck {
+  checkedAt: string
+  total: number
+  loaded: number
+  saveVersions: Record<string, number>
+  failures: Array<{ accountId: string, version: string, error: string }>
+}
+
+export const MESSAGE_LENGTH = 200
+
+/** One line, control characters removed, bounded: an unexpected exception message never floods the report. */
+function message(error: unknown): string {
+  const text = error instanceof Error ? error.message : String(error)
+  return text.replace(/\p{Cc}+/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, MESSAGE_LENGTH) || 'Unknown error'
+}
+
+export async function worldCheck(pool: Pool, options: { now?: Date } = {}): Promise<WorldCheck> {
+  const now = options.now ?? new Date()
+  const client = await pool.connect()
+  let rows: Array<{ account_id: string, state: unknown, foreground_at: string | null, pending_summary: unknown }>
+  try {
+    await client.query('BEGIN READ ONLY')
+    rows = (await client.query('SELECT account_id, state, foreground_at, pending_summary FROM players ORDER BY account_id')).rows
+    await client.query('COMMIT')
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => {})
+    throw error
+  } finally { client.release() }
+
+  const saveVersions: Record<string, number> = {}
+  const failures: WorldCheck['failures'] = []
+  for (const row of rows) {
+    const raw = (row.state as { version?: unknown } | null)?.version
+    const version = typeof raw === 'number' || typeof raw === 'string' ? String(raw) : 'unknown'
+    saveVersions[version] = (saveVersions[version] ?? 0) + 1
+    try {
+      reconcilePlayer(row as Parameters<typeof reconcilePlayer>[0], now.getTime())
+    } catch (error) {
+      failures.push({ accountId: row.account_id, version, error: message(error) })
+    }
+  }
+  return { checkedAt: now.toISOString(), total: rows.length, loaded: rows.length - failures.length, saveVersions, failures }
+}
+
+export function renderWorldCheck(check: WorldCheck): string {
+  const versions = Object.entries(check.saveVersions).map(([version, count]) => `v${version}: ${count}`).join(', ') || 'none'
+  return [
+    `World check at ${check.checkedAt}`,
+    `Saves: ${check.total} (${versions})`,
+    `Loading cleanly: ${check.loaded} of ${check.total}`,
+    check.failures.length ? `FAILED: ${check.failures.length}` : 'All saves load.',
+    ...check.failures.map((failure) => `  ${failure.accountId} (v${failure.version}): ${failure.error}`),
+  ].join('\n')
+}
