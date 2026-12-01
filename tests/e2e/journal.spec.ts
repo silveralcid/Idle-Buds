@@ -51,11 +51,12 @@ for (const [label, size] of [['desktop', { width: 1280, height: 900 }], ['narrow
     await expect(toasts).toHaveAttribute('aria-live', 'polite')
     const widths = await page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.clientWidth])
     expect(widths[0]).toBeLessThanOrEqual(widths[1])
-    await toast.getByRole('button', { name: /^Dismiss/ }).click()
-    await expect(toast).toHaveCount(0)
+    // Toasts fade on their own and stay unread on the Journal page.
+    await expect(toast).toHaveCount(0, { timeout: 12_000 })
 
     await page.evaluate(() => { window.location.hash = '#journal' })
     await expect(page.getByRole('heading', { name: 'Journal', level: 1 })).toBeVisible()
     await expect(page.getByRole('list').getByText('Mining reached level 26.')).toBeVisible()
+    await expect(page.getByRole('list').getByText('New', { exact: true }).first()).toBeVisible()
   })
 }

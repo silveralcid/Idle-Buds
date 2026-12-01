@@ -88,7 +88,7 @@ function GameView({ state, game }: { state: PlayerView; game: Game }) {
     case 'formation': panel = <FormationPanel {...props} />; break
     case 'nursery': panel = <NurseryPanel {...props} />; break
     case 'inventory': panel = <InventoryPanel key={focus ?? ''} {...props} focus={focus} world={game.world} />; break
-    case 'journal': panel = <JournalPanel state={state} update={update} />; break
+    case 'journal': panel = <JournalPanel state={state} seen={preferences.journalSeen} update={update} />; break
     case 'market': panel = game.world && <MarketPanel world={game.world} {...worldProps} />; break
     case 'community': panel = game.world && <CommunityPanel world={game.world} openChat={() => setChatMode('expanded')} {...worldProps} />; break
     case 'statistics': panel = <StatisticsPanel state={state} />; break
