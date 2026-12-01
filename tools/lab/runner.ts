@@ -25,7 +25,10 @@ export const SEED_SETS: Readonly<Record<string, readonly string[]>> = {
   smoke: ['idle-buds-lab-baseline-0'],
   baseline: Array.from({ length: 5 }, (_, index) => `idle-buds-lab-baseline-${index}`),
   holdout: Array.from({ length: 5 }, (_, index) => `idle-buds-lab-holdout-${index}`),
+  /** Fresh holdout declared for the F11 re-baseline (#80); never run before its declaration commit. */
+  'holdout-2': Array.from({ length: 5 }, (_, index) => `idle-buds-lab-holdout2-${index}`),
 }
+const isHoldout = (seedSetId: string) => seedSetId === 'holdout' || seedSetId === 'holdout-2'
 /** `baseline` is the declared tuning set. `holdout` is produced only for a candidate selected on baseline. */
 export function listSeedSets() { return Object.entries(SEED_SETS).map(([id, seeds]) => ({ id, count: seeds.length })) }
 
@@ -41,7 +44,7 @@ function validateRequest(request: RunRequest) {
     || Object.keys(request).some(key => !['scenarioId', 'seedSetId', 'variant', 'limits'].includes(key))) throw new Error('Invalid lab run request.')
   const definition = getScenario(request.scenarioId)
   const seedSetId = request.seedSetId ?? 'smoke'
-  if (!Object.hasOwn(SEED_SETS, seedSetId)) throw new Error('Unknown seed set. Use smoke, baseline, or holdout.')
+  if (!Object.hasOwn(SEED_SETS, seedSetId)) throw new Error('Unknown seed set. Use smoke, baseline, holdout, or holdout-2.')
   const variant = request.variant ?? definition.variants[0]
   if (!definition.variants.includes(variant)) throw new Error(`Unknown variant for ${definition.id}.`)
   const limits = { ...definition.limits }
@@ -276,8 +279,8 @@ export async function runScenario(request: RunRequest, options: RunOptions = {})
   const provenance = await captureProvenance()
   if (provenance.sourceDigest !== LOADED_PROVENANCE.sourceDigest) throw new Error(RESTART_MESSAGE)
   const { definition, seedSetId, variant, limits } = validateRequest(request)
-  const selected = seedSetId === 'holdout' ? await findSelection(definition, variant, limits, provenance.sourceDigest, options) : undefined
-  if (seedSetId === 'holdout' && !selected) {
+  const selected = isHoldout(seedSetId) ? await findSelection(definition, variant, limits, provenance.sourceDigest, options) : undefined
+  if (isHoldout(seedSetId) && !selected) {
     throw new Error(`Holdout seeds require a selected candidate for ${definition.id}/${variant} with these limits and the current source. `
       + `Run the baseline tuning set, then npm run lab -- select <run-id>, before running holdout.`)
   }
@@ -331,7 +334,7 @@ export async function readReport(runId: string, options: RunOptions = {}): Promi
   if (report.schemaVersion !== 1 || report.runId !== runId || !Array.isArray(report.cases) || report.cases.length > 5
     || report.cases.some(value => !Array.isArray(value.trace) || value.trace.length > MAX_TRACE_ENTRIES)
     || (report.selection !== undefined && (typeof report.selection?.id !== 'string' || typeof report.selection.tuningRunId !== 'string'))
-    || (report.seedSetId === 'holdout' && report.selection === undefined)) throw new Error('Invalid lab report shape.')
+    || (isHoldout(report.seedSetId) && report.selection === undefined)) throw new Error('Invalid lab report shape.')
   return report
 }
 
