@@ -4,7 +4,7 @@ import { addBud } from '../src/game/breeding.ts'
 import { applyCommand, budCombatStats, buildFormation } from '../src/game/index.ts'
 import { levelForXp } from '../src/game/progression.ts'
 import { xpForLevel } from '../src/game/xp-curve.ts'
-import type { BattleTeam, Bud, GameState, Gear, ZoneId } from '../src/game/types.ts'
+import type { BattleTeam, Bud, EggGenetics, GameState, Gear, ZoneId } from '../src/game/types.ts'
 import { budMinutes, gearMinutes, medianBonus } from './acquisition-cost.ts'
 import { progressedFixture } from './fixtures.ts'
 
@@ -63,13 +63,14 @@ export function bestGear(tier: TierId, slot: 'weapon' | 'armor', state = tierSta
 }
 
 /** Every catchable species of the tier's zone, valued by (2 * attack + health) per acquisition minute. */
-export function budOptions(tier: TierId, state = tierState(tier)): BudAsset[] {
+export function budOptions(tier: TierId, state = tierState(tier), order: 'value' | 'health' = 'value'): BudAsset[] {
+  const worth = (option: BudAsset) => (order === 'health' ? option.health : option.value) / option.minutes
   const zoneId = TIERS[tier].zoneId
   return Object.keys(ZONES[zoneId].encounters).map((speciesId) => {
     const cost = budMinutes(speciesId, zoneId, state)
     const unit = budCombatStats(neutralBud(speciesId, tier))
     return { speciesId, minutes: cost.minutes, attack: unit.attack, health: unit.health, value: 2 * unit.attack + unit.health, patrolMinutes: cost.patrolMinutes, itemMinutes: cost.itemMinutes }
-  }).filter((option) => Number.isFinite(option.minutes)).sort((a, b) => b.value / b.minutes - a.value / a.minutes || a.speciesId.localeCompare(b.speciesId))
+  }).filter((option) => Number.isFinite(option.minutes)).sort((a, b) => worth(b) - worth(a) || a.speciesId.localeCompare(b.speciesId))
 }
 
 /** Greedy: repeatedly the best value-per-minute species that still fits; duplicates allowed; up to `max` Buds. */
@@ -88,30 +89,43 @@ export function buyBuds(options: BudAsset[], budget: number, max: number): BudAs
 export interface StyleFixture {
   style: string; gear: GearAsset[]; buds: BudAsset[]; spentMinutes: number; budgetMinutes: number
   tender: { attack: number; health: number }; formation: { speciesId: string; attack: number; health: number }[]; team: BattleTeam
+  /** The same assets realized with other Bud genetics (by position in the formation); default neutral. Used by the M3 holdout. */
+  rebuild: (genetics?: (position: number) => EggGenetics) => BattleTeam
 }
 
-function realize(tier: TierId, style: string, gear: GearAsset[], buds: BudAsset[], budgetMinutes: number): StyleFixture {
-  let state = tierState(tier)
+function realize(
+  tier: TierId, style: string, gear: GearAsset[], buds: BudAsset[], budgetMinutes: number, stance: 'command' | 'champion' = 'command',
+): StyleFixture {
+  let base = tierState(tier)
   const equipment: Gear[] = gear.map((asset, index) => ({ id: `gear-c05-${index}`, definitionId: asset.definitionId, slot: asset.slot, bonus: asset.bonus, technique: asset.technique as Gear['technique'] }))
-  state.equipment = equipment
-  for (const piece of equipment) state = applyCommand(state, { type: 'equip', slot: piece.slot, gearId: piece.id }, 0).state
+  base.equipment = equipment
+  for (const piece of equipment) base = applyCommand(base, { type: 'equip', slot: piece.slot, gearId: piece.id }, 0).state
   const ordered = [...buds].sort((a, b) => b.health - a.health)
-  for (const asset of ordered) {
-    addBud(state, asset.speciesId, { ...NEUTRAL_GENETICS, ivs: { ...NEUTRAL_GENETICS.ivs } })
-    state.buds[state.buds.length - 1].xp = xpForLevel(TIERS[tier].bud, 'bud')
+  const build = (genetics?: (position: number) => EggGenetics): BattleTeam => {
+    let state = structuredClone(base)
+    for (const [position, asset] of ordered.entries()) {
+      addBud(state, asset.speciesId, genetics ? genetics(position) : { ...NEUTRAL_GENETICS, ivs: { ...NEUTRAL_GENETICS.ivs } })
+      state.buds[state.buds.length - 1].xp = xpForLevel(TIERS[tier].bud, 'bud')
+    }
+    state = applyCommand(state, { type: 'setFormation', budIds: state.buds.map(({ id }) => id) }, 0).state
+    const built = buildFormation(state)
+    // Candidate scaling, applied to the raw commander before battleRoster halves a reserve Tender; bonuses come from the equipped gear.
+    const equipped = (slot: 'weapon' | 'armor') => state.equipment.find((entry) => entry.id === state.loadout[slot])?.bonus ?? 0
+    built.commander.attack += extraBonus(equipped('weapon'))
+    built.commander.health += extraBonus(equipped('armor'))
+    if (stance === 'champion') built.commander.stance = 'champion'
+    return built
   }
-  state = applyCommand(state, { type: 'setFormation', budIds: state.buds.map(({ id }) => id) }, 0).state
-  const team = buildFormation(state)
-  // Candidate scaling, applied to the raw commander before battleRoster halves a reserve Tender; bonuses come from the equipped gear.
-  const equipped = (slot: 'weapon' | 'armor') => state.equipment.find((entry) => entry.id === state.loadout[slot])?.bonus ?? 0
-  team.commander.attack += extraBonus(equipped('weapon'))
-  team.commander.health += extraBonus(equipped('armor'))
+  const team = build()
   const spentMinutes = gear.reduce((sum, asset) => sum + asset.minutes, 0) + buds.reduce((sum, asset) => sum + asset.minutes, 0)
   assert.ok(spentMinutes <= budgetMinutes + 1e-9, `${style} exceeds its budget`)
-  return {
+  const fixture = {
     style, gear, buds: ordered, spentMinutes, budgetMinutes, tender: { attack: team.commander.attack, health: team.commander.health },
     formation: team.buds.map((unit) => ({ speciesId: unit.speciesId!, attack: unit.attack, health: unit.health })), team,
-  }
+  } as StyleFixture
+  // Non-enumerable, so fixtures still compare and serialize by their data alone.
+  Object.defineProperty(fixture, 'rebuild', { value: build })
+  return fixture
 }
 
 /** All styles of a tier. Tender-led has two variants: solo, and with one Bud if the remainder buys any. */
@@ -142,6 +156,22 @@ function raiseOne(piece: GearAsset, limit: number, spent: number, state: GameSta
   return { piece: { ...piece, bonus: piece.bonus + 1, minutes }, spent: spent - piece.minutes + minutes }
 }
 
+/** Raise [weapon, armor] one bonus step at a time (weapon to its limit first, or alternately) while the total stays within `limit`. */
+function raiseGear(pieces: GearAsset[], limit: number, spentStart: number, state: GameState, crafting: number, order: 'weaponFirst' | 'alternate') {
+  pieces = [...pieces]
+  let spent = spentStart
+  const step = (index: number) => {
+    const next = raiseOne(pieces[index], limit, spent, state, crafting)
+    const changed = next.piece !== pieces[index]
+    pieces[index] = next.piece
+    spent = next.spent
+    return changed
+  }
+  if (order === 'weaponFirst') for (const index of [0, 1]) while (step(index));
+  else for (let progressed = true; progressed;) progressed = [0, 1].map(step).some(Boolean)
+  return { pieces, spent }
+}
+
 /**
  * Method M2. B_T = median-bonus weapon and armor plus the greedy five-Bud team. Every Tender wears the median set.
  * Bud-led: five Buds. Hybrid (2 or 3 Buds) raises its weapon to the limit, then its armor. Tender-led (0 or 1 Bud)
@@ -157,23 +187,38 @@ export function tierFixturesM2(tier: TierId) {
   const budget = weapon.minutes + armor.minutes + team.reduce((sum, bud) => sum + bud.minutes, 0)
   const build = (name: string, count: number, order: 'weaponFirst' | 'alternate') => {
     const buds = buyBuds(options, Infinity, count)
-    let spent = weapon.minutes + armor.minutes + buds.reduce((sum, bud) => sum + bud.minutes, 0)
-    const pieces = [weapon, armor]
-    const step = (index: number) => {
-      const next = raiseOne(pieces[index], budget, spent, state, crafting)
-      const changed = next.piece !== pieces[index]
-      pieces[index] = next.piece
-      spent = next.spent
-      return changed
-    }
-    if (order === 'weaponFirst') for (const index of [0, 1]) while (step(index));
-    else for (let progressed = true; progressed;) progressed = [0, 1].map(step).some(Boolean)
-    return { count, unspendableMinutes: budget - spent, fixture: realize(tier, name, pieces, buds, budget) }
+    const raised = raiseGear([weapon, armor], budget, weapon.minutes + armor.minutes + buds.reduce((sum, bud) => sum + bud.minutes, 0), state, crafting, order)
+    return { count, unspendableMinutes: budget - raised.spent, fixture: realize(tier, name, raised.pieces, buds, budget) }
   }
   return {
     tier, spec: TIERS[tier], budgetMinutes: budget, weapon, armor, budOptions: options,
     budLed: realize(tier, 'Bud-led', [weapon, armor], team, budget),
     hybrid: [2, 3].map((count) => build(`Hybrid+${count}`, count, 'weaponFirst')),
     tenderLed: [0, 1].map((count) => build(`Tender-led+${count}`, count, 'alternate')),
+  }
+}
+
+/**
+ * Method M3 (Tender stance). Budget B_T as in M2. Bud-led: the M2 median set and five Buds, Command stance. Hybrid: the same
+ * assets, Champion stance. Tender-led: Champion stance, weapon and armor raised alternately within B_T, then up to five Buds
+ * bought greedily by health per minute with the remainder. One fixture per style; no count choices.
+ */
+export function tierFixturesM3(tier: TierId) {
+  const state = tierState(tier)
+  const { crafting } = TIERS[tier]
+  const weapon = bestGear(tier, 'weapon', state)
+  const armor = bestGear(tier, 'armor', state)
+  const options = budOptions(tier, state)
+  const team = buyBuds(options, Infinity, 5)
+  const budget = weapon.minutes + armor.minutes + team.reduce((sum, bud) => sum + bud.minutes, 0)
+  const raised = raiseGear([weapon, armor], budget, weapon.minutes + armor.minutes, state, crafting, 'alternate')
+  const healthBuds = buyBuds(budOptions(tier, state, 'health'), budget - raised.spent, 5)
+  const tenderLed = realize(tier, 'Tender-led', raised.pieces, healthBuds, budget, 'champion')
+  return {
+    tier, spec: TIERS[tier], budgetMinutes: budget, weapon, armor, budOptions: options,
+    unspendableMinutes: budget - tenderLed.spentMinutes,
+    budLed: realize(tier, 'Bud-led', [weapon, armor], team, budget),
+    hybrid: realize(tier, 'Hybrid', [weapon, armor], team, budget, 'champion'),
+    tenderLed,
   }
 }
