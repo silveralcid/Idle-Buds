@@ -8,6 +8,8 @@ export const MAX_BATTLE_ROUNDS = 30
 const MAX_UNIT_STAT = 100
 /** Command aura rate for battle rules version 2 (candidate C1). Only the experiments harness overrides it, per call. */
 export const COMMAND_AURA = 0.15
+/** Ability amount multiplier: candidate K2 (doubled), accepted by the owner on December 1, 2026. */
+export const ABILITY_SCALE = 2
 
 export function getLoadout(state: PlayerView): { weapon?: Gear; armor?: Gear; discipline: CombatSkill; support: boolean } {
   const weapon = state.equipment.find((gear) => gear.id === state.loadout.weapon)
@@ -91,7 +93,7 @@ export function resolveBattle(
   const aura = options.aura ?? COMMAND_AURA
   requireRule(Number.isFinite(aura) && aura >= 0, 'Invalid command aura.')
   // Harness only: scale 1 is candidate K1, 2 is K2. Pierce has no amount and is unaffected.
-  const scale = options.abilityScale ?? 1
+  const scale = options.abilityScale ?? ABILITY_SCALE
   requireRule(Number.isSafeInteger(scale) && scale >= 1, 'Invalid ability scale.')
   const amountOf = (id: keyof typeof ABILITIES) => ABILITIES[id].amount * scale
   function fighters(team: BattleTeam, side: string): Fighter[] {

@@ -187,7 +187,7 @@ describe('triggered ability playback', () => {
   })
 
   it('shows each event as it lands: Rally and Bulwark at once, Pierce keeps Guard up, Last Gift raises max health', () => {
-    const result = resolveBattle(left, right, 'playback-0')
+    const result = resolveBattle(left, right, 'playback-0', { abilityScale: 1 })
     const start = battleFrame(result, 0)!
     const rally = result.events.findIndex((event) => event.effect === 'Rally')
     expect(battleFrame(result, rally)!.left[1].attack).toBe(start.left[1].attack)
@@ -202,7 +202,7 @@ describe('triggered ability playback', () => {
     expect(battleFrame(guarded, pierce + 2)!.right[0]).toMatchObject({ shield: 1, hp: 17 })
     const next = guarded.events.findIndex((event, at) => at > pierce + 1 && event.type === 'hit' && event.actor === 'left:p')
     expect(battleFrame(guarded, next + 1)!.right[0].shield).toBe(0)
-    const gift = resolveBattle({ buds: [unit('g', 1, 1, { signature: 'last-gift' }), unit('n', 1, 5)], commander: unit('cap', 1, 50) }, { buds: [], commander: unit('e', 3, 100) }, 'gift-play')
+    const gift = resolveBattle({ buds: [unit('g', 1, 1, { signature: 'last-gift' }), unit('n', 1, 5)], commander: unit('cap', 1, 50) }, { buds: [], commander: unit('e', 3, 100) }, 'gift-play', { abilityScale: 1 })
     const at = gift.events.findIndex((event) => event.effect === 'Last Gift')
     expect(battleFrame(gift, at)!.left[1]).toMatchObject({ hp: 5, health: 5 })
     expect(battleFrame(gift, at + 1)!.left[1]).toMatchObject({ hp: 8, health: 8 })
