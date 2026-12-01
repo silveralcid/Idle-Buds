@@ -7,6 +7,7 @@ import type { WorldCommand, WorldView } from '../../server/world-types.ts'
 import { DELETE_PHRASE, DELETED_TENDER } from '../../src/account-contract.ts'
 import type { GameCommand, GameState } from '../../src/game/types.ts'
 import { FIXTURE_PASSWORD, preparedFixture } from '../../tools/fixtures.ts'
+import { hideMessage } from '../../tools/moderation-core.ts'
 
 const testUrl = process.env.DATABASE_URL
 if (!testUrl || process.env.IDLE_BUDS_TEST_DATABASE !== '1') throw new Error('Run integration tests with npm run test:integration.')
@@ -279,6 +280,19 @@ describe('account deletion', () => {
     expect(rows.map((row) => row.body)).toEqual(['reported words'])
     expect(rows[0].hidden_at).not.toBeNull()
     expect(await count('SELECT count(*)::int AS n FROM chat_reports')).toBe(1)
+  })
+
+  it('keeps an unreported message the owner hid, hidden, instead of failing the deletion', async () => {
+    const alpha = await seed('alpha')
+    await command(alpha, { type: 'chat.send', text: 'owner hid this' })
+    const { rows: [message] } = await pool.query('SELECT id FROM chat_messages')
+    await hideMessage(pool, message.id, 'spam', { actor: 'test' })
+    const deleted = await post('account/delete', { currentPassword: FIXTURE_PASSWORD, confirmation: DELETE_PHRASE }, alpha)
+    expect(deleted.statusCode, deleted.body).toBe(200)
+    const { rows } = await pool.query('SELECT body, hidden_at FROM chat_messages')
+    expect(rows.map((row) => row.body)).toEqual(['owner hid this'])
+    expect(rows[0].hidden_at).not.toBeNull()
+    expect(await count('SELECT count(*)::int AS n FROM moderation_log')).toBe(1)
   })
 
   it('lets an existing deleted_ account sign in while registration of that prefix stays refused', async () => {

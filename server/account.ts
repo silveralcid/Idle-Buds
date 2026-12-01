@@ -80,14 +80,16 @@ export async function deleteAccount(db: PoolClient, account: Account, now: numbe
   // player's state, so nothing is left holding another player's money or an open instance reservation.
   await db.query('UPDATE market_listings SET remaining = 0 WHERE owner_id = $1 AND remaining > 0', [id])
   // Moderation evidence stays: reports the player filed keep their reporter_id (the tombstone keeps it valid); the
-  // player's messages with a report against them are hidden, not deleted; unreported messages are deleted.
+  // player's messages with a report against them or an owner moderation entry are hidden, not deleted; others are deleted.
   await db.query(
     `UPDATE chat_messages SET hidden_at = coalesce(hidden_at, $2)
-      WHERE sender_id = $1 AND EXISTS (SELECT 1 FROM chat_reports r WHERE r.message_id = chat_messages.id)`,
+      WHERE sender_id = $1 AND (EXISTS (SELECT 1 FROM chat_reports r WHERE r.message_id = chat_messages.id)
+        OR EXISTS (SELECT 1 FROM moderation_log l WHERE l.message_id = chat_messages.id))`,
     [id, new Date(now)],
   )
   await db.query(
-    `DELETE FROM chat_messages WHERE sender_id = $1 AND NOT EXISTS (SELECT 1 FROM chat_reports r WHERE r.message_id = chat_messages.id)`,
+    `DELETE FROM chat_messages WHERE sender_id = $1 AND NOT EXISTS (SELECT 1 FROM chat_reports r WHERE r.message_id = chat_messages.id)
+      AND NOT EXISTS (SELECT 1 FROM moderation_log l WHERE l.message_id = chat_messages.id)`,
     [id],
   )
   await db.query('DELETE FROM social_controls WHERE account_id = $1 OR target_id = $1', [id])

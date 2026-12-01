@@ -30,12 +30,10 @@ Ranked defense publication freezes a versioned team. The server selects a blind 
 
 ## Moderation
 
-An operator with access to the playtest PostgreSQL database can read the 100 latest reports and act on exact message IDs or account usernames. Supply the intended database in `DATABASE_URL`.
+An operator with access to the playtest PostgreSQL database can read the 100 latest reports and ban or unban exact usernames. Hiding and restoring messages and resolving reports go through the audited `npm run moderation` (see DEVELOPMENT). Supply the intended database in `DATABASE_URL`.
 
 ```sh
 node --env-file-if-exists=.env server/moderation.ts reports
-node --env-file-if-exists=.env server/moderation.ts hide MESSAGE_UUID
-node --env-file-if-exists=.env server/moderation.ts unhide MESSAGE_UUID
 node --env-file-if-exists=.env server/moderation.ts ban USERNAME
 node --env-file-if-exists=.env server/moderation.ts unban USERNAME
 ```
