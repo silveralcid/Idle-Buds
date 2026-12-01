@@ -31,7 +31,8 @@ try {
     await run(['node_modules/typescript/bin/tsc', '-b'])
     // The flagged bundle goes to dist-test/ so a normal dist/ never contains the test hook.
     await run(['node_modules/vite/bin/vite.js', 'build', '--outDir', 'dist-test', '--emptyOutDir'], { NODE_ENV: 'production', VITE_IDLE_BUDS_TEST_HOOKS: '1' })
-    await run(['tests/e2e/playwright.mjs', 'test', ...filters], { IDLE_BUDS_TEST_BUNDLE: '1' })
+    // Every spec signs in from 127.0.0.1; the production 10/minute credential limit is covered by integration tests.
+    await run(['tests/e2e/playwright.mjs', 'test', ...filters], { IDLE_BUDS_TEST_BUNDLE: '1', IDLE_BUDS_TEST_CREDENTIAL_LIMIT: '600' })
   }
 } catch (error) { console.error(error.message); process.exitCode = 1 }
 finally { await local?.stop() }

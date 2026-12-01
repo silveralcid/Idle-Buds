@@ -28,8 +28,13 @@ interface AppOptions {
   lan?: boolean
   distRoot?: string
   logger?: boolean
-  /** Read and write requests per minute per client (default 240). Only the synthetic world experiment raises it; credential limits never change. */
+  /** Read and write requests per minute per client (default 240). Only the synthetic world experiment raises it. */
   requestLimit?: number
+  /**
+   * Register and login attempts per minute per client (default 10). Only the disposable browser-test server raises it,
+   * against the `idle_buds_test` database: every spec signs in from one loopback address. Production never sets it.
+   */
+  credentialLimit?: number
 }
 
 interface StateResponse {
@@ -126,7 +131,7 @@ export async function buildApp(options: AppOptions) {
     void reply.code(500).send({ message: 'The server could not complete this request.' })
   })
 
-  const authLimit = { config: { rateLimit: { max: 10, timeWindow: '1 minute', groupId: 'credentials' } } }
+  const authLimit = { config: { rateLimit: { max: options.credentialLimit ?? 10, timeWindow: '1 minute', groupId: 'credentials' } } }
   const requestLimit = options.requestLimit ?? 240
   const readLimit = { config: { rateLimit: { max: requestLimit, timeWindow: '1 minute' } } }
   const writeLimit = { config: { rateLimit: { max: requestLimit, timeWindow: '1 minute' } } }
