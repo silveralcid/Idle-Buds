@@ -1,8 +1,8 @@
 import { randomBytes } from 'node:crypto'
-import { execFile } from 'node:child_process'
+import { execFile, spawnSync } from 'node:child_process'
 import { promisify } from 'node:util'
 import { mkdir, readFile, writeFile, access, mkdtemp, rm, stat } from 'node:fs/promises'
-import { resolve, join } from 'node:path'
+import { resolve, join, dirname } from 'node:path'
 import { createServer } from 'node:net'
 import { Pool } from 'pg'
 export { assertTestDatabase } from './database-guard.ts'
@@ -58,9 +58,48 @@ export async function localDatabase({ temporary = false, playtest = false } = {}
   return {
     url: `postgresql://idle_buds:${password}@127.0.0.1:${port}/${database}`,
     directory, dataPath: data,
-    shutdown: () => pg.stop(), restart: async () => { await grant(directory, account); await pg.start() },
-    stop: async () => { await pg.stop(); if (temporary) await rm(directory, { recursive: true, force: true }) },
+    shutdown: () => stopCluster(pg, data), restart: async () => {
+      await grant(directory, account)
+      try { await pg.start() } catch { throw new Error(`Local PostgreSQL failed to restart: ${logs.join('\n')}`) }
+    },
+    // Synchronous last resort (watchdog / failed stop): kill the postmaster tree without waiting on anything.
+    kill: () => killTree(pg.process?.pid),
+    stop: async () => {
+      try { await stopCluster(pg, data) }
+      finally { if (temporary) await rm(directory, { recursive: true, force: true }) }
+    },
   }
+}
+
+// embedded-postgres stops a Windows cluster with `taskkill /f /t`: no shutdown, and the postmaster's `io_worker`
+// children are left orphaned still holding the shared memory block, so the next start fails with "pre-existing shared
+// memory block is still in use" (seen under load). Its stop() also waits for an 'exit' event that never fires again
+// if the postmaster already died, which hangs forever. Stop it gracefully (pg_ctl fast shutdown; SIGINT elsewhere),
+// wait for the real exit with a bound, and fall back to killing the tree.
+async function stopCluster(pg, data, timeoutMs = 60_000) {
+  const child = pg.process
+  if (!child) return
+  if (child.exitCode !== null || child.signalCode !== null) { pg.process = undefined; return }
+  const exited = new Promise((accept) => child.once('exit', accept))
+  if (process.platform === 'win32') {
+    const pgCtl = join(dirname(child.spawnfile), 'pg_ctl.exe')
+    await promisify(execFile)(pgCtl, ['stop', '-D', data, '-m', 'fast', '-w', '-t', String(timeoutMs / 2000)]).catch(() => {})
+  } else child.kill('SIGINT')
+  let timer
+  const timeout = new Promise((accept) => { timer = setTimeout(accept, timeoutMs, 'timeout') })
+  const result = await Promise.race([exited, timeout])
+  clearTimeout(timer)
+  if (result === 'timeout') {
+    killTree(child.pid)
+    throw new Error(`PostgreSQL did not stop within ${timeoutMs / 1000}s and was killed`)
+  }
+  pg.process = undefined
+}
+
+function killTree(pid) {
+  if (!pid) return
+  if (process.platform === 'win32') spawnSync('taskkill', ['/pid', String(pid), '/f', '/t'])
+  else try { process.kill(pid, 'SIGKILL') } catch {}
 }
 
 export async function migrate(databaseUrl) {
