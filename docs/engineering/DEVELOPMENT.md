@@ -73,6 +73,12 @@ It reports: accounts (total, active, deleted); players active in the last hour a
 
 "Active" means the save's `lastAt`, which the server advances to server time on every save and progression. It is the best recorded signal (there is no login or last-seen column), so it undercounts a player who is only idle-offline and counts one whose client just synchronised. The report never contains password hashes, session tokens, full report bodies, report context or IP addresses, and runs in a single `READ ONLY` transaction. The core is `tools/world-status-core.ts`; it is tested by `tests/integration/world-status.test.ts`.
 
+## Save integrity check (owner)
+
+`npm run world:check` proves that every stored save loads under the current code, without changing anything; add `-- --json` for the machine form. Run it before and after a playtest, upgrade or restore. It uses `DATABASE_URL`, or with none set starts the local development cluster and stops it afterwards, like `world:status`.
+
+It reads every `players` row in one `READ ONLY` transaction and runs each through `reconcilePlayer` in `server/db.ts`, the pure path the server uses when a player connects (version check, migration, validation, offline catch-up), at the current time. Each save is caught separately, so one bad save never stops the run. It reports counts by save version, how many load cleanly and, per failure, the account id and the error message (control characters removed, 200 characters at most); never state bodies, password hashes, session tokens or IPs. It exits 1 when any save fails or the check cannot run. The core is `tools/world-check-core.ts`; it is tested by `tests/integration/world-check.test.ts`.
+
 ## Moderation (owner)
 
 `npm run moderation -- <command>` reviews and acts on chat reports. It uses `DATABASE_URL`, or with none set starts the local development cluster and stops it afterwards, like `world:status`.
