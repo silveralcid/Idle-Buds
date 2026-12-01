@@ -1,5 +1,6 @@
 import { UPGRADES } from '../data/catalog.ts'
 import { orderSkill } from './activities.ts'
+import { seedSpeciesLog } from './collection.ts'
 import { MAX_COINS, SAVE_VERSION, TENDER_ID, requireRule } from './limits.ts'
 import { convertXp, levelOnCurve, TRACK_FACTOR, XP_CURVE_V1, XP_CURVE_V2 } from './xp-curve.ts'
 import type { Activity, GameState, ProductionSkill, Skill, Upgrade, ZoneId } from './types.ts'
@@ -69,12 +70,18 @@ function migrateV2ToV3(state: GameState): void {
   state.version = 3
 }
 
+function migrateV3ToV4(state: GameState): void {
+  seedSpeciesLog(state)
+  state.version = 4
+}
+
 /** Versions 1 and 2 remain recoverable in PostgreSQL until the transaction commits this copy. */
 export function migrateState(previous: GameState): GameState {
-  requireRule(previous.version === 1 || previous.version === 2 || previous.version === SAVE_VERSION, 'Unsupported game state version.')
+  requireRule(previous.version === 1 || previous.version === 2 || previous.version === 3 || previous.version === SAVE_VERSION, 'Unsupported game state version.')
   const state = structuredClone(previous)
   if (state.version === 1) migrateV1ToV2(state)
   if (state.version === 2) migrateV2ToV3(state)
+  if (state.version === 3) migrateV3ToV4(state)
   return state
 }
 

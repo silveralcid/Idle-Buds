@@ -1,6 +1,7 @@
 import { CAPTURE_ITEMS, DISCOVERIES, PATROL_WIN_DROP, SPECIES, ZONES } from '../data/catalog.ts'
 import { buildFormation, getLoadout, resolveBattle } from './battle.ts'
 import { addBud, addEgg, rollGenetics } from './breeding.ts'
+import { recordSpecies } from './collection.ts'
 import { MAX_BUDS, MAX_EGGS } from './limits.ts'
 import { awardItems, budSlotsUsed, earnCoins, earnXp, itemCount, levelForXp, MAX_XP, takeItems } from './progression.ts'
 import { eventRandom } from './random.ts'
@@ -26,7 +27,7 @@ function filterMatches(state: PlayerView, filter: CaptureFilter, species: Specie
   }
 }
 
-function capture(state: GameState, species: Species, random: Random): EncounterResult['capture'] {
+function capture(state: GameState, species: Species, random: Random, at: number): EncounterResult['capture'] {
   const filter = state.captureFilters.find((entry) => filterMatches(state, entry, species))
   const itemId = filter?.itemId
   if (!itemId || itemId === 'skip') return { outcome: 'skipped', reason: itemId ? 'Matching filter skipped capture.' : 'No capture filter matched.' }
@@ -38,6 +39,7 @@ function capture(state: GameState, species: Species, random: Random): EncounterR
   if (random() * 100 >= chance) return { outcome: 'failed', itemId, chance, reason: 'The Bud broke free.' }
   addBud(state, species.id, rollGenetics(species, random))
   state.stats.catches += 1
+  recordSpecies(state, species.id, 'caught', at)
   return { outcome: 'caught', chance, itemId, reason: `${species.name} joined your collection.` }
 }
 
@@ -83,7 +85,7 @@ export function completeEncounter(state: GameState, zoneId: ZoneId, at: number):
     earnCoins(state, 7 * zone.tier)
     awardItems(state, 'tender', PATROL_WIN_DROP.itemId, zone.tier * PATROL_WIN_DROP.quantityPerTier)
     const canFindEgg = state.stats.catches > 0
-    result = capture(state, species, random)
+    result = capture(state, species, random, at)
     if (canFindEgg && state.eggs.length + Number(state.breeding !== null) < MAX_EGGS && random() < 0.06) {
       addEgg(state, species.id, rollGenetics(species, random), at, 'wild')
     }

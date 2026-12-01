@@ -177,6 +177,16 @@ export interface FormationPreset {
   armor: string | null
 }
 
+/** What a species has ever brought the player. Never decremented: selling or releasing keeps the discovery. */
+export interface SpeciesRecord {
+  caught: number
+  hatched: number
+  received: number
+  firstAt: number
+  /** Seeded by the v3 to v4 migration: earlier history is unknown. */
+  migrated?: true
+}
+
 /** One challenge's record: attempts and clears, the first clear time, and the last attempt's per-wave battles. */
 export interface ChallengeRecord {
   attempts: number
@@ -210,6 +220,8 @@ export interface PlayerView {
   breeding: Breeding | null
   lastEncounter: EncounterResult | null
   stats: GameStats
+  /** Discovery log by species id; a species is discovered once it has a record. */
+  speciesLog: Record<string, SpeciesRecord>
   foodUntil: number
   /** Optional keep-fed plan: a Tender gather completion eats one meal above the reserve once the bonus has ended. */
   mealPlan?: { itemId: string; reserve: number }

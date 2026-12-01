@@ -39,6 +39,7 @@ export function createPlayer(name: string, now: number, seed: string): GameState
     breeding: null,
     lastEncounter: null,
     stats: { catches: 0, battles: 0, wins: 0, zoneWins: { earth: 0, glassreach: 0, hollowtide: 0 }, gathered: 0, crafted: 0, hatched: 0, coinsEarned: 0, coinsSpent: 0 },
+    speciesLog: {},
     foodUntil: 0,
     seed,
     rngCounter: 0,
