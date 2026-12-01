@@ -2,6 +2,8 @@ import { spawn } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { migrate, assertTestDatabase } from './db-local.mjs'
 import { Pool } from 'pg'
+import { resolve } from 'node:path'
+import { autoBackup } from './backup-lib.ts'
 import { assertLanDatabase, assertLanDatabaseUrl, lanAddresses } from '../server/lan.ts'
 
 const fixtures = process.argv.includes('--fixtures')
@@ -28,6 +30,10 @@ process.on('SIGINT', shutdown)
 process.on('SIGTERM', shutdown)
 if (process.connected) process.on('message', (message) => { if (message === 'shutdown') shutdown() })
 try {
+  // Owned local world only (not fixtures, not an external DATABASE_URL). Never blocks play.
+  if (!process.env.DATABASE_URL && !fixtures) {
+    await autoBackup({ cluster: resolve('.repo-local/postgres'), backups: resolve('.repo-local/backups') })
+  }
   local = process.env.DATABASE_URL ? null : await startOwnedDatabase()
   const url = process.env.DATABASE_URL ?? local.url
   if (fixtures) assertTestDatabase(url)

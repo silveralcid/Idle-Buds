@@ -6,7 +6,7 @@ Automated qualification is complete without this packet. It is a short, optional
 
 ## Setup (about 5 minutes)
 
-1. With the server stopped, back up `.repo-local/postgres` if a real world already exists. Saves migrate to v4 on their next load.
+1. `npm run play` backs up an existing real world automatically before migrating (`npm run backup:list` shows it). Saves migrate to v4 on their next load.
 2. Start the server on the host:
    - for phones on the same Wi-Fi, `npm run play:lan`
    - for a seeded progressed world, `npm run playtest`
