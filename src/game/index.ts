@@ -10,6 +10,7 @@ export {
   LEARN_MIN_LEVEL, MAX_BUDS, MAX_CAPTURE_RULES, MAX_COINS, MAX_EGGS, MAX_ORDER_COUNT, MAX_QUEUE,
   OFFLINE_CAP_MS, RULES_VERSION, SAVE_VERSION, RuleError, TENDER_ID,
 } from './limits.ts'
+export { attemptChallenge, challengeRequirements } from './challenges.ts'
 export { captureChance } from './encounters.ts'
 export { assertGameCommand } from './validate.ts'
 export { orderSkill, activityDuration, refreshActivities } from './activities.ts'

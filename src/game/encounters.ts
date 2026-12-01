@@ -53,7 +53,7 @@ function chooseSpecies(zoneId: ZoneId, random: Random): Species {
   return SPECIES[species[species.length - 1][0]]
 }
 
-function wildUnit(species: Species, id: string): BattleUnit {
+export function wildUnit(species: Species, id: string): BattleUnit {
   return { id, name: species.name, speciesId: species.id, attack: species.attack, health: species.health, affinity: species.affinity, ability: species.ability, signature: species.signature }
 }
 

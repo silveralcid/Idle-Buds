@@ -1,5 +1,6 @@
 import { FOOD_DURATION, SPECIES, UPGRADES, ZONES } from '../data/catalog.ts'
 import { getBud, moveQueued, pauseActivity, queueActivity, removeQueued, resumeActivity, startActivity, stopActivity, travel } from './activities.ts'
+import { attemptChallenge } from './challenges.ts'
 import { activityAssigned, hatchEgg, isBudCommitted, startBreeding } from './breeding.ts'
 import { requireRule, TENDER_ID } from './limits.ts'
 import { canReceiveGear, spendCoins, takeItems, upgradeRequirement } from './progression.ts'
@@ -112,6 +113,7 @@ export function executeCommand(state: GameState, command: GameCommand, now: numb
     case 'renamePreset': return renamePreset(state, command.slot, command.name)
     case 'applyPreset': return applyPreset(state, command.slot)
     case 'clearPreset': return clearPreset(state, command.slot)
+    case 'attemptChallenge': return attemptChallenge(state, command.challengeId)
     case 'eat':
       requireRule(state.foodUntil <= now, 'A food bonus is already active.')
       takeItems(state, { [command.itemId]: 1 })

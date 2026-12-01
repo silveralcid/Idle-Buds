@@ -1,4 +1,4 @@
-import { AFFINITIES, CAPTURE_ITEMS, FOOD_DURATION, NODES, RECIPES, SPECIES, UPGRADES, ZONES } from '../data/catalog.ts'
+import { AFFINITIES, CAPTURE_ITEMS, CHALLENGES, FOOD_DURATION, NODES, RECIPES, SPECIES, UPGRADES, ZONES } from '../data/catalog.ts'
 import { MAX_CAPTURE_RULES, MAX_ORDER_COUNT, MAX_PRESETS, MAX_QUEUE, PRESET_NAME_MAX, requireRule } from './limits.ts'
 import type { GameCommand } from './types.ts'
 
@@ -96,6 +96,7 @@ function command(value: Record<string, unknown>): boolean {
     case 'eat': return matches('itemId') && definedId(FOOD_DURATION, value.itemId)
     case 'savePreset':
     case 'renamePreset': return matches('slot', 'name') && presetSlot(value.slot) && typeof value.name === 'string' && value.name.length >= 1 && value.name.length <= PRESET_NAME_MAX
+    case 'attemptChallenge': return matches('challengeId') && definedId(CHALLENGES, value.challengeId)
     case 'applyPreset':
     case 'clearPreset': return matches('slot') && presetSlot(value.slot)
     default: return false

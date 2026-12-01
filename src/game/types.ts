@@ -187,6 +187,15 @@ export interface SpeciesRecord {
   migrated?: true
 }
 
+/** One challenge's record: attempts and clears, the first clear time, and the last attempt's per-wave battles. */
+export interface ChallengeRecord {
+  attempts: number
+  clears: number
+  firstClearAt?: number
+  lastAt: number
+  last: { won: boolean; waves: BattleResult[] }
+}
+
 export interface PlayerView {
   version: number
   name: string
@@ -218,6 +227,8 @@ export interface PlayerView {
   mealPlan?: { itemId: string; reserve: number }
   /** Up to three saved formation presets by slot; absent means none. */
   presets?: (FormationPreset | null)[]
+  /** Challenge ladder records by challenge id; absent until the first attempt. */
+  challenges?: Record<string, ChallengeRecord>
 }
 
 export interface GameState extends PlayerView {
@@ -263,3 +274,4 @@ export type GameCommand =
   | { type: 'setMealPlan'; itemId: string | null; reserve?: number }
   | { type: 'savePreset' | 'renamePreset'; slot: number; name: string }
   | { type: 'applyPreset' | 'clearPreset'; slot: number }
+  | { type: 'attemptChallenge'; challengeId: string }
