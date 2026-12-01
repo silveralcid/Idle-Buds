@@ -23,6 +23,7 @@
     "start": "node --env-file-if-exists=.env server/index.ts",
     "play": "npm run build && node --env-file-if-exists=.env tools/play.mjs",
     "play:lan": "npm run build && node --env-file-if-exists=.env tools/play.mjs --lan",
+    "feedback:export": "node --env-file-if-exists=.env tools/feedback-export.mjs",
     "db:migrate": "node --env-file-if-exists=.env tools/migrate.mjs",
     "test:unit": "vitest run tests/unit",
     "test:integration": "node tools/test.mjs integration",

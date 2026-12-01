@@ -25,11 +25,13 @@ try {
   console.log(`Node ${process.version} ${process.platform}-${process.arch}; browser ${browser ? `${browser} (${browserVersion || 'version unavailable'})` : 'Playwright-managed revision'}.`)
   if (process.env.IDLE_BUDS_LAN_BROWSER_BLOCKED) console.log(`LAN browser verification BLOCKED: ${process.env.IDLE_BUDS_LAN_BROWSER_BLOCKED}`)
   const only = process.argv[2]
-  if (only !== 'browser') await run(['node_modules/vitest/vitest.mjs', 'run', ...(only === 'integration' ? ['tests/integration'] : [])])
+  const filters = process.argv.slice(3)
+  if (only !== 'browser') await run(['node_modules/vitest/vitest.mjs', 'run', ...(only === 'integration' ? (filters.length ? filters.map((name) => `tests/integration/${name}`) : ['tests/integration']) : filters)])
   if (!only || only === 'browser') {
     await run(['node_modules/typescript/bin/tsc', '-b'])
-    await run(['node_modules/vite/bin/vite.js', 'build'], { NODE_ENV: 'production' })
-    await run(['tests/e2e/playwright.mjs', 'test'])
+    // The flagged bundle goes to dist-test/ so a normal dist/ never contains the test hook.
+    await run(['node_modules/vite/bin/vite.js', 'build', '--outDir', 'dist-test', '--emptyOutDir'], { NODE_ENV: 'production', VITE_IDLE_BUDS_TEST_HOOKS: '1' })
+    await run(['tests/e2e/playwright.mjs', 'test', ...filters], { IDLE_BUDS_TEST_BUNDLE: '1' })
   }
 } catch (error) { console.error(error.message); process.exitCode = 1 }
 finally { await local?.stop() }
