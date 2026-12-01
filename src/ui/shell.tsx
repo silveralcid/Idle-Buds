@@ -9,6 +9,7 @@ import { activityName, budName, duration } from './view-model.ts'
 import { NODES, RECIPES } from '../data/index.ts'
 import { TENDER_ID } from '../game/limits.ts'
 import { activityAssigned } from '../game/breeding.ts'
+import { JOURNAL_KIND_LABELS, JOURNAL_KINDS, isMuted } from './journal-notify.ts'
 import { defaultPreferences, groupLabels, move } from './preferences.ts'
 import type { NavigationGroup, Preferences } from './preferences.ts'
 import { Modal } from './shared.tsx'
@@ -162,8 +163,13 @@ export function Settings({ endSession, preferences, update, stored, controller, 
   return <Modal title="Settings" close={close}><div className="stack">
     <label className="check"><input type="checkbox" checked={preferences.reducedMotion} onChange={(event) => update({ reducedMotion: event.target.checked })} />Reduce motion</label>
     <label className="check"><input type="checkbox" checked={preferences.guide} onChange={(event) => update({ guide: event.target.checked })} />Show onboarding</label>
+    <section className="surface subtle stack tight" aria-labelledby="notifications-heading"><h3 id="notifications-heading">Notifications</h3>
+      <label className="check"><input type="checkbox" checked={preferences.journalMuted.all} onChange={(event) => update({ journalMuted: { ...preferences.journalMuted, all: event.target.checked } })} />Mute all notifications</label>
+      {JOURNAL_KINDS.map((kind) => <label className="check" key={kind}><input type="checkbox" checked={!isMuted(preferences.journalMuted, kind)} disabled={preferences.journalMuted.all}
+        onChange={(event) => update({ journalMuted: { ...preferences.journalMuted, kinds: event.target.checked ? preferences.journalMuted.kinds.filter((muted) => muted !== kind) : [...preferences.journalMuted.kinds, kind] } })} />{JOURNAL_KIND_LABELS[kind]}</label>)}
+      <small>The Journal always keeps every entry. Reset interface preferences leaves these choices alone.</small></section>
     <button onClick={arrange}>Arrange sidebar</button>
-    <button onClick={() => update({ ...defaultPreferences(), journalSeen: preferences.journalSeen })}>Reset interface preferences</button>
+    <button onClick={() => update({ ...defaultPreferences(), journalSeen: preferences.journalSeen, journalMuted: preferences.journalMuted })}>Reset interface preferences</button>
     <section className="surface subtle stack tight"><h3>Controls</h3><p>Arrow keys or D-pad move focus. Enter / A selects. Escape / B goes back. Start opens the menu.</p><small>For selectors: A enters, D-pad changes, A confirms.</small><small>{controller ? 'Controller connected' : 'Connect a controller and press a button to begin.'}</small></section>
     {!stored && <p className="attention">This browser cannot store preferences. They will reset when this tab closes.</p>}
     <AccountSettings endSession={endSession} />
