@@ -1,4 +1,5 @@
 import { assertGameCommand, RuleError } from '../src/game/index.ts'
+import { CLAN_GOAL_MAX } from '../src/game/clan-goals.ts'
 import type { GameCommand } from '../src/game/types.ts'
 import { ApiError, requireRule } from './errors.ts'
 import type { WorldCommand } from './world-types.ts'
@@ -72,7 +73,7 @@ function validWorldCommand(type: string, value: unknown) {
       shape([])
       return true
     case 'clan.contribute':
-      return amount(shape(['quantity']).quantity, 40)
+      return amount(shape(['quantity']).quantity, CLAN_GOAL_MAX)
     default:
       return false
   }

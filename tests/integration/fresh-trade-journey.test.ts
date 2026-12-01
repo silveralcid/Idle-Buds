@@ -3,6 +3,7 @@ import type { OutgoingHttpHeaders } from 'node:http'
 import { Pool } from 'pg'
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { buildApp } from '../../server/app.ts'
+import { fillTax } from '../../server/market.ts'
 import type { WorldCommand, WorldView } from '../../server/world-types.ts'
 import type { AdvanceSummary, GameCommand, PlayerView } from '../../src/game/types.ts'
 
@@ -28,7 +29,7 @@ const ORDER_QUANTITY = 12
 const ORDER_UNIT_PRICE = 3
 const ORDER_COST = ORDER_QUANTITY * ORDER_UNIT_PRICE
 // Mirrors server/market.ts: tax is ceil(5%) of gross, never more than gross - 1.
-const EXPECTED_TAX = Math.min(ORDER_COST - 1, Math.ceil(ORDER_COST * 5 / 100))
+const EXPECTED_TAX = fillTax(ORDER_COST, false)
 
 let now: number
 let app: Awaited<ReturnType<typeof buildApp>>
@@ -264,5 +265,81 @@ describe('fresh account journeys', () => {
       })),
       moved: { scrap: ORDER_QUANTITY, ...coinsMoved },
     }))
+  }, 90_000)
+
+  it('lets two specialists trade a Trail Stew whose bonus is consumed while a self-sufficient player reaches it alone', async () => {
+    const cook = new Player('journey_cook')
+    const hand = new Player('journey_hand')
+    const solo = new Player('journey_solo')
+    const start = now
+    const obs: Record<string, number | null> = { stewMade: null, traded: null, handEaten: null, soloStew: null, soloKit: null, soloEaten: null }
+    for (const player of [cook, hand, solo]) await player.register()
+
+    /** Runs a finite gather or craft on the Tender to completion on the simulated clock and returns the state. */
+    async function work(player: Player, order: { kind: 'gather'; nodeId: string; count: number } | { kind: 'craft'; recipeId: string; count: number }) {
+      const sent = await player.send({ type: 'startActivity', order })
+      const activity = sent.body.state.activities.tender
+      expect(activity).toBeDefined()
+      now += activity.durationMs * order.count
+      return player.state()
+    }
+
+    // Specialists: the cook farms Copperfin and Greens and cooks two stews; the hand only mines Scrap.
+    await work(cook, { kind: 'gather', nodeId: 'earth-minnow', count: 2 })
+    await work(cook, { kind: 'gather', nodeId: 'earth-greens', count: 2 })
+    const cooked = await work(cook, { kind: 'craft', recipeId: 'trail-stew', count: 2 })
+    expect(items(cooked, 'trail-stew')).toBe(2)
+    obs.stewMade = now - start
+    const handMined = await work(hand, { kind: 'gather', nodeId: 'earth-scrap', count: 6 })
+    expect(items(handMined, 'scrap')).toBe(6)
+    expect(handMined.coins).toBeGreaterThanOrEqual(4)
+
+    // Trade: the cook lists one stew, the hand buys it with mining income and eats it.
+    const price = 4
+    await cook.send({ type: 'market.list', asset: { kind: 'item', itemId: 'trail-stew' }, quantity: 1, unitPrice: price })
+    const listing = (await hand.world()).listings.find((entry) => entry.owner === cook.name && entry.side === 'sell')
+    expect(listing).toMatchObject({ remaining: 1, unitPrice: price })
+    const tax = fillTax(price, false)
+    const beforeCook = await cook.state()
+    const beforeHand = await hand.state()
+    const bought = await hand.send({ type: 'market.fill', listingId: listing!.id, quantity: 1 })
+    expect(bought.body.message).toBe(`Trade settled for ${price} credits, including ${tax} credits in tax.`)
+    const afterCook = await cook.state()
+    const afterHand = await hand.state()
+    expect(afterCook.coins).toBe(beforeCook.coins + price - tax)
+    expect(afterHand.coins).toBe(beforeHand.coins - price)
+    expect(items(afterHand, 'trail-stew')).toBe(1)
+    expect(items(afterCook, 'trail-stew')).toBe(1)
+    obs.traded = now - start
+
+    // Consume the benefit: three fed cycles yield two Scrap each instead of one.
+    const baseline = items(afterHand, 'scrap')
+    await hand.send({ type: 'eat', itemId: 'trail-stew' })
+    expect(items(await hand.state(), 'trail-stew')).toBe(0)
+    obs.handEaten = now - start
+    const fed = await work(hand, { kind: 'gather', nodeId: 'earth-scrap', count: 3 })
+    expect(items(fed, 'scrap') - baseline).toBe(6)
+
+    // Self-sufficient control: the same stew benefit and a kit, with no market command.
+    await work(solo, { kind: 'gather', nodeId: 'earth-minnow', count: 1 })
+    await work(solo, { kind: 'gather', nodeId: 'earth-greens', count: 1 })
+    const soloCooked = await work(solo, { kind: 'craft', recipeId: 'trail-stew', count: 1 })
+    expect(items(soloCooked, 'trail-stew')).toBe(1)
+    obs.soloStew = now - start
+    await work(solo, { kind: 'gather', nodeId: 'earth-scrap', count: 3 })
+    const soloKit = await work(solo, { kind: 'craft', recipeId: 'capture-kit', count: 1 })
+    expect(items(soloKit, 'capture-kit')).toBe(1)
+    obs.soloKit = now - start
+    const soloBefore = items(soloKit, 'scrap')
+    await solo.send({ type: 'eat', itemId: 'trail-stew' })
+    obs.soloEaten = now - start
+    const soloFed = await work(solo, { kind: 'gather', nodeId: 'earth-scrap', count: 3 })
+    expect(items(soloFed, 'scrap') - soloBefore).toBe(6)
+    const { rows: [owned] } = await pool.query<{ total: number }>(
+      'SELECT count(*)::integer AS total FROM market_listings l JOIN accounts a ON a.id = l.owner_id WHERE a.username = $1', [solo.name],
+    )
+    expect(owned.total).toBe(0)
+
+    console.log(JSON.stringify({ journey: 'specialize-trade-consume', simulatedMs: obs, price, tax, fills: 1, soloListings: owned.total }))
   }, 90_000)
 })

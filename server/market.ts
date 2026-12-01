@@ -3,6 +3,8 @@ import type { PoolClient } from 'pg'
 import { ITEM_DEFINITIONS } from '../src/data/index.ts'
 import { isBudCommitted, canReceiveItems, canReceiveGear, budSlotsUsed, MAX_BUDS, MAX_COINS } from '../src/game/index.ts'
 import type { Bud, GameState, Gear } from '../src/game/types.ts'
+import { TAX_BENEFIT_STAGE } from '../src/game/clan-goals.ts'
+import { fillTax } from '../src/game/market-rules.ts'
 import { lockRawPlayer, reconcilePlayer, savePlayer } from './db.ts'
 import { requireRule } from './errors.ts'
 import type { MarketAsset, MarketListing, MarketSide, StoreLine, WorldCommand } from './world-types.ts'
@@ -23,11 +25,16 @@ interface ListingRow {
 const MAX_LISTINGS = 20
 const RESTOCK_INTERVAL_MS = 300_000
 
-const STORE: StoreLine[] = [
+export const STORE: StoreLine[] = [
   { itemId: 'scrap', quantity: 16, maxStock: 40, buyPrice: 6, sellPrice: 1 },
   { itemId: 'fiber', quantity: 16, maxStock: 40, buyPrice: 7, sellPrice: 1 },
   { itemId: 'minnow', quantity: 10, maxStock: 30, buyPrice: 8, sellPrice: 2 },
+  { itemId: 'greens', quantity: 16, maxStock: 40, buyPrice: 7, sellPrice: 1 },
+  { itemId: 'capture-kit', quantity: 6, maxStock: 12, buyPrice: 23, sellPrice: 3 },
+  { itemId: 'trail-stew', quantity: 6, maxStock: 12, buyPrice: 19, sellPrice: 3 },
 ]
+
+export { fillTax, MARKET_TAX } from '../src/game/market-rules.ts'
 
 export const canTrade = (state: GameState) => state.stats.gathered >= 5 || state.stats.crafted > 0
 
@@ -179,10 +186,10 @@ export async function marketCommand(
   const sellerId = buying ? listing.owner_id : playerId
   const { rows: [discount] } = await db.query(
     `SELECT 1 FROM clan_members cm JOIN clans c ON c.id = cm.clan_id
-      WHERE cm.account_id = $1 AND c.contributions = 40`, [sellerId],
+      WHERE cm.account_id = $1 AND c.stage >= $2`, [sellerId, TAX_BENEFIT_STAGE],
   )
   const gross = command.quantity * listing.unit_price
-  const tax = Math.min(gross - 1, Math.ceil(gross * (discount ? 3 : 5) / 100))
+  const tax = fillTax(gross, !!discount)
   if (buying) takeCoins(buyer, gross)
   else {
     requireRule(listing.item_id, 'This buy order has no resource.')

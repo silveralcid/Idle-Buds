@@ -1,4 +1,6 @@
 import type { PlayerView } from '../game/types.ts'
+import type { WorldView } from '../../server/world-types.ts'
+import { economyView, gearMaterialCost } from './market-model.ts'
 import { sourceViews, useViews } from './goals-model.ts'
 import type { SourceView, UseView } from './goals-model.ts'
 import { itemName } from './view-model.ts'
@@ -34,4 +36,21 @@ export function UsedIn({ state, itemId, limit = 4 }: { state: PlayerView; itemId
     <ul className="clean-list item-links">{views.slice(0, limit).map((view) => <UseItem key={view.href + view.label} view={view} />)}</ul>
     {views.length > limit && <details><summary>More</summary><ul className="clean-list item-links">{views.slice(limit).map((view) => <UseItem key={view.href + view.label} view={view} />)}</ul></details>}
   </>
+}
+
+/** Inventory inspector: what the store and the player market pay for this item, and what a seller keeps after tax. */
+export function MarketStanding({ state, world, itemId, gear }: { state: PlayerView; world: WorldView; itemId: string; gear: boolean }) {
+  if (gear) {
+    const cost = gearMaterialCost(world, itemId)
+    return <div className="stack tight" aria-label="Market standing"><h3>Market</h3><small>{cost === null ? 'Some materials are player-only.' : `Materials at store prices: ${cost}`}</small></div>
+  }
+  const view = economyView(state, world, itemId)
+  const reference = view.cheapestSell?.unitPrice ?? view.store?.buyPrice
+  return <div className="stack tight" aria-label="Market standing"><h3>Market</h3>
+    <ul className="clean-list">
+      <li>{view.store ? `Store buys at ${view.store.sellPrice} · sells at ${view.store.buyPrice} (${view.store.quantity} in stock)` : 'Not sold in the general store.'}</li>
+      <li>{view.cheapestSell ? `Cheapest listing ${view.cheapestSell.unitPrice} · ${view.openUnits} open` : 'No open listings.'}</li>
+      <li>{view.bestBuy ? `Best buy order ${view.bestBuy.unitPrice}` : 'No open buy orders.'}</li>
+      {reference !== undefined && <li>Listing 1 at {reference}: you receive {view.net(reference, 1)} after {view.taxRate}% tax.</li>}
+    </ul></div>
 }

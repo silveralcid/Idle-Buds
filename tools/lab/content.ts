@@ -105,7 +105,7 @@ export function validateContent(catalog: Catalog = currentCatalog) {
   }
   for (const id of Object.keys(catalog.items)) {
     check(obtainable.has(id), 'unobtainable_item', `items.${id}`, `No registered material source reaches ${id}.`)
-    if (itemUses(id, catalog).length === 0) warnings.push({ code: 'no_registered_consumer', path: `items.${id}`, message: 'No recipe, upgrade, food, capture or breeding consumer is registered; trading is not counted.' })
+    check(itemUses(id, catalog).length > 0, 'no_registered_consumer', `items.${id}`, 'No recipe, upgrade, food, capture or breeding consumer is registered; trading is not counted.')
   }
   return {
     status: errors.length ? 'failed' as const : 'passed' as const,

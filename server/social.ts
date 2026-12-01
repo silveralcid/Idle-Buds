@@ -3,14 +3,13 @@ import type { PoolClient } from 'pg'
 import type { GameState } from '../src/game/types.ts'
 import { CLAN_NAME, USERNAME } from './commands.ts'
 import { requireRule } from './errors.ts'
+import { CATALOG } from '../src/data/catalog.ts'
+import { clanGoal, TAX_BENEFIT_STAGE } from '../src/game/clan-goals.ts'
 import { canTrade, takeItem } from './market.ts'
 import type { WorldCommand, WorldView } from './world-types.ts'
 
 type SocialCommand = Extract<WorldCommand, { type: `chat.${string}` | `social.${string}` }>
 type ClanCommand = Extract<WorldCommand, { type: `clan.${string}` }>
-
-export const CLAN_GOAL = 40
-export const CLAN_ITEM = 'fiber'
 
 function cleanText(value: string, limit: number) {
   const normalized = value.normalize('NFC').trim()
@@ -127,6 +126,8 @@ interface ClanRow {
   id: string
   name: string
   contributions: number
+  stage: number
+  progress: number
   contributed: number
 }
 
@@ -162,39 +163,66 @@ export async function clanCommand(
       requireRule(member, 'You are not in a clan.')
       await db.query('DELETE FROM clan_members WHERE account_id = $1', [playerId])
       return 'You left the clan.'
-    case 'clan.contribute':
+    case 'clan.contribute': {
       requireRule(member, 'Join a clan to contribute.')
-      requireRule(command.quantity <= CLAN_GOAL - member.contributions, 'Your clan needs fewer units for this goal.')
-      takeItem(state, CLAN_ITEM, command.quantity)
-      await db.query('UPDATE clans SET contributions = contributions + $2 WHERE id = $1', [member.id, command.quantity])
+      // Serialize every donation to this clan so the cap and the stage advance see the latest progress.
+      const { rows: [clan] } = await db.query<{ stage: number; progress: number }>(
+        'SELECT stage, progress FROM clans WHERE id = $1 FOR UPDATE', [member.id],
+      )
+      const goal = clanGoal(clan.stage)
+      requireRule(command.quantity <= goal.target - clan.progress, 'Your clan needs fewer units for this goal.')
+      takeItem(state, goal.itemId, command.quantity)
+      const progress = clan.progress + command.quantity
+      const done = progress === goal.target
+      await db.query(
+        'UPDATE clans SET contributions = contributions + $2, progress = $3, stage = stage + $4 WHERE id = $1',
+        [member.id, command.quantity, done ? 0 : progress, done ? 1 : 0],
+      )
       await db.query('UPDATE clan_members SET contributed = contributed + $2 WHERE account_id = $1', [playerId, command.quantity])
       await db.query(
-        'INSERT INTO clan_contributions (id, account_id, clan_id, quantity, contributed_at) VALUES ($1,$2,$3,$4,$5)',
-        [randomUUID(), playerId, member.id, command.quantity, new Date(now)],
+        `INSERT INTO clan_contributions (id, account_id, clan_id, quantity, contributed_at, item_id, stage)
+          VALUES ($1,$2,$3,$4,$5,$6,$7)`,
+        [randomUUID(), playerId, member.id, command.quantity, new Date(now), goal.itemId, clan.stage],
       )
-      return member.contributions + command.quantity === CLAN_GOAL
-        ? 'Clan goal completed. Your clan unlocked a lower marketplace tax.'
-        : `Contributed ${command.quantity} Bramble Fiber to the clan goal.`
+      if (!done) return `Contributed ${command.quantity} ${CATALOG.items[goal.itemId].name} to ${goal.name}.`
+      return clan.stage + 1 === TAX_BENEFIT_STAGE
+        ? `${goal.name} completed. Your clan unlocked a lower marketplace tax.`
+        : `${goal.name} completed. Your clan earned recognition.`
+    }
   }
 }
 
 export async function clanView(db: PoolClient, playerId: string): Promise<Pick<WorldView, 'clans' | 'clan'>> {
-  const { rows: clans } = await db.query<{ name: string; members: number; contributions: number }>(
-    `SELECT c.name, count(m.account_id)::integer AS members, c.contributions
+  const { rows: clans } = await db.query<{ name: string; members: number; stage: number; progress: number }>(
+    `SELECT c.name, count(m.account_id)::integer AS members, c.stage, c.progress
       FROM clans c LEFT JOIN clan_members m ON m.clan_id = c.id
       GROUP BY c.id ORDER BY members DESC, c.name LIMIT 50`,
   )
   const { rows: [member] } = await db.query<ClanRow>(
     'SELECT c.*, m.contributed FROM clan_members m JOIN clans c ON c.id = m.clan_id WHERE m.account_id = $1', [playerId],
   )
+  const history = member ? (await db.query<{ item_id: string; stage: number; quantity: number; contributed_at: Date }>(
+    `SELECT item_id, stage, quantity, contributed_at FROM clan_contributions
+      WHERE account_id = $1 AND clan_id = $2 ORDER BY contributed_at DESC, stage DESC, id DESC LIMIT 20`, [playerId, member.id],
+  )).rows : []
+  const { rows: [stageTotal] } = await db.query<{ total: number }>(
+    'SELECT coalesce(sum(quantity), 0)::integer AS total FROM clan_contributions WHERE account_id = $1 AND clan_id = $2 AND stage = $3',
+    [playerId, member?.id ?? null, member?.stage ?? 0],
+  )
   return {
-    clans: clans.map((clan) => ({ name: clan.name, members: clan.members, total: clan.contributions, target: CLAN_GOAL })),
+    clans: clans.map((clan) => {
+      const goal = clanGoal(clan.stage)
+      return { name: clan.name, members: clan.members, completed: clan.stage, goal: goal.name, progress: clan.progress, target: goal.target }
+    }),
     clan: member ? {
       name: member.name,
-      total: member.contributions,
-      target: CLAN_GOAL,
+      goal: { ...clanGoal(member.stage) },
+      progress: member.progress,
+      completed: member.stage,
       contributed: member.contributed,
-      bonus: member.contributions >= CLAN_GOAL,
+      stageContributed: stageTotal.total,
+      bonus: member.stage >= TAX_BENEFIT_STAGE,
+      history: history.map((entry) => ({ itemId: entry.item_id, stage: entry.stage, quantity: entry.quantity, at: entry.contributed_at.getTime() })),
     } : null,
   }
 }

@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Dispatch, SetStateAction } from 'react'
 import type { WorldView } from '../../server/world-types.ts'
+import { TAX_BENEFIT_STAGE } from '../game/clan-goals.ts'
+import { MARKET_TAX } from '../game/market-rules.ts'
 import { BattleReplay } from './battle-replay.tsx'
 import { Empty, Modal } from './shared.tsx'
 import { itemName, number } from './view-model.ts'
@@ -110,35 +112,44 @@ function Clan({ world, state, disabled, run }: GamePanelProps & { world: WorldVi
   const [name, setName] = useState('')
   const [quantity, setQuantity] = useState(1)
   const { clan } = world
-  const owned = state.inventory.fiber ?? 0
-  const canContribute = clan && quantity <= Math.min(owned, clan.target - clan.total)
+  const owned = clan ? state.inventory[clan.goal.itemId] ?? 0 : 0
+  const remaining = clan ? clan.goal.target - clan.progress : 0
+  const canContribute = clan && quantity >= 1 && quantity <= Math.min(owned, remaining)
   const [confirm, setConfirm] = useState(false)
   return <section className="surface stack" aria-label="Clans">
     <h2>Clans</h2>
     {clan ? <>
       <div className="spread"><h3>{clan.name}</h3><button className="quiet small" disabled={disabled} onClick={() => setConfirm(true)}>Leave clan</button></div>
-      <p>{clan.total}/{clan.target} Bramble Fiber · {clan.contributed} from you</p>
-      <progress aria-label="Clan goal progress" value={clan.total} max={clan.target} />
-      {clan.bonus ? <p className="attention">Goal complete · Clan members pay a lower market sale tax.</p> : <form className="form-grid" onSubmit={(event) => {
+      <h3>Current goal: {clan.goal.name}</h3>
+      <p>{clan.progress}/{clan.goal.target} {itemName(clan.goal.itemId)} · {clan.stageContributed} from you · {clan.completed} {clan.completed === 1 ? 'goal' : 'goals'} completed</p>
+      <progress aria-label="Clan goal progress" value={clan.progress} max={clan.goal.target} />
+      <p className="muted">{clan.bonus ? `Clan members pay a lower market sale tax (${MARKET_TAX.discountRate}%).` : `Clan members pay the standard market sale tax (${MARKET_TAX.rate}%).`}{' '}
+        {clan.completed < TAX_BENEFIT_STAGE ?'Completing this goal lowers your clan’s market sale tax for good.' : 'Completing this goal earns recognition; the lower tax does not stack.'} Goals repeat with no deadline.</p>
+      <form className="form-grid" onSubmit={(event) => {
         event.preventDefault()
         void run({ type: 'clan.contribute', quantity })
       }}>
-        <label>{itemName('fiber')} to contribute ({owned} owned)<input type="number" required min="1" max={Math.max(1, clan.target - clan.total)} value={quantity || ''} onChange={(event) => setQuantity(Number(event.target.value))} /></label>
-        <button className="primary" disabled={disabled || !canContribute}>Contribute fiber</button>
-      </form>}
+        <label>{itemName(clan.goal.itemId)} to contribute ({owned} owned)<input type="number" required min="1" max={Math.max(1, remaining)} value={quantity || ''} onChange={(event) => setQuantity(Number(event.target.value))} /></label>
+        <button className="primary" disabled={disabled || !canContribute}>Contribute {itemName(clan.goal.itemId)}</button>
+      </form>
+      <details><summary>Your contributions ({clan.contributed} lifetime)</summary>
+        {clan.history.length === 0 ? <Empty>No contributions yet.</Empty> : <ul className="list">{clan.history.map((entry, index) => <li className="spread" key={index}>
+          <span>{entry.quantity} {itemName(entry.itemId)} · goal {entry.stage + 1}</span><Clock at={entry.at} />
+        </li>)}</ul>}
+      </details>
       {confirm && <Modal title={`Leave ${clan.name}?`} close={() => setConfirm(false)}><div className="stack">
-        <p>Your contributed fiber stays with the clan.</p>
+        <p>Your contributed items stay with the clan.</p>
         <div className="row"><button onClick={() => setConfirm(false)}>Stay in clan</button><button className="danger" disabled={disabled} onClick={async () => { if (await run({ type: 'clan.leave' })) setConfirm(false) }}>Leave clan</button></div>
       </div></Modal>}
     </> : <>
-      <p className="muted">Join a clan and work toward a shared Bramble Fiber goal for a lower market sale tax.</p>
+      <p className="muted">Join a clan and work through shared item goals together. The first goal lowers your market sale tax.</p>
       <form className="form-grid" onSubmit={(event) => { event.preventDefault(); void run({ type: 'clan.create', name }) }}>
         <label>New clan name<input required minLength={3} maxLength={24} value={name} onChange={(event) => setName(event.target.value)} /></label>
         <button className="primary" disabled={disabled || !world.communityUnlocked}>Create clan</button>
       </form>
       {world.clans.length === 0 && <Empty>No clans have been formed yet.</Empty>}
       <ul className="list">{world.clans.map((entry) => <li className="spread" key={entry.name}>
-        <div><strong>{entry.name}</strong><p className="muted">{entry.members}/24 members · {entry.total}/{entry.target} fiber</p></div>
+        <div><strong>{entry.name}</strong><p className="muted">{entry.members}/24 members · {entry.completed} goals done · {entry.goal} {entry.progress}/{entry.target}</p></div>
         <button disabled={disabled || !world.communityUnlocked || entry.members >= 24} onClick={() => void run({ type: 'clan.join', name: entry.name })}>Join {entry.name}</button>
       </li>)}</ul>
     </>}
