@@ -30,7 +30,7 @@ describe('Tender stance', () => {
   it('command stance matches no stance through the challenge waves, for every challenge', () => {
     for (const [id, challenge] of Object.entries(CHALLENGES)) {
       for (const [attack, health] of [[12, 30], [40, 90], [150, 400]]) {
-        const buds = [unit('a', attack / 3, health / 2), unit('b', attack / 2, health / 3), unit('c', attack / 4, health)]
+        const buds = [unit('a', Math.ceil(attack / 3), Math.ceil(health / 2)), unit('b', Math.ceil(attack / 2), Math.ceil(health / 3)), unit('c', Math.ceil(attack / 4), health)]
         for (const seed of ['w1', 'w2', 'w3']) {
           const run = (team: BattleTeam) => { let wave = 0; return fightWaves(team, challenge, () => `${id}-${seed}-${wave++}`) }
           const command = run(team(buds, attack, health, 'command')), plain = run(team(buds, attack, health))
