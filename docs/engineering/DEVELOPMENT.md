@@ -79,6 +79,8 @@ It reports: accounts (total, active, deleted); players active in the last hour a
 
 It reads every `players` row in one `READ ONLY` transaction and runs each through `reconcilePlayer` in `server/db.ts`, the pure path the server uses when a player connects (version check, migration, validation, offline catch-up), at the current time. Each save is caught separately, so one bad save never stops the run. It reports counts by save version, how many load cleanly and, per failure, the account id and the error message (control characters removed, 200 characters at most); never state bodies, password hashes, session tokens or IPs. It exits 1 when any save fails or the check cannot run. The core is `tools/world-check-core.ts`; it is tested by `tests/integration/world-check.test.ts`.
 
+`npm run play` runs the same check after migration, for the owned or `DATABASE_URL` world only (not `--fixtures`), and prints `World check: N of N saves load.`. If any save fails, or the check cannot run, it prints the report, points at the automatic backup in `.repo-local/backups` and exits 1 without serving; the owned database still stops cleanly. `npm run play -- --skip-world-check` starts anyway. The decision is `playPreflight` in `tools/world-check-core.ts`, covered by `tests/unit/play-preflight.test.ts`.
+
 ## Moderation (owner)
 
 `npm run moderation -- <command>` reviews and acts on chat reports. It uses `DATABASE_URL`, or with none set starts the local development cluster and stops it afterwards, like `world:status`.

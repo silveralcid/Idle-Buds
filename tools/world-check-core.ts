@@ -61,3 +61,15 @@ export function renderWorldCheck(check: WorldCheck): string {
     ...check.failures.map((failure) => `  ${failure.accountId} (v${failure.version}): ${failure.error}`),
   ].join('\n')
 }
+
+/**
+ * Decision for `npm run play` before serving a non-fixture world: start only when every save loads (or the owner
+ * passed `--skip-world-check`). `check` is the result of worldCheck, or the error it threw.
+ */
+export function playPreflight(check: WorldCheck | Error, options: { skip?: boolean } = {}): { start: boolean, lines: string[] } {
+  if (options.skip) return { start: true, lines: ['World check skipped (--skip-world-check).'] }
+  const override = 'To start anyway, run npm run play -- --skip-world-check. Your automatic backup from this start is in .repo-local/backups.'
+  if (check instanceof Error) return { start: false, lines: [`World check could not run: ${message(check)}`, 'Not starting the game.', override] }
+  if (!check.failures.length) return { start: true, lines: [`World check: ${check.loaded} of ${check.total} saves load.`] }
+  return { start: false, lines: [renderWorldCheck(check), 'Not starting the game: some saves do not load.', override] }
+}
