@@ -73,6 +73,20 @@ It reports: accounts (total, active, deleted); players active in the last hour a
 
 "Active" means the save's `lastAt`, which the server advances to server time on every save and progression. It is the best recorded signal (there is no login or last-seen column), so it undercounts a player who is only idle-offline and counts one whose client just synchronised. The report never contains password hashes, session tokens, full report bodies, report context or IP addresses, and runs in a single `READ ONLY` transaction. The core is `tools/world-status-core.ts`; it is tested by `tests/integration/world-status.test.ts`.
 
+## Moderation (owner)
+
+`npm run moderation -- <command>` reviews and acts on chat reports. It uses `DATABASE_URL`, or with none set starts the local development cluster and stops it afterwards, like `world:status`.
+
+```sh
+npm run moderation -- list [--status pending|resolved|all] [--json]   # pending by default
+npm run moderation -- show <reportId> [--json]
+npm run moderation -- hide <messageId> --note "why"
+npm run moderation -- restore <messageId> --note "why"
+npm run moderation -- resolve <reportId> --note "why"
+```
+
+`list` shows report id, time, reporter, target, reason and an 80-character single-line excerpt (control characters removed); deleted accounts appear as "Deleted Tender". `show` adds the full message, other reports on it, the ban state and the action log. `hide` and `restore` use the same rule as `server/moderation.ts` and do not resolve a report; `resolve` marks one report handled. Every write needs a note, runs in one transaction and appends who (the OS user), when and the note to `moderation_log` (migration `008`, which also gives reports an id and resolution fields). Nothing is deleted. Output holds no password hashes, session tokens or IP addresses. Core: `tools/moderation-core.ts`; test: `tests/integration/moderation-cli.test.ts`.
+
 ## Verification
 
 ```sh

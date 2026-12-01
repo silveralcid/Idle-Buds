@@ -15,7 +15,7 @@ export async function reports(pool: Pool) {
   return rows
 }
 
-export async function moderate(pool: Pool, action: ModerationAction, target: string) {
+export async function moderate(pool: Pick<Pool, 'query'>, action: ModerationAction, target: string) {
   switch (action) {
     case 'hide':
     case 'unhide': {
