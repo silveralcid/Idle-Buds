@@ -122,7 +122,7 @@ function GameView({ state, game }: { state: PlayerView; game: Game }) {
         {panel}
       </main>
     </div>
-    <JournalToasts state={state} seen={preferences.journalSeen} update={update} />
+    <JournalToasts state={state} preferences={preferences} update={update} />
     <ChatDock mode={chatMode} setMode={setChatMode} world={game.world} {...worldProps} />
     {controller.connected && createPortal(<output className={`controller-hint ${controller.selection ? 'controller-choice' : ''}`}>{controller.selection ? <><small>{controller.selection.label} · {controller.selection.position}/{controller.selection.total}</small><strong>{controller.selection.text}</strong><small>D-pad Preview · A Confirm · B Cancel</small></> : 'A Select · B Back · Start Menu'}</output>, [...document.querySelectorAll('dialog[open]')].at(-1) ?? document.body)}
     {menu === 'activity' && <ActiveWork {...props} close={() => setMenu(null)} />}

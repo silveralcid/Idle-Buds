@@ -29,7 +29,8 @@ async function signIn(page: Page) {
   await page.getByLabel('Username').fill(username)
   await page.getByLabel('Password').fill(FIXTURE_PASSWORD)
   await page.getByRole('button', { name: 'Sign in to outpost' }).click()
-  await expect(page.getByRole('main').getByRole('heading', { level: 1 })).toBeVisible()
+  // The sign-in screen also has a level-1 heading in <main>; only the game shell has the Menu button.
+  await expect(page.getByRole('button', { name: 'Menu', exact: true })).toBeVisible()
 }
 
 test('every destination and dialog passes the structural accessibility audit', async ({ page }) => {

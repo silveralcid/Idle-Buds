@@ -24,8 +24,8 @@ export interface WorldStatus {
 export interface WorldStatusOptions { now?: Date, dataDir: string, backupsDir: string, migrationsDir?: string }
 
 /** One line, control characters removed, at most PREVIEW_LENGTH characters. */
-export function preview(message: string): string {
-  return message.replace(/\p{Cc}+/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, PREVIEW_LENGTH)
+export function preview(message: string, length = PREVIEW_LENGTH): string {
+  return message.replace(/\p{Cc}+/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, length)
 }
 
 async function directoryBytes(path: string): Promise<number | null> {

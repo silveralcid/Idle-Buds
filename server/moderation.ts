@@ -15,7 +15,7 @@ export async function reports(pool: Pool) {
   return rows
 }
 
-export async function moderate(pool: Pool, action: ModerationAction, target: string) {
+export async function moderate(pool: Pick<Pool, 'query'>, action: ModerationAction, target: string) {
   switch (action) {
     case 'hide':
     case 'unhide': {
@@ -42,9 +42,13 @@ export async function moderate(pool: Pool, action: ModerationAction, target: str
 
 if (import.meta.main) {
   const [action, target, ...extra] = process.argv.slice(2)
-  const isMutation = action === 'hide' || action === 'unhide' || action === 'ban' || action === 'unban'
-  if (extra.length || !(action === 'reports' && !target) && !(isMutation && target)) {
-    console.error('Usage: moderation.ts reports | hide UUID | unhide UUID | ban USERNAME | unban USERNAME')
+  const isMutation = action === 'ban' || action === 'unban'
+  const retired = action === 'hide' || action === 'unhide'
+  if (retired) {
+    console.error('Hide and restore are audited now: use npm run moderation -- hide|restore MESSAGE_UUID --note "why".')
+    process.exitCode = 1
+  } else if (extra.length || !(action === 'reports' && !target) && !(isMutation && target)) {
+    console.error('Usage: moderation.ts reports | ban USERNAME | unban USERNAME (hide/restore: npm run moderation)')
     process.exitCode = 1
   } else if (!process.env.DATABASE_URL) {
     console.error('Set DATABASE_URL to the intended playtest database.')

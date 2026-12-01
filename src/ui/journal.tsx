@@ -3,6 +3,7 @@ import type { PlayerView } from '../game/types.ts'
 import type { Preferences } from './preferences.ts'
 import { Empty } from './shared.tsx'
 import { journalText } from './journal-text.ts'
+import { notifiable, seenPastMuted } from './journal-notify.ts'
 import './journal.css'
 
 const MAX_TOASTS = 3
@@ -27,22 +28,27 @@ const newest = (state: PlayerView) => state.journal?.at(-1)?.n ?? 0
  * Keeps the client-side "last seen" marker valid. The first visit adopts the current journal as seen so
  * an existing account is not flooded, and a marker beyond the journal (a different save) is clamped.
  */
-function useSeenMarker(state: PlayerView, seen: number | null, update: (change: Partial<Preferences>) => void) {
+function useSeenMarker(state: PlayerView, preferences: Preferences, update: (change: Partial<Preferences>) => void) {
   const latest = newest(state)
+  const { journalSeen: seen, journalMuted: muted } = preferences
   useEffect(() => {
-    if (seen === null || seen > latest) update({ journalSeen: latest })
-  }, [seen, latest, update])
+    if (seen === null || seen > latest) { update({ journalSeen: latest }); return }
+    // Muted entries count as seen, so unmuting a kind later never replays what arrived while it was muted.
+    const past = seenPastMuted(state.journal ?? [], seen, muted)
+    if (past !== null) update({ journalSeen: past })
+  }, [seen, latest, muted, state.journal, update])
 }
 
 /** Unobtrusive, dismissible notices for entries newer than the marker, announced politely. */
-export function JournalToasts({ state, seen, update }: {
-  state: PlayerView; seen: number | null; update: (change: Partial<Preferences>) => void
+export function JournalToasts({ state, preferences, update }: {
+  state: PlayerView; preferences: Preferences; update: (change: Partial<Preferences>) => void
 }) {
-  useSeenMarker(state, seen, update)
+  const seen = preferences.journalSeen
+  useSeenMarker(state, preferences, update)
   const limit = useToastLimit()
   // Toasts fade out on their own without being marked seen; the Journal page still shows them as new.
   const [hiddenUpTo, setHiddenUpTo] = useState(0)
-  const fresh = seen === null ? [] : (state.journal ?? []).filter((entry) => entry.n > Math.max(seen, hiddenUpTo))
+  const fresh = seen === null ? [] : notifiable(state.journal ?? [], Math.max(seen, hiddenUpTo), preferences.journalMuted)
   const shown = fresh.slice(-limit)
   const newestShown = shown.at(-1)?.n
   useEffect(() => {
