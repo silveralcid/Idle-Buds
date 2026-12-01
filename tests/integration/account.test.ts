@@ -168,8 +168,8 @@ describe('data export', () => {
 })
 
 describe('account deletion', () => {
-  async function scenario() {
-    const alpha = await seed('alpha')
+  async function scenario(name = 'alpha') {
+    const alpha = await seed(name)
     const beta = await seed('beta')
     await command(alpha, { type: 'market.list', asset: { kind: 'item', itemId: 'fiber' }, quantity: 5, unitPrice: 10 })
     await command(alpha, { type: 'market.order', itemId: 'scrap', quantity: 3, unitPrice: 10 })
@@ -180,7 +180,7 @@ describe('account deletion', () => {
     await command(alpha, { type: 'pvp.publish' })
     await command(beta, { type: 'pvp.publish' })
     await command(beta, { type: 'pvp.match' })
-    const sale = (await world(beta)).listings.find((entry) => entry.owner === 'alpha' && entry.side === 'sell')!
+    const sale = (await world(beta)).listings.find((entry) => entry.owner === name && entry.side === 'sell')!
     await command(beta, { type: 'market.fill', listingId: sale.id, quantity: 2 })
     return { alpha, beta }
   }
@@ -198,7 +198,7 @@ describe('account deletion', () => {
     const { rows: [tombstone] } = await pool.query(
       'SELECT id, username, password_hash, deleted_at FROM accounts WHERE deleted_at IS NOT NULL',
     )
-    expect(tombstone.username).toMatch(/^deleted_[0-9a-f]{12}$/)
+    expect(tombstone.username).toMatch(/^deleted_[0-9a-f]{32}$/)
     expect(tombstone.password_hash).toBe('!deleted')
     for (const table of ['players', 'sessions', 'pvp_defenses', 'clan_members', 'command_receipts']) {
       expect(await count(`SELECT count(*)::int AS n FROM ${table} WHERE account_id = $1`, [tombstone.id]), table).toBe(0)
@@ -226,6 +226,57 @@ describe('account deletion', () => {
     expect(again.statusCode, again.body).toBe(200)
     expect((await world(beta)).ranked.history[0].opponent).toBe(DELETED_TENDER)
     expect((await post('register', { username: tombstone.username, password: FIXTURE_PASSWORD })).statusCode).toBe(400)
+  })
+
+  it('rewrites the old name everywhere in the opponent stored data, even after the name is registered again', async () => {
+    const { beta } = await scenario('zephyrine')
+    const gear = { id: 'g1', maker: 'zephyrine' }
+    await pool.query(
+      `UPDATE players p SET state = jsonb_set(p.state, '{equipment}', coalesce(p.state->'equipment', '[]'::jsonb) || $1::jsonb)
+        FROM accounts a WHERE p.account_id = a.id AND a.username = 'beta'`, [JSON.stringify([gear])],
+    )
+    const { rows: [before] } = await pool.query(`SELECT count(*)::int AS n FROM pvp_matches WHERE result::text LIKE '%zephyrine%'`)
+    expect(before.n).toBe(1)
+    const cookie = sessionFrom(await post('login', { username: 'zephyrine', password: FIXTURE_PASSWORD }))
+    const deleted = await post('account/delete', { currentPassword: FIXTURE_PASSWORD, confirmation: DELETE_PHRASE }, cookie)
+    expect(deleted.statusCode, deleted.body).toBe(200)
+    expect((await post('register', { username: 'zephyrine', password: FIXTURE_PASSWORD })).statusCode).toBe(200)
+    const stored = JSON.stringify([
+      (await pool.query('SELECT * FROM pvp_matches')).rows,
+      (await pool.query('SELECT * FROM market_listings')).rows,
+      (await pool.query(`SELECT state FROM players p JOIN accounts a ON a.id = p.account_id WHERE a.username = 'beta'`)).rows,
+      (await pool.query('SELECT response FROM command_receipts')).rows,
+      (await world(beta)).ranked.history,
+      (await get('account/export', beta)).json(),
+    ])
+    expect(stored).not.toContain('zephyrine')
+    expect(stored).toContain(DELETED_TENDER)
+    expect(stored).toContain('"maker":"Deleted Tender"')
+  })
+
+  it('keeps moderation evidence: reports stay, reported messages are hidden, others are deleted', async () => {
+    const alpha = await seed('alpha')
+    const beta = await seed('beta')
+    await command(alpha, { type: 'chat.send', text: 'reported words' })
+    now += 5_000
+    await command(alpha, { type: 'chat.send', text: 'harmless words' })
+    const reportedId = (await world(beta)).chat.find((entry) => entry.text === 'reported words')!.id
+    await command(beta, { type: 'chat.report', messageId: reportedId, reason: 'rude' })
+    const deleted = await post('account/delete', { currentPassword: FIXTURE_PASSWORD, confirmation: DELETE_PHRASE }, alpha)
+    expect(deleted.statusCode, deleted.body).toBe(200)
+    const { rows } = await pool.query('SELECT body, hidden_at FROM chat_messages')
+    expect(rows.map((row) => row.body)).toEqual(['reported words'])
+    expect(rows[0].hidden_at).not.toBeNull()
+    expect(await count('SELECT count(*)::int AS n FROM chat_reports')).toBe(1)
+  })
+
+  it('lets an existing deleted_ account sign in while registration of that prefix stays refused', async () => {
+    const hash = (await import('bcryptjs')).default.hashSync(FIXTURE_PASSWORD, 4)
+    const id = randomUUID()
+    await pool.query('INSERT INTO accounts (id, username, password_hash) VALUES ($1, $2, $3)', [id, 'deleted_legacy', hash])
+    await pool.query('INSERT INTO players (account_id, state) VALUES ($1, $2)', [id, preparedFixture('deleted_legacy', now, ['pebbleback'], 5)])
+    expect((await post('login', { username: 'deleted_legacy', password: FIXTURE_PASSWORD })).statusCode).toBe(200)
+    expect((await post('register', { username: 'deleted_other', password: FIXTURE_PASSWORD })).statusCode).toBe(400)
   })
 
   it('disbands a clan when its last member deletes their account', async () => {

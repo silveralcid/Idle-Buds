@@ -109,6 +109,11 @@ export async function buildApp(options: AppOptions) {
       void reply.code(error.statusCode).send({ message: error.message })
       return
     }
+    // A lock-order deadlock rolled this request back; nothing was applied, so the client can simply retry.
+    if ((error as { code?: string }).code === '40P01') {
+      void reply.code(409).send({ message: 'Busy, try again.' })
+      return
+    }
     const statusCode = (error as { statusCode?: number }).statusCode
     if (statusCode && statusCode >= 400 && statusCode < 500) {
       const message = statusCode === 429 ? 'Too many requests. Try again in a moment.' : 'Invalid request.'

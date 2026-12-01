@@ -1,8 +1,9 @@
 import bcrypt from 'bcryptjs'
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 import type { Pool, PoolClient } from 'pg'
-import { DELETE_PHRASE, DELETED_PREFIX, DELETED_TENDER } from '../src/account-contract.ts'
+import { DELETE_PHRASE, DELETED_NAME, DELETED_PREFIX, DELETED_TENDER } from '../src/account-contract.ts'
 import { publicState } from '../src/game/index.ts'
+import { TENDER_ID } from '../src/game/index.ts'
 import type { BattleResult, BattleTeam, GameState } from '../src/game/types.ts'
 import { COOKIE_NAME, PASSWORD_ROUNDS, requirePasswordRules, sessionAccount, tokenHash } from './auth.ts'
 import { object } from './commands.ts'
@@ -50,11 +51,12 @@ async function verified<T>(
   })
   requireRule(await bcrypt.compare(current, checked.hash), WRONG_PASSWORD, 403)
   return transaction(pool, async (db) => {
-    // Global mutations take the world lock before any player row.
-    if (options.world) await lockWorld(db)
+    // Lock order matches the command path (account row, then the world lock, then player rows) so a delete and a
+    // concurrent world command cannot deadlock. The account row is taken FOR UPDATE up front, never upgraded from SHARE.
+    const locked = await passwordHash(db, checked.account, true)
     const account = await sessionAccount(db, request)
-    requireRule(account.id === checked.account.id && await passwordHash(db, account, true) === checked.hash,
-      'Your account changed. Try again.')
+    if (options.world) await lockWorld(db)
+    requireRule(account.id === checked.account.id && locked === checked.hash, 'Your account changed. Try again.')
     return body(db, account)
   })
 }
@@ -77,10 +79,17 @@ export async function deleteAccount(db: PoolClient, account: Account, now: numbe
   // Open listings and buy orders are cancelled. Their escrow (goods, Buds, gear, order credits) is destroyed with the
   // player's state, so nothing is left holding another player's money or an open instance reservation.
   await db.query('UPDATE market_listings SET remaining = 0 WHERE owner_id = $1 AND remaining > 0', [id])
+  // Moderation evidence stays: reports the player filed keep their reporter_id (the tombstone keeps it valid); the
+  // player's messages with a report against them are hidden, not deleted; unreported messages are deleted.
   await db.query(
-    'DELETE FROM chat_reports WHERE reporter_id = $1 OR message_id IN (SELECT id FROM chat_messages WHERE sender_id = $1)', [id],
+    `UPDATE chat_messages SET hidden_at = coalesce(hidden_at, $2)
+      WHERE sender_id = $1 AND EXISTS (SELECT 1 FROM chat_reports r WHERE r.message_id = chat_messages.id)`,
+    [id, new Date(now)],
   )
-  await db.query('DELETE FROM chat_messages WHERE sender_id = $1', [id])
+  await db.query(
+    `DELETE FROM chat_messages WHERE sender_id = $1 AND NOT EXISTS (SELECT 1 FROM chat_reports r WHERE r.message_id = chat_messages.id)`,
+    [id],
+  )
   await db.query('DELETE FROM social_controls WHERE account_id = $1 OR target_id = $1', [id])
   await db.query('DELETE FROM friendships WHERE account_a = $1 OR account_b = $1', [id])
   const { rows: [left] } = await db.query<{ clan_id: string }>('DELETE FROM clan_members WHERE account_id = $1 RETURNING clan_id', [id])
@@ -97,12 +106,83 @@ export async function deleteAccount(db: PoolClient, account: Account, now: numbe
   await db.query('DELETE FROM pvp_defenses WHERE account_id = $1', [id])
   await db.query('DELETE FROM command_receipts WHERE account_id = $1', [id])
   await db.query('DELETE FROM sessions WHERE account_id = $1', [id])
+  const { rows: [own] } = await db.query<{ name: string | null }>("SELECT state->>'name' AS name FROM players WHERE account_id = $1", [id])
   await db.query('DELETE FROM players WHERE account_id = $1', [id])
+  await anonymize(db, id, [...new Set([account.username, own?.name].filter((name): name is string => !!name))])
   await db.query(
-    `UPDATE accounts SET username = $2 || substr(replace(id::text, '-', ''), 1, 12), password_hash = '!deleted',
+    `UPDATE accounts SET username = $2 || replace(id::text, '-', ''), password_hash = '!deleted',
       deleted_at = $3, session_generation = session_generation + 1 WHERE id = $1`,
     [id, DELETED_PREFIX, new Date(now)],
   )
+}
+
+const escape = (name: string) => name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+
+/** Whole-word replacement, so a name embedded in a longer word is left alone. */
+function replaceName(text: string, names: string[]) {
+  return names.reduce((result, name) => result.replace(new RegExp(`(?<![A-Za-z0-9_])${escape(name)}(?![A-Za-z0-9_])`, 'g'), DELETED_NAME), text)
+}
+
+/** Deep copy of stored JSON where every gear `maker` tag naming the deleted player is replaced. */
+function scrubMaker(value: unknown, names: string[]): unknown {
+  if (Array.isArray(value)) return value.map((entry) => scrubMaker(entry, names))
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(Object.entries(value).map(([key, entry]) => [
+      key, key === 'maker' && typeof entry === 'string' && names.includes(entry) ? DELETED_NAME : scrubMaker(entry, names),
+    ]))
+  }
+  return value
+}
+
+function scrubTeam(team: BattleTeam | undefined, names: string[]) {
+  if (team?.commander && names.includes(team.commander.name)) team.commander.name = DELETED_NAME
+}
+
+/**
+ * The player's name is copied into other players' stored data: ranked snapshots and replays (commander name, event
+ * text), gear `maker` tags in saves, market escrow and command receipts, and receipt messages. Rewrite all of it.
+ */
+async function anonymize(db: PoolClient, id: string, names: string[]) {
+  const tender = (side: string) => `${side}:${TENDER_ID}`
+  const { rows: matches } = await db.query<{
+    id: string; attacker_id: string; attacker_team: BattleTeam; defender_team: BattleTeam; result: BattleResult
+  }>(
+    `SELECT id, attacker_id, attacker_team, defender_team, result FROM pvp_matches WHERE attacker_id = $1 OR defender_id = $1`, [id],
+  )
+  for (const match of matches) {
+    const side = match.attacker_id === id ? 'left' : 'right'
+    scrubTeam(side === 'left' ? match.attacker_team : match.defender_team, names)
+    scrubTeam(match.result.initial?.[side], names)
+    for (const event of match.result.events) {
+      if (event.text && (event.actor === tender(side) || event.target === tender(side))) event.text = replaceName(event.text, names)
+    }
+    await db.query('UPDATE pvp_matches SET attacker_team = $2, defender_team = $3, result = $4 WHERE id = $1',
+      [match.id, match.attacker_team, match.defender_team, match.result])
+  }
+  for (const name of names) {
+    const maker = `%"maker": "${name}"%`
+    const { rows: saves } = await db.query<{ account_id: string; state: unknown }>(
+      'SELECT account_id, state FROM players WHERE state::text LIKE $1', [maker],
+    )
+    for (const save of saves) {
+      await db.query('UPDATE players SET state = $2 WHERE account_id = $1', [save.account_id, scrubMaker(save.state, names)])
+    }
+    const { rows: listings } = await db.query<{ id: string; instance: unknown }>(
+      'SELECT id, instance FROM market_listings WHERE instance::text LIKE $1', [maker],
+    )
+    for (const listing of listings) {
+      await db.query('UPDATE market_listings SET instance = $2 WHERE id = $1', [listing.id, scrubMaker(listing.instance, names)])
+    }
+    const { rows: receipts } = await db.query<{ account_id: string; command_id: string; response: { message?: string } }>(
+      'SELECT account_id, command_id, response FROM command_receipts WHERE response::text LIKE $1', [`%${name}%`],
+    )
+    for (const receipt of receipts) {
+      const response = scrubMaker(receipt.response, names) as { message?: string }
+      if (typeof response.message === 'string') response.message = replaceName(response.message, names)
+      await db.query('UPDATE command_receipts SET response = $3 WHERE account_id = $1 AND command_id = $2',
+        [receipt.account_id, receipt.command_id, response])
+    }
+  }
 }
 
 interface ListingExport {

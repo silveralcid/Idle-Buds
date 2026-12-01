@@ -33,7 +33,6 @@ export function credentials(body: unknown) {
   const username = values.username.trim().toLowerCase()
   const password = values.password
   requireRule(USERNAME.test(username), 'Use 3–24 letters, numbers or underscores for your username.', 400)
-  requireRule(!username.startsWith(DELETED_PREFIX), 'That username is reserved.', 400)
   requirePasswordRules(password)
   requireRule(values.invite === undefined || (typeof values.invite === 'string' && values.invite.length <= 256),
     'Enter a valid invite.', 400)
@@ -47,6 +46,8 @@ export function validateInvite(requiredCode: string | undefined, suppliedCode: s
 }
 
 export async function registerAccount(db: PoolClient, username: string, passwordHash: string, now: number): Promise<Account> {
+  // Reserved only for new accounts; an existing deleted_* account can still sign in.
+  requireRule(!username.startsWith(DELETED_PREFIX), 'That username is reserved.', 400)
   const { rows: [account] } = await db.query<Account>(
     'INSERT INTO accounts (id, username, password_hash) VALUES ($1,$2,$3) ON CONFLICT (username) DO NOTHING RETURNING id, username',
     [randomUUID(), username, passwordHash],
