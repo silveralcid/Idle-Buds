@@ -31,7 +31,7 @@ button.resource-option:disabled { opacity: .6; }
 .resource-copy { display: grid; gap: .35rem; }
 .resource-copy strong { font-size: .95rem; }
 .resource-copy small { font-size: .73rem; font-weight: 400; }
-.resource-copy small span { padding-inline: .3rem; opacity: .6; }
+.resource-copy small span { padding-inline: .3rem; opacity: .85; }
 .resource-end { display: grid; gap: .3rem; justify-items: end; align-self: stretch; align-content: space-between; font: 500 .8rem var(--mono); }
 .resource-requirement { min-height: .9rem; font: 500 .65rem/1.3 var(--mono); color: var(--amber); max-width: 10rem; text-align: right; }
 .item-mark { --item-color: #a9c6da; display: inline-grid; place-items: center; flex: none; width: 2.8rem; aspect-ratio: 1; color: var(--item-color); background: radial-gradient(circle at 50% 60%, color-mix(in srgb, var(--item-color), transparent 90%), transparent 70%); }

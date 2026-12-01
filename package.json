@@ -25,6 +25,7 @@
     "play:lan": "npm run build && node --env-file-if-exists=.env tools/play.mjs --lan",
     "feedback:export": "node --env-file-if-exists=.env tools/feedback-export.mjs",
     "world:status": "node --env-file-if-exists=.env tools/world-status.mjs",
+    "world:check": "node --env-file-if-exists=.env tools/world-check.mjs",
     "moderation": "node --env-file-if-exists=.env tools/moderation.mjs",
     "db:migrate": "node --env-file-if-exists=.env tools/migrate.mjs",
     "test:unit": "vitest run tests/unit",
@@ -72,5 +73,10 @@
     "vite": "8.3.8",
     "vitest": "5.1.2",
     "zod": "4.6.7"
+  },
+  "overrides": {
+    "node-pg-migrate": {
+      "glob": "14.0.6"
+    }
   }
 }
