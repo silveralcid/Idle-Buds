@@ -196,7 +196,9 @@ describe('representative existing saves reach the combined candidate intact', ()
     expect(after.discoveries).toEqual(saved.discoveries)
     expect(after.upgrades).toEqual(saved.upgrades)
     expect(after.stats).toEqual(saved.stats)
-    expect(after.equipment.filter((gear) => gear.id !== 'gear-legacy-pending')).toEqual(saved.equipment)
+    // A pending piece may be claimed into the bag by an earlier command (v3 runs savePreset after the reward exists), so compare only the pieces that are never pending.
+    const never = (gear: { id: string }) => gear.id !== 'gear-legacy-pending'
+    expect(after.equipment.filter(never)).toEqual(saved.equipment.filter(never))
     expect(after.loadout).toEqual(saved.loadout)
     expect(after.formation).toEqual(saved.formation)
 

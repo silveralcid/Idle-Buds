@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { mkdirSync, writeFileSync } from 'node:fs'
 import type { OutgoingHttpHeaders } from 'node:http'
 import { Pool } from 'pg'
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -33,8 +34,14 @@ const MINUTE = 60 * SECOND
 const HOUR = 60 * MINUTE
 /** Server-internal RNG seeds, pinned per account after registration. Change one here if a seed fails to reach a milestone. */
 const SEEDS = { cand_alpha: 'q01-alpha-1', cand_beta: 'q01-beta-1' } as const
-/** Real foreground check-ins: every 5 minutes for the first hour, then hourly up to 23 h. Each one leaves continuous orders (departing), so every gap is far inside the 24 h offline cap. */
-const EARLY_CHECK_IN_MS = 5 * MINUTE
+/**
+ * Real foreground check-ins as in the lab's fresh journey: every 30 s through a first session, then a short visit of
+ * five check-ins each hour. Only the last check-in of a session or visit "departs" (the policy then leaves continuous
+ * orders), exactly as a player sets work before leaving. Every gap stays far inside the 24 h offline cap.
+ */
+const CHECK_IN_MS = 30 * SECOND
+const SESSION_MS = 30 * MINUTE
+const VISIT_CHECK_INS = 5
 const LAST_HOUR = 23
 
 let now: number
@@ -131,8 +138,10 @@ function watch(seen: Seen, view: PlayerView, at: number) {
 }
 
 function* schedule(): Generator<{ at: number; departing: boolean }> {
-  for (let at = 0; at <= HOUR; at += EARLY_CHECK_IN_MS) yield { at, departing: true }
-  for (let hour = 2; hour <= LAST_HOUR; hour += 1) yield { at: hour * HOUR, departing: true }
+  for (let at = 0; at <= SESSION_MS; at += CHECK_IN_MS) yield { at, departing: at + CHECK_IN_MS > SESSION_MS }
+  for (let hour = 1; hour <= LAST_HOUR; hour += 1) {
+    for (let visit = 0; visit < VISIT_CHECK_INS; visit += 1) yield { at: hour * HOUR + visit * CHECK_IN_MS, departing: visit === VISIT_CHECK_INS - 1 }
+  }
 }
 
 const items = (view: PlayerView, id: string) => view.inventory[id] ?? 0
@@ -348,7 +357,7 @@ describe('combined multiplayer candidate journey', () => {
         name: clanName, goal: { id: 'bramble-bundle', itemId: 'fiber', target: 40 }, progress: 1, completed: 0,
         contributed: player === contributor ? 1 : 0, stageContributed: player === contributor ? 1 : 0, bonus: false,
       })
-      expect(view.clan!.history.map((entry) => [entry.itemId, entry.stage, entry.quantity])).toEqual([['fiber', 0, 1]])
+      expect(view.clan!.history.map((entry) => [entry.itemId, entry.stage, entry.quantity])).toEqual(player === contributor ? [['fiber', 0, 1]] : []) // history is the viewer's own contributions
       expect(view.clans.find((entry) => entry.name === clanName)).toMatchObject({ members: 2, progress: 1 })
     }
     log.clan = { name: clanName, contributor: contributor.name, goal: 'bramble-bundle', progress: 1 }
@@ -407,6 +416,10 @@ describe('combined multiplayer candidate journey', () => {
     log.ranked = { attacker: attacker.name, defender: defender.name, outcome, change, ratings: ratingsAfter.rows }
 
     mark('phase5')
-    console.log(JSON.stringify({ journey: 'q01-candidate', seeds: SEEDS, wallMs: { ...wall, total: Date.now() - wallStart }, ...log }))
+    const report = JSON.stringify({ journey: 'q01-candidate', seeds: SEEDS, wallMs: { ...wall, total: Date.now() - wallStart }, ...log })
+    console.log(report)
+    // Vitest may swallow console output; keep the evidence in the ignored artifacts directory too.
+    mkdirSync('artifacts', { recursive: true })
+    writeFileSync('artifacts/q01-candidate-journey.json', report)
   }, 180_000)
 })
