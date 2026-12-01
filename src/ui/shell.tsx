@@ -162,7 +162,7 @@ export function Settings({ preferences, update, stored, controller, arrange, clo
     <label className="check"><input type="checkbox" checked={preferences.reducedMotion} onChange={(event) => update({ reducedMotion: event.target.checked })} />Reduce motion</label>
     <label className="check"><input type="checkbox" checked={preferences.guide} onChange={(event) => update({ guide: event.target.checked })} />Show onboarding</label>
     <button onClick={arrange}>Arrange sidebar</button>
-    <button onClick={() => update(defaultPreferences())}>Reset interface preferences</button>
+    <button onClick={() => update({ ...defaultPreferences(), journalSeen: preferences.journalSeen })}>Reset interface preferences</button>
     <section className="surface subtle stack tight"><h3>Controls</h3><p>Arrow keys or D-pad move focus. Enter / A selects. Escape / B goes back. Start opens the menu.</p><small>For selectors: A enters, D-pad changes, A confirms.</small><small>{controller ? 'Controller connected' : 'Connect a controller and press a button to begin.'}</small></section>
     {!stored && <p className="attention">This browser cannot store preferences. They will reset when this tab closes.</p>}
     <small>Interface preferences apply to this account in this browser. Game progress saves automatically to the server.</small>

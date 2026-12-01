@@ -216,12 +216,15 @@ function craft(state: GameState, activity: Activity, order: Extract<ActivityOrde
     const masteryRoll = masteryShift(levelForXp(state.xp.Crafting))
     const bonusRoll = Math.min(range - 1, Math.floor((random() + masteryRoll) * range))
     const bonus = definition.minBonus + bonusRoll
+    const definitionId = recipe.output.gearId
+    const ownsMax = [...state.equipment, ...Object.values(state.pendingRewards).flatMap((pending) => pending.gear)]
+      .some((gear) => gear.definitionId === definitionId && gear.bonus === definition.maxBonus)
     awardGear(state, lane, {
       id: instanceId(state, 'gear'), definitionId: recipe.output.gearId, slot: definition.slot,
       bonus, technique: pick(random, definition.techniques),
       ...(order.markMaker ? { maker: state.name } : {}),
     })
-    if (range > 1 && bonus === definition.maxBonus) note(state, { at, kind: 'gear-max', gearId: recipe.output.gearId, bonus })
+    if (range > 1 && bonus === definition.maxBonus && !ownsMax) note(state, { at, kind: 'gear-max', gearId: recipe.output.gearId, bonus })
   }
   state.stats.crafted += 1
   awardWorkXp(state, activity.workerId, recipe.skill, recipe.xp, at)

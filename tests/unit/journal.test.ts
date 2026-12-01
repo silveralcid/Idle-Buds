@@ -80,6 +80,19 @@ describe('journal sources', () => {
   })
 })
 
+describe('journal gear spam guard', () => {
+  it('journals one maximum roll per definition while a maximum piece is owned', () => {
+    let state = createPlayer('Tester', 0, 'gear-spam')
+    state.xp.Crafting = xpForLevel(60, 'tender')
+    state.inventory = { scrap: 400, fiber: 100 }
+    state = applyCommand(state, { type: 'startActivity', order: { kind: 'craft', recipeId: 'scrap-blade', count: 20 } }, 0).state
+    state = advance(state, 3_600_000).state
+    const max = GEAR_DEFINITIONS['scrap-blade'].maxBonus
+    expect(state.equipment.filter((gear) => gear.bonus === max).length).toBeGreaterThan(1)
+    expect(state.journal!.filter((entry) => entry.kind === 'gear-max')).toHaveLength(1)
+  })
+})
+
 describe('journal cap and parity', () => {
   it('keeps the newest entries with ever-increasing numbers', () => {
     const state = createPlayer('Tester', 0, 'j')
