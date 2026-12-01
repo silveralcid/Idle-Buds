@@ -1,6 +1,6 @@
 # Evidence — Gear balance at equal acquisition budget (C05) — 2026-12-01
 
-**Status:** EVALUATED. No method (M1, M2, M3) or candidate met the targets, so the current rules stay. The holdout was never run, because nothing was selected. This needs an owner decision (see "Decision (M3)"). The method sections below were each committed before their measurement. **Kind:** TEST. **Executor:** Claude desktop session (Opus integration owner; Sonnet implementer). **Issue:** [C05 #45](https://github.com/silveralcid/Idle-Buds/issues/45). **Base:** `main` `42e6477` (battle rules v2, K2 abilities).
+**Status:** M1–M3 evaluated; none met its targets, so the rules were not changed. On December 1 the owner delegated the C05 direction, and **method M4 (stance as a composition choice) is declared at the end of this file, before measuring.** The method sections below were each committed before their measurement. **Kind:** TEST. **Executor:** Claude desktop session (Opus integration owner; Sonnet implementer). **Issue:** [C05 #45](https://github.com/silveralcid/Idle-Buds/issues/45). **Base:** `main` `42e6477` (battle rules v2, K2 abilities).
 
 **References:**
 - Melvor Idle: equipment is tiered, costs materials and levels, and is weighed against what the same time could otherwise buy.
@@ -312,3 +312,57 @@ No (*s*, aura) pair met targets 1–4 at every tier on dev seeds. So no candidat
   - **Owner choice 3: redefine the target.** Make it "Tender-focused and Bud-focused stances over the same owned assets", as in the Bible's two directions. The Champion-stance data above would be the starting point. It would need new targets declared before measuring.
 
   Each of these is outside what C05 was authorized to decide. #45 stays open, recorded as needing an owner decision. Per the release specification, that question does not block independent work.
+
+## Owner decision and method M4: stance as a composition choice (declared before measuring)
+
+**Decision.** On December 1, 2026, the owner delegated the C05 direction to the integrator: "best / highest ROI". The integrator chose **option 3: Tender-focused and Bud-focused play as stances over the same owned assets.** The reasons:
+- It is the only option that gives players a new strategic decision without changing what they own.
+- It stays inside the release envelope: no new tier, no change to formation capacity.
+- It keeps every existing team, ranked defense, challenge and lab journey fighting exactly as before, because Command stays the default.
+
+Options 1 (make Bud count matter less) and 2 (a Tender budget sink beyond current tiers) are not pursued. The acquisition-budget style targets of M1–M3 are retired.
+
+**Redefined outcome.** The Bible (08) asks for two viable directions: trainer-focused and Bud-focused teams. The question becomes: *does the Tender's stance give players a real choice for the team they already own?* In Super Auto Pets, the right lineup depends on the team. Here, the right stance should depend on the team too: neither always better, and the right pick worth something.
+
+**Design D1** is unchanged from M3:
+- **Command** (default; exactly rules v2): the reserve Tender fights at half attack and health, and each Bud gains 15 % of the Tender's attack.
+- **Champion:** the reserve Tender keeps the share *s* of its attack and health, and its Buds get no aura.
+
+The Command aura stays at **0.15**. It is not a knob in M4, so existing teams cannot change.
+
+**Method M4.** Run at each tier (T1, T2, T3: the C05 tier levels, and the tier's best median-bonus weapon and armor on every Tender).
+- **Compositions:** 40 five-Bud teams per tier. Each Bud's species is drawn uniformly, with replacement, from every species catchable in the tier's unlocked zones. Bud level is the tier's. Highest health is in front.
+- **Opponent pools.** Each composition is fought against every other composition in two pools:
+  - the **Command pool**, which is today's population;
+  - the **Champion pool**, which tests the opposite stance.
+- **Battles:** 10 paired seeds per opponent, in both side orders.
+- **Per-composition measures:** *W*(*c*, stance) is the win share against a pool, and the gain is *g*(*c*) = *W*(*c*, Champion) − *W*(*c*, Command).
+
+**Targets.** Each is checked per tier, and each of targets 1 and 2 against **both** pools.
+
+| Target | Requirement |
+| --- | --- |
+| 1. Neither stance dominates | Champion is better (*g* > 0) for 20–80 % of compositions. |
+| 2. The choice matters | Mean \|*g*\| ≥ 5 percentage points. |
+| 3. Few draws | Draws ≤ 5 % of all battles. |
+| 4. Existing teams unchanged | Command stance gives results and events identical to rules v2, by unit test. Existing ranked defenses, challenges and lab journeys are therefore unchanged. Lab `fresh-journey` must pass with outputs identical to `main`. |
+| 5. Owned gear keeps its value | No gear is rerolled or weakened. Champion only raises how much of the Tender's gear counts. |
+
+**Seeds and compositions.**
+- *Exploration:* compositions from `c05-m4-dev`, battle seeds `c05-m4-dev-<i>`. Any *s* may be tried, and every *s* tried is recorded.
+- *Baseline:* compositions from `c05-m4-base`, battle seeds `c05-m4-base-<i>`.
+- *Holdout:* run **once**, after selection.
+  - Compositions are drawn from `c05-m4-hold`.
+  - Every Bud gets seeded random genetics: IVs uniform 0–10 and a random trait.
+  - Battle seeds are `c05-m4-hold-<i>`.
+  - None of these is used before the holdout.
+
+**Candidates.** After exploration, at most two values of *s* are declared here and committed before the baseline run.
+
+**Rule.**
+1. Take the first declared *s* that meets targets 1–3 at every tier against both pools on baseline.
+2. Confirm it on holdout once.
+3. Implement the stance as a player choice, saved with formation presets.
+4. Check targets 4–5.
+
+If nothing passes, the stance is not implemented and C05 records the result.
