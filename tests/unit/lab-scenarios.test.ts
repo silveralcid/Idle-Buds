@@ -6,6 +6,11 @@ import { getScenario, SCENARIOS } from '../../tools/lab/scenarios.ts'
 
 const seed = 'idle-buds-lab-baseline-0'
 
+// A 24-hour fresh journey takes about 25 s on an idle desktop under lab policy 8 (about 35 % longer than policy 7), which
+// leaves no headroom under the default 30 s while the parallel unit project runs. The journey's own wall cap (runner
+// limits) still fails loudly if it runs away; this timeout only bounds the host.
+const JOURNEY_TIMEOUT_MS = 120_000
+
 describe('current game scenarios', () => {
   for (const scenario of SCENARIOS) {
     for (const variant of scenario.variants) {
@@ -22,7 +27,7 @@ describe('current game scenarios', () => {
           expect(result.metrics.manualRestarts).toBe(0)
           expect(result.metrics.tenderXp).toBe(0)
         }
-      })
+      }, scenario.id === 'fresh-journey' ? JOURNEY_TIMEOUT_MS : undefined)
     }
   }
 
