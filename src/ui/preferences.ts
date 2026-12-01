@@ -6,7 +6,7 @@ export const navigationGroups = ['account', 'community', 'activities'] as const
 export type NavigationGroup = typeof navigationGroups[number]
 export const groupLabels = { account: 'Account', community: 'Community', activities: 'Activities' }
 export const defaultEntries: Record<NavigationGroup, Destination[]> = {
-  account: ['overview', 'inventory', 'buds', 'formation', 'nursery', 'journal'],
+  account: ['overview', 'inventory', 'buds', 'formation', 'nursery', 'journal', 'statistics'],
   community: ['market', 'community', 'ranked'],
   activities: ['combat', ...PRODUCTION_SKILLS],
 }

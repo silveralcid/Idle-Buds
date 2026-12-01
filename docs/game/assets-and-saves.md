@@ -28,6 +28,10 @@ Version migrations deliberately. Test supported older saves and explicit handlin
 
 Browser storage may fail, be denied or reach its quota. Expose the actual persistence result and a useful recovery path. Never report a save as successful because serialization alone succeeded. Whether session-only continuation, export/import, cloud sync or multiple save slots exist is an approved product decision, not a requirement created here.
 
+## Local world backup
+
+The owner's local world (`.repo-local/postgres`) is protected by cold, checksummed backups: `npm run backup`, `npm run backup:list` and `npm run restore -- <id>`, plus an automatic backup from `npm run play` before pending migrations and at least daily. Restore verifies checksums first and moves existing data aside rather than deleting it. Usage and limits are in [DEVELOPMENT](../engineering/DEVELOPMENT.md#backup-and-restore). This is a local-copy safeguard, not an online or off-machine backup.
+
 ## Time, lifecycle and deterministic data
 
 When implementing approved idle/offline behavior, define how saved timestamps, elapsed time, pause, visibility changes and repeated resumes interact. Guard against invalid/future timestamps and applying the same interval twice. Preserve intended progress on refresh and after failures. Offline earnings limits and progression formulas belong in approved design.

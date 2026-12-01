@@ -41,3 +41,11 @@ node --env-file-if-exists=.env server/moderation.ts unban USERNAME
 ```
 
 A ban ends active sessions and pauses the account's live chat visibility, open listings and ranked defenses. Unbanning restores access and requires a fresh sign-in. The API exposes player reporting, mute and block controls. Operator actions use the database connection.
+
+## Bug reports, feedback and crash reports
+
+The Menu offers "Report a bug" and "Submit feedback". A crash shows a recovery screen with Reload and "Report this crash". Nothing is sent unless the player presses Send; the form shows the attached information first and "Include recent activity" can be switched off.
+
+**Privacy.** Reports are stored only in the `feedback` table of this game's own database (migration 006). Nothing goes to a third party: no analytics, error-tracking or email service. A report holds the player's text (1 to 2,000 characters), username, a category, and context: build version, rules and save versions, the location hash, window size, game time, optionally the last 10 command types with accepted, rejected or unconfirmed, and up to 5 recent client error messages (300 characters each). Command payloads, chat text, passwords, tokens and cookies are never captured. Deleting an account keeps its reports with the username text and no account link; remove rows with SQL if a player asks.
+
+`POST /api/feedback` needs a session and the normal origin and JSON checks, validates every field strictly, and allows 10 reports per account per hour and 3 crash reports per account per 10 minutes. The owner exports everything with `npm run feedback:export` (uses `DATABASE_URL`, else the local development database), which writes `artifacts/feedback/<timestamp>.md` and `.json`. Exports contain private player text: keep them in ignored `artifacts/` and never commit them.

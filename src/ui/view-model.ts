@@ -30,7 +30,7 @@ export function activityName(order: ActivityOrder) {
 export const destinations = [
   ['overview', 'Outpost', '⌂'], ['combat', 'Combat', '✦'], ['buds', 'Collection', '⬢'],
   ['formation', 'Formation', '▦'], ['nursery', 'Nursery', '◇'], ['inventory', 'Inventory', '▣'],
-  ['journal', 'Journal', '✎'], ['market', 'Market', '⇄'], ['community', 'Community', '◎'], ['ranked', 'Ranked', '△'],
+  ['journal', 'Journal', '✎'], ['market', 'Market', '⇄'], ['community', 'Community', '◎'], ['ranked', 'Ranked', '△'], ['statistics', 'Statistics', '≣'],
 ] as const
 
 export type Destination = typeof destinations[number][0] | ProductionSkill

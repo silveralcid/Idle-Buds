@@ -10,6 +10,22 @@
 
 The [Current Release Specification](../project/CURRENT-RELEASE.md) records the current local/private gameplay envelope. The [autonomous roadmap](../project/AUTONOMOUS-ROADMAP.md) and linked GitHub issues own execution order and acceptance. Implementation authorization and measured acceptance remain separate: merged code does not establish that every engineering gate has passed.
 
+## Owner-directed foundations wave (December 1, 2026)
+
+After the balance-focused queue, Silver asked what can be done before playtesting and directed the work toward "expanding system foundations instead of balancing", with "go wide". This adds a foundations wave to the November 30 authorization. Its issues are F1–F6 (#62–#67), tracked in master issue #6.
+
+The wave covers:
+- in-game feedback and crash capture;
+- local save backup and restore;
+- a statistics and completion view;
+- an event journal with notifications;
+- account self-service;
+- check-suite headroom.
+
+These are system capabilities, not content or balance. They add no species, zones, tiers or skills, no new runtime dependencies, no hosted or paid services, and no change to battle or progression numbers. Online and offline progression keep one rules path. Feedback reports stay in the local database. The same delivery rules apply: an isolated branch per issue, the registered gate on the exact head, merges pinned to that verified head, and evidence records.
+
+Earlier in the same session, Silver delegated the C05 direction choice ("best/highest ROI"). The record is in the [C05 evidence](../evidence/tests/gear-balance-c05-2026-12-01.md).
+
 ## Owner-authorized autonomous gameplay buildout (November 30, 2026)
 
 After the usage/ROI audit, Silver requested cleanup, consolidation and reconciliation, as many GitHub tasks as needed, and a prompt for Claude Cloud to work through them with continuous integration, automated buildout and self-testing. The priority is actual player value over hardening/refactoring, with Melvor Idle and Super Auto Pets as functional references and eventual reuse for other idle/clicker games. The requested operating budget is approximately half of the weekly Claude allowance.

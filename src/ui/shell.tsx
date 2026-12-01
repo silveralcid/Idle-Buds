@@ -135,9 +135,9 @@ export function WorkGlance({ state }: { state: PlayerView }) {
   return <><span className={`status-led ${blocked ? 'waiting' : tender || buds ? 'working' : ''}`} aria-hidden="true" /><span className="work-glance-label">{tender ? activityName(tender.order) : 'Idle'}</span><span className="work-bud-count">{buds} <span className="toolbar-label">Buds</span></span></>
 }
 
-export function GameMenu({ state, connected, busy, close, settings, logOut, guide, toggleGuide }: {
+export function GameMenu({ state, connected, busy, close, settings, logOut, report, guide, toggleGuide }: {
   state: PlayerView; connected: boolean; busy: boolean; close: () => void; settings: () => void
-  logOut: () => Promise<void>; guide: boolean; toggleGuide: () => void
+  logOut: () => Promise<void>; report: (kind: 'bug' | 'feedback') => void; guide: boolean; toggleGuide: () => void
 }) {
   return <Modal title="Menu" close={close}>
     <div className="game-menu stack">
@@ -145,8 +145,8 @@ export function GameMenu({ state, connected, busy, close, settings, logOut, guid
       <button onClick={toggleGuide}>{guide ? 'Hide onboarding' : 'Show onboarding'}</button>
       <button onClick={settings}>Settings</button>
       <div className="menu-divider">Feedback</div>
-      <button disabled title="Not available yet">Report a bug <small>Coming later</small></button>
-      <button disabled title="Not available yet">Submit feedback <small>Coming later</small></button>
+      <button onClick={() => report('bug')}>Report a bug</button>
+      <button onClick={() => report('feedback')}>Submit feedback</button>
       <div className="menu-divider">Account</div>
       <output className="save-status"><span className={`status-led ${connected ? 'working' : 'waiting'}`} aria-hidden="true" /><span><strong>{connected ? 'Saved to server' : 'Connection interrupted'}</strong><small>Last confirmed: <time dateTime={new Date(state.lastAt).toISOString()}>{new Date(state.lastAt).toLocaleTimeString()}</time></small></span></output>
       <button className="danger" disabled={busy} onClick={() => void logOut()}>Sign out</button>

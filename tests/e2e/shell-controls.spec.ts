@@ -99,7 +99,9 @@ test('menu reports acknowledged saves, settings use real preferences, and chat d
   await page.getByRole('button', { name: 'Menu', exact: true }).click()
   const menu = page.getByRole('dialog', { name: 'Menu', exact: true })
   await expect(menu.getByRole('button', { name: 'Sign out' })).toBeVisible()
-  await expect(menu.getByRole('button', { name: /Report a bug/ })).toBeDisabled()
+  // F1 (#62) replaced the 'Coming later' placeholders; the report actions are live (covered in feedback.spec.ts).
+  await expect(menu.getByRole('button', { name: 'Report a bug', exact: true })).toBeEnabled()
+  await expect(menu.getByRole('button', { name: 'Submit feedback', exact: true })).toBeEnabled()
   const savedTime = menu.locator('.save-status time')
   await expect.poll(async () => confirmed.has(await savedTime.getAttribute('datetime') ?? '')).toBe(true)
   await expect(menu.getByText('Saved to server', { exact: true })).toBeVisible()
