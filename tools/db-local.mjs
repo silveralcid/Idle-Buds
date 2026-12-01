@@ -53,7 +53,7 @@ export async function localDatabase({ temporary = false, playtest = false } = {}
     await client.connect()
     const found = await client.query('SELECT 1 FROM pg_database WHERE datname=$1', [database])
     if (!found.rowCount) await pg.createDatabase(database)
-  } catch (error) { await pg.stop(); throw error }
+  } catch (error) { await stopCluster(pg, data).catch(() => killTree(pg.process?.pid)); throw error }
   finally { await client.end() }
   return {
     url: `postgresql://idle_buds:${password}@127.0.0.1:${port}/${database}`,
@@ -66,7 +66,8 @@ export async function localDatabase({ temporary = false, playtest = false } = {}
     kill: () => killTree(pg.process?.pid),
     stop: async () => {
       try { await stopCluster(pg, data) }
-      finally { if (temporary) await rm(directory, { recursive: true, force: true }) }
+      // A removal failure (EBUSY while a killed tree is still exiting) must not replace the stop error.
+      finally { if (temporary) await rm(directory, { recursive: true, force: true }).catch(() => {}) }
     },
   }
 }

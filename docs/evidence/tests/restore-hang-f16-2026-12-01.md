@@ -28,3 +28,14 @@ Two defects, in the interaction with `embedded-postgres` 18.x on Windows:
 - `npm run lint`, `npm run typecheck`, `npx vitest run tests/unit/backup.test.ts` (22 tests): pass. The full gate was not run here.
 
 Not covered: the original >8 min no-output F14 run was not observed directly; the same signature (dead postmaster, orphan io_workers, test blocked in cleanup) was. Other tools that call `localDatabase().stop()` use the same fixed path.
+
+## Independent review
+
+A read-only data-safety review checked the `npm run play` shutdown order, embedded-postgres's internal state, and Linux SIGINT behaviour. It found no blocking issue.
+
+Three findings were fixed before merge:
+- `test:restore` now exits non-zero when the cluster cannot be stopped. Before, a regression of this hang could still end as a pass.
+- The start-up failure path in `localDatabase` now uses the bounded stop instead of embedded-postgres's hard kill.
+- A failure to remove the temporary directory no longer masks the stop error.
+
+Known limit: if the watchdog fires while the cluster is still starting, it cannot kill a postmaster that is not yet tracked.

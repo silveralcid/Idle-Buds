@@ -92,7 +92,8 @@ try {
   // Cleanup must always stop the cluster, even after a failure; each step is attempted regardless of the others.
   mark('cleanup')
   await pool.end().catch(() => {})
-  await local.stop().catch((error) => { console.error(`cleanup: cluster stop failed: ${error?.message ?? error}`); local.kill() })
+  // A cluster that will not stop is the F16 regression itself: never let it end as a pass.
+  await local.stop().catch((error) => { console.error(`cleanup: cluster stop failed: ${error?.message ?? error}`); local.kill(); process.exitCode = 1 })
   await rm(backups, { recursive: true, force: true }).catch((error) => console.error(`cleanup: ${error.message}`))
   clearTimeout(watchdog)
 }
