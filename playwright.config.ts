@@ -1,16 +1,20 @@
 import { defineConfig } from '@playwright/test'
 
+// tools/test.mjs runs the desktop and narrow projects concurrently, each against its own
+// server and database (PORT, output directory); the default stays the single 4173 server.
+const origin = `http://127.0.0.1:${process.env.PORT ?? '4173'}`
+
 export default defineConfig({
   testDir: './tests/e2e',
   testMatch: '**/*.spec.ts',
-  outputDir: '.repo-local/playwright-results',
+  outputDir: process.env.PLAYWRIGHT_OUTPUT_DIR ?? '.repo-local/playwright-results',
   forbidOnly: Boolean(process.env.CI),
   retries: 0,
   workers: 1,
   reporter: 'list',
   timeout: 240_000,
   use: {
-    baseURL: 'http://127.0.0.1:4173',
+    baseURL: origin,
     browserName: 'chromium',
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
@@ -24,7 +28,7 @@ export default defineConfig({
   ],
   webServer: {
     command: 'node server/index.ts',
-    url: 'http://127.0.0.1:4173/api/health',
+    url: `${origin}/api/health`,
     reuseExistingServer: false,
     timeout: 240_000,
   },

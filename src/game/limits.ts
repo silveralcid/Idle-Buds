@@ -6,6 +6,7 @@ export const MAX_EGGS = 12
 export const MAX_QUEUE = 5
 export const MAX_CAPTURE_RULES = 8
 export const MAX_PRESETS = 3
+export const MAX_JOURNAL = 50
 export const PRESET_NAME_MAX = 24
 export const MAX_ORDER_COUNT = 10_000
 export const LEARN_MIN_LEVEL = 2

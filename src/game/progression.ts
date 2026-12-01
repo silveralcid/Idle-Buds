@@ -1,6 +1,7 @@
 import type { UpgradeDefinition } from '../data/catalog.ts'
 import { MAX_COINS, requireRule } from './limits.ts'
-import type { GameState, Gear, PlayerView, Skill } from './types.ts'
+import { note } from './journal.ts'
+import type { Bud, GameState, Gear, PlayerView, Skill } from './types.ts'
 
 import { budLevelForXp, levelForXp, MAX_XP } from './xp-curve.ts'
 
@@ -60,8 +61,19 @@ export function workerCapacity(state: PlayerView): number {
   return Number(state.stats.catches > 0) + state.upgrades.worker
 }
 
-export function earnXp(state: GameState, skill: Skill, amount: number): void {
+export function earnXp(state: GameState, skill: Skill, amount: number, at: number): void {
+  const before = levelForXp(state.xp[skill])
   state.xp[skill] = Math.min(MAX_XP, state.xp[skill] + amount)
+  const level = levelForXp(state.xp[skill])
+  if (level > before) note(state, { at, kind: 'skill', skill, level })
+}
+
+/** The one place a Bud gains XP, so every level-up reaches the journal. */
+export function earnBudXp(state: GameState, bud: Bud, amount: number, at: number): void {
+  const before = budLevelForXp(bud.xp)
+  bud.xp = Math.min(MAX_XP, bud.xp + amount)
+  const level = budLevelForXp(bud.xp)
+  if (level > before) note(state, { at, kind: 'bud-level', budId: bud.id, speciesId: bud.speciesId, level })
 }
 
 export function earnCoins(state: GameState, amount: number): void {
