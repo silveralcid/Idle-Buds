@@ -602,8 +602,9 @@ describe('community and ranked', () => {
     expect((await command(a, contribution, contributionId)).state.inventory.fiber).toBe(10)
     expect((await command(a, contribution, contributionId)).state.inventory.fiber).toBe(10)
     await command(b, contribution)
-    expect((await world(a)).clan).toEqual({
-      name: 'fiber foundry', total: 40, target: 40, contributed: 20, bonus: true,
+    expect((await world(a)).clan).toMatchObject({
+      name: 'fiber foundry', goal: { id: 'field-rations', target: 10 }, progress: 0, completed: 1,
+      contributed: 20, stageContributed: 0, bonus: true,
     })
     expect((await send(b, contribution)).statusCode).toBe(409)
     expect((await player(b)).state.inventory.fiber).toBe(10)
@@ -674,5 +675,121 @@ describe('community and ranked', () => {
     expect((await send(a, input)).statusCode).toBe(429)
     now += 31_000
     expect((await send(a, input)).statusCode).toBe(409)
+  })
+})
+
+describe('evergreen clan goals', () => {
+  const contribute = (quantity: number) => ({ type: 'clan.contribute', quantity }) as const
+
+  async function setItem(username: string, itemId: string, quantity: number) {
+    await pool.query(
+      `UPDATE players p SET state = ${quantity ? "jsonb_set(p.state, ARRAY['inventory', $2], to_jsonb($3::integer))" : "p.state #- ARRAY['inventory', $2]"}
+        FROM accounts a WHERE p.account_id = a.id AND a.username = $1`,
+      quantity ? [username, itemId, quantity] : [username, itemId],
+    )
+  }
+
+  async function clanOf(cookie: string) {
+    const { clan } = await world(cookie)
+    expect(clan).not.toBeNull()
+    return clan!
+  }
+
+  it('lets two accounts complete the first goal, then the second, with recognition only afterwards', async () => {
+    const a = await register('alpha', true)
+    const b = await register('beta', true)
+    await command(a, { type: 'clan.create', name: 'Evergreen' })
+    await command(b, { type: 'clan.join', name: 'evergreen' })
+    await command(a, contribute(25))
+    expect((await command(b, contribute(15))).message).toContain('lower marketplace tax')
+    const first = await clanOf(a)
+    expect(first).toMatchObject({ goal: { id: 'field-rations', itemId: 'trail-stew', target: 10 }, progress: 0, completed: 1, bonus: true, contributed: 25 })
+    expect((await player(a)).state.inventory.fiber).toBe(5)
+    expect((await player(b)).state.inventory.fiber).toBe(15)
+
+    await command(a, contribute(4))
+    const partial = await clanOf(b)
+    expect(partial).toMatchObject({ progress: 4, completed: 1, stageContributed: 0, contributed: 15 })
+    expect((await send(b, contribute(7))).statusCode).toBe(409) // only 6 are needed
+    expect((await command(b, contribute(6))).message).toContain('recognition')
+    const second = await clanOf(a)
+    expect(second).toMatchObject({ goal: { id: 'capture-cache', itemId: 'capture-kit', target: 10 }, progress: 0, completed: 2, bonus: true, stageContributed: 0, contributed: 29 })
+    expect(second.history.map((entry) => [entry.itemId, entry.stage, entry.quantity])).toEqual([['trail-stew', 1, 4], ['fiber', 0, 25]])
+    expect((await player(a)).state.inventory['trail-stew']).toBe(26)
+    expect((await player(b)).state.inventory['trail-stew']).toBe(24)
+    const { rows: [clan] } = await pool.query('SELECT stage, progress, contributions FROM clans')
+    expect(clan).toEqual({ stage: 2, progress: 0, contributions: 50 })
+  })
+
+  it('keeps partial progress across a restart and a member leaving', async () => {
+    const a = await register('alpha', true)
+    const b = await register('beta', true)
+    await command(a, { type: 'clan.create', name: 'Steady Hands' })
+    await command(b, { type: 'clan.join', name: 'steady hands' })
+    await command(a, contribute(12))
+    await command(b, contribute(8))
+    await command(b, { type: 'clan.leave' })
+    await app.close()
+    app = await buildApp({ pool, clock: () => now, allowedOrigin: origin })
+    expect(await clanOf(a)).toMatchObject({ progress: 20, completed: 0, bonus: false, contributed: 12, stageContributed: 12 })
+    expect((await world(b)).clan).toBeNull()
+    await command(b, { type: 'clan.join', name: 'steady hands' })
+    expect(await clanOf(b)).toMatchObject({ progress: 20, contributed: 8, stageContributed: 8 })
+    await command(b, contribute(20))
+    expect(await clanOf(a)).toMatchObject({ completed: 1, progress: 0, bonus: true })
+  })
+
+  it('never exceeds the target under concurrent final donations, completing once and consuming only accepted items', async () => {
+    const a = await register('alpha', true)
+    const b = await register('beta', true)
+    for (const name of ['alpha', 'beta']) {
+      await setItem(name, 'trail-stew', 0) // donations after completion find nothing to take
+      await setItem(name, 'capture-kit', 0)
+    }
+    await setItem('alpha', 'fiber', 40)
+    await setItem('beta', 'fiber', 40)
+    await command(a, { type: 'clan.create', name: 'Rush Hour' })
+    await command(b, { type: 'clan.join', name: 'rush hour' })
+    await command(a, contribute(25))
+    const responses = await Promise.all(Array.from({ length: 20 }, (_, index) => send(index % 2 ? a : b, contribute(1))))
+    const accepted = responses.filter((response) => response.statusCode === 200).length
+    expect(responses.every((response) => [200, 409].includes(response.statusCode))).toBe(true)
+    expect(accepted).toBe(15)
+    const { rows: [clan] } = await pool.query('SELECT stage, progress, contributions FROM clans')
+    expect(clan).toEqual({ stage: 1, progress: 0, contributions: 40 })
+    const { rows: [stage0] } = await pool.query('SELECT sum(quantity)::integer AS total, count(*)::integer AS rows FROM clan_contributions WHERE stage = 0')
+    expect(stage0).toEqual({ total: 40, rows: 16 })
+    const fiber = (await player(a)).state.inventory.fiber + (await player(b)).state.inventory.fiber
+    expect(fiber).toBe(80 - 40)
+  })
+
+  it('applies a retried command id once and returns the same receipt', async () => {
+    const a = await register('alpha', true)
+    await command(a, { type: 'clan.create', name: 'Solo Retry' })
+    const id = randomUUID()
+    const first = await command(a, contribute(9), id)
+    expect(await command(a, contribute(9), id)).toEqual(first)
+    expect(first.state.inventory.fiber).toBe(21)
+    expect(await clanOf(a)).toMatchObject({ progress: 9, contributed: 9 })
+    const { rows: [rows] } = await pool.query('SELECT count(*)::integer AS total FROM clan_contributions')
+    expect(rows.total).toBe(1)
+  })
+
+  it('lets a solo clan advance through the cycle with obtainable items, keeping the tax benefit at 3 percent', async () => {
+    const a = await register('alpha', true)
+    const b = await register('beta', true)
+    await setItem('alpha', 'fiber', 40)
+    await command(a, { type: 'clan.create', name: 'One Tender' })
+    await command(a, contribute(40))
+    await command(a, contribute(10))
+    expect(await clanOf(a)).toMatchObject({ completed: 2, bonus: true, goal: { id: 'capture-cache' } })
+    await command(a, contribute(10))
+    expect(await clanOf(a)).toMatchObject({ completed: 3, bonus: true, progress: 0, goal: { id: 'bramble-bundle', target: 40 } })
+
+    await command(a, { type: 'market.list', asset: { kind: 'item', itemId: 'scrap' }, quantity: 10, unitPrice: 90 })
+    const before = (await player(a)).state.coins
+    const [listing] = (await world(b)).listings
+    await command(b, { type: 'market.fill', listingId: listing.id, quantity: 10 })
+    expect((await player(a)).state.coins - before).toBe(900 - 27) // still 3 %, not stacked further
   })
 })

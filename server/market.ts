@@ -3,6 +3,7 @@ import type { PoolClient } from 'pg'
 import { ITEM_DEFINITIONS } from '../src/data/index.ts'
 import { isBudCommitted, canReceiveItems, canReceiveGear, budSlotsUsed, MAX_BUDS, MAX_COINS } from '../src/game/index.ts'
 import type { Bud, GameState, Gear } from '../src/game/types.ts'
+import { TAX_BENEFIT_STAGE } from '../src/game/clan-goals.ts'
 import { fillTax } from '../src/game/market-rules.ts'
 import { lockRawPlayer, reconcilePlayer, savePlayer } from './db.ts'
 import { requireRule } from './errors.ts'
@@ -185,7 +186,7 @@ export async function marketCommand(
   const sellerId = buying ? listing.owner_id : playerId
   const { rows: [discount] } = await db.query(
     `SELECT 1 FROM clan_members cm JOIN clans c ON c.id = cm.clan_id
-      WHERE cm.account_id = $1 AND c.contributions = 40`, [sellerId],
+      WHERE cm.account_id = $1 AND c.stage >= $2`, [sellerId, TAX_BENEFIT_STAGE],
   )
   const gross = command.quantity * listing.unit_price
   const tax = fillTax(gross, !!discount)
