@@ -367,6 +367,12 @@ describe('combined multiplayer candidate journey', () => {
     mark('phase4')
     // ---- Phase 5: ranked unlock, publish, availability, a match against the other account's defense ----
     now += 5 * SECOND
+    // Ranked pairs accounts of equal progression (zones unlocked). The policy paces each account differently, so keep playing
+    // both with ordinary check-ins until they match (bounded; a mismatch that never closes fails the availability check below).
+    for (let extra = 0; extra < 60 && (await a.state()).unlockedZones.length !== (await b.state()).unlockedZones.length; extra += 1) {
+      now += CHECK_IN_MS
+      for (const player of [a, b]) await player.play(false)
+    }
     for (const player of [a, b]) {
       const view = await prepare(player)
       expect(view.stats.catches).toBeGreaterThan(0)
