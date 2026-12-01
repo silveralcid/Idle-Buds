@@ -242,3 +242,54 @@ Hybrid and Bud-led own identical assets, so that matchup isolates the stance cho
 4. Check targets 5 and 6.
 
 If neither candidate passes, C0 stays, stance is not implemented, and #45 stays open with the results.
+| *s* | Aura | T1 | T2 | T3 | Failed targets (T1; T2; T3) |
+| --- | --- | --- | --- | --- | --- |
+| 0.7 | 0 | 0.66 / 0.44 / 0.27 | 0.40 / 0.05 / 0.04 | 0.00 / 0.00 / 0.29 | 1; 1,2; 1 |
+| 0.8 | 0 | 0.89 / 0.44 / 0.12 | 0.90 / 0.05 / 0.03 | 0.01 / 0.00 / 0.29 | 1; 1,2; 1 |
+| 1 | 0 | 1.00 / 0.64 / 0.01 | 1.00 / 0.12 / 0.00 | 0.03 / 0.00 / 0.11 | 1; 1,2; 1,2 |
+| 0.7 | 0.05 | 0.66 / 0.44 / 0.27 | 0.40 / 0.05 / 0.04 | 0.00 / 0.00 / 0.29 | 1; 1,2; 1 |
+| 0.8 | 0.05 | 0.89 / 0.44 / 0.12 | 0.90 / 0.05 / 0.03 | 0.01 / 0.00 / 0.29 | 1; 1,2; 1 |
+| 1 | 0.05 | 1.00 / 0.64 / 0.01 | 1.00 / 0.12 / 0.00 | 0.03 / 0.00 / 0.11 | 1; 1,2; 1,2 |
+| 0.7 | 0.1 | 0.66 / 0.44 / 0.27 | 0.02 / 0.05 / 0.85 | 0.00 / 0.00 / 0.29 | 1; 1,2; 1 |
+| 0.8 | 0.1 | 0.89 / 0.44 / 0.12 | 0.12 / 0.05 / 0.59 | 0.01 / 0.00 / 0.29 | 1; 1; 1 |
+| 1 | 0.1 | 1.00 / 0.64 / 0.01 | 0.46 / 0.12 / 0.19 | 0.03 / 0.00 / 0.11 | 1; 2; 1,2 |
+| 0.5 | 0.15 | 0.10 / 0.14 / 0.50 | 0.00 / 0.01 / 1.00 | 0.00 / 0.00 / 0.50 | 1; 1,2; 1 |
+| 0.6 | 0.15 | 0.32 / 0.14 / 0.45 | 0.00 / 0.05 / 0.99 | 0.00 / 0.00 / 0.39 | 1; 1,2; 1 |
+| 0.65 | 0.15 | 0.36 / 0.14 / 0.27 | 0.00 / 0.05 / 0.96 | 0.00 / 0.00 / 0.39 | 1; 1,2; 1 |
+| 0.7 | 0.15 | 0.36 / 0.44 / 0.27 | 0.00 / 0.05 / 0.93 | 0.00 / 0.00 / 0.29 | —; 1,2; 1 |
+| 0.75 | 0.15 | 0.50 / 0.14 / 0.27 | 0.02 / 0.05 / 0.83 | 0.01 / 0.00 / 0.29 | —; 1,2; 1 |
+| 0.8 | 0.15 | 0.64 / 0.44 / 0.17 | 0.12 / 0.05 / 0.59 | 0.01 / 0.00 / 0.29 | 1; 1; 1 |
+| 0.9 | 0.15 | 0.85 / 0.55 / 0.06 | 0.12 / 0.05 / 0.59 | 0.01 / 0.00 / 0.29 | 1; 1; 1 |
+| 1 | 0.15 | 1.00 / 0.64 / 0.02 | 0.46 / 0.12 / 0.19 | 0.03 / 0.00 / 0.11 | 1; 2; 1,2 |
+| 0.5 | 0.25 | 0.10 / 0.14 / 0.50 | 0.00 / 0.01 / 1.00 | 0.00 / 0.00 / 1.00 | 1; 1,2; 1,2,4 |
+| 0.6 | 0.25 | 0.19 / 0.14 / 0.45 | 0.00 / 0.05 / 0.99 | 0.00 / 0.00 / 1.00 | 1; 1,2; 1,2,4 |
+| 0.65 | 0.25 | 0.32 / 0.14 / 0.29 | 0.00 / 0.05 / 0.96 | 0.00 / 0.00 / 1.00 | 1; 1,2; 1,2,4 |
+| 0.7 | 0.25 | 0.36 / 0.44 / 0.27 | 0.00 / 0.05 / 0.96 | 0.00 / 0.00 / 1.00 | —; 1,2; 1,2,4 |
+| 0.75 | 0.25 | 0.36 / 0.14 / 0.27 | 0.00 / 0.05 / 0.91 | 0.01 / 0.00 / 0.99 | 1; 1,2; 1,2,4 |
+| 0.8 | 0.25 | 0.64 / 0.44 / 0.18 | 0.12 / 0.05 / 0.59 | 0.01 / 0.00 / 0.99 | 1; 1; 1,2,4 |
+| 0.9 | 0.25 | 0.69 / 0.55 / 0.10 | 0.12 / 0.05 / 0.59 | 0.01 / 0.00 / 0.99 | 1; 1; 1,2,4 |
+| 1 | 0.25 | 1.00 / 0.64 / 0.04 | 0.31 / 0.12 / 0.29 | 0.03 / 0.00 / 0.97 | 1; 1; 1,2,4 |
+
+Target 4 failed only with aura 0.25 at T3. That run used 2,000 mirror seeds, so its standard error was about 2.2 pp.
+
+**Reading:**
+- **Tender-led loses at T3 under every configuration** (â‰¤ 0.03 against both other styles). Its four Buds lose to five. Champion strength cannot change that, because Hybrid also fights in Champion stance with five Buds. Lowering the Command aura cannot change it either: floor(19 Ã— aura) is at most 2 for aura â‰¤ 0.15.
+- **The stance itself is a real choice.** Between Bud-led and Hybrid, which own identical assets, the better stance depends on the tier. At *s* 0.8 with aura 0.15, Champion wins 83 % at T1 and 71 % at T3, and Command wins 59 % at T2. No single stance dominates there.
+- **Targets 1 and 2 cannot both pass** at T2 and T3 with the M3 templates, because the fifth Bud decides those matchups.
+
+## Decision (M3)
+
+No (*s*, aura) pair met targets 1â€“4 at every tier on dev seeds. So no candidate was declared, and baseline and holdout were not run.
+
+**C0 stays.** The stance is not implemented. The harness and the stance hook are kept on the unmerged branch `c05/tender-stance` (`6a3cf1a`), so no player-unreachable rule code enters `main`.
+
+**What C05 has now shown with three methods:**
+- At equal acquisition budget in this ruleset, gear is cheap and soon capped.
+- The number of Buds decides fights from T2 onward.
+- Any "Tender-led" style that spends budget away from Buds is a smaller team.
+- The issue's acceptance, "each of Tender-led, Bud-led and hybrid wins at least 40 % in some matchup at equal budget", therefore needs one of these:
+  - **Owner choice 1: make Bud count matter less.** For example, a per-team limit on total Bud level, or diminishing returns per additional Bud. Either is a change to the owner-approved five-slot formation baseline.
+  - **Owner choice 2: a real Tender budget sink.** This means more gear progression than the existing tiers allow, and the release envelope forbids extra tiers.
+  - **Owner choice 3: redefine the target.** Make it "Tender-focused and Bud-focused stances over the same owned assets", as in the Bible's two directions. The Champion-stance data above would be the starting point. It would need new targets declared before measuring.
+
+  Each of these is outside what C05 was authorized to decide. #45 stays open, recorded as needing an owner decision. Per the release specification, that question does not block independent work.
