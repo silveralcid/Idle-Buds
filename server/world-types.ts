@@ -1,3 +1,4 @@
+import type { RankedAvailability } from '../src/game/ranked.ts'
 import type { BattleResult, Bud, Gear } from '../src/game/types.ts'
 
 export type MarketAsset = { kind: 'item'; itemId: string } | { kind: 'bud' | 'gear'; instanceId: string }
@@ -62,7 +63,11 @@ export interface WorldView {
   } | null
   ranked: {
     rating: number
+    /** Published under the current battle rules. */
     published: boolean
+    defense: { published: boolean; stale: boolean; publishedAt?: number; strength?: number; progression?: number }
+    /** Null until ranked is unlocked and the formation has a Bud. */
+    availability: RankedAvailability | null
     prestige: string | null
     leaders: { username: string; rating: number; prestige: string | null }[]
     history: { id: string; opponent: string; isAttacker: boolean; playedAt: number; ratingChange: number; result: BattleResult }[]

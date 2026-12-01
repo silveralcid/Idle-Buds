@@ -5,12 +5,12 @@ import { Pool } from 'pg'
 import { buildApp } from '../server/app.ts'
 import { fillTax, MARKET_TAX, STORE } from '../server/market.ts'
 import type { MarketListing, WorldCommand, WorldView } from '../server/world-types.ts'
-import { FOOD_DURATION, ITEM_DEFINITIONS, RECIPES } from '../src/data/catalog.ts'
+import { FOOD_DURATION, ITEM_DEFINITIONS, RECIPES, SPECIES } from '../src/data/catalog.ts'
 import { BREEDING_MS } from '../src/game/breeding.ts'
 import { RULES_VERSION } from '../src/game/index.ts'
 import type { AdvanceSummary, GameCommand, PlayerView } from '../src/game/types.ts'
 import { assertTestDatabase } from './database-guard.ts'
-import { FIXTURE_PASSWORD, progressedFixture } from './fixtures.ts'
+import { FIXTURE_PASSWORD, preparedFixture, progressedFixture } from './fixtures.ts'
 
 // empty/low/active are the scripted market-flow cohorts; specialize/self are the scripted crafting arms.
 const COHORTS = ['empty', 'low', 'active', 'specialize', 'self'] as const
@@ -487,6 +487,101 @@ async function runCohort(pool: Pool, cohort: Cohort) {
   }
 }
 
+const RANKED_ACCOUNTS = 30
+const RANKED_ROUNDS = 6
+const RANKED_LEVELS = [1, 5, 10, 15, 20, 25, 30, 40]
+// Assumed spread of portal progression (1-3 zones) and gear tiers (none, then three bonus steps). A modeling choice, not data.
+const RANKED_ZONES = [3, 3, 2, 1, 3, 2, 3, 1, 3, 2]
+const RANKED_GEAR = [[0, 0], [2, 3], [5, 6], [9, 10]]
+const ALL_ZONES = ['earth', 'glassreach', 'hollowtide'] as const
+
+/** About thirty legal accounts with varied lineups all publish and fight. Reports pool coverage and spread, not fairness. */
+async function runRankedCohort(pool: Pool) {
+  await pool.query('TRUNCATE accounts, clans, store_stock CASCADE')
+  let now = START
+  const app = await buildApp({ pool, allowedOrigin: ORIGIN, clock: () => now, requestLimit: 1_000_000 })
+  try {
+    const speciesIds = Object.keys(SPECIES).sort()
+    const accounts: { name: string; cookie: string }[] = []
+    for (let index = 0; index < RANKED_ACCOUNTS; index += 1) {
+      const name = `ranked_${String(index).padStart(2, '0')}`
+      const response = await app.inject({
+        method: 'POST', url: '/api/register', headers: { origin: ORIGIN, 'content-type': 'application/json' },
+        // Registration is rate limited per client address; each synthetic account registers from its own.
+        remoteAddress: `127.0.0.${index + 2}`, payload: { username: name, password: FIXTURE_PASSWORD },
+      })
+      assert.equal(response.statusCode, 200, response.body)
+      const entry = response.headers['set-cookie']
+      const cookie = (Array.isArray(entry) ? entry[0] : entry)?.split(';')[0]
+      assert.ok(cookie)
+      const species = Array.from({ length: index % 5 + 1 }, (_, slot) => speciesIds[(index * 7 + slot * 3) % speciesIds.length])
+      const state = preparedFixture(name, now, species, RANKED_LEVELS[(index * 3) % RANKED_LEVELS.length])
+      state.unlockedZones = ALL_ZONES.slice(0, RANKED_ZONES[index % RANKED_ZONES.length])
+      const [weapon, armor] = RANKED_GEAR[(index >> 1) % RANKED_GEAR.length]
+      if (weapon === 0) { state.equipment = []; state.loadout = {} } else { state.equipment[0].bonus = weapon; state.equipment[1].bonus = armor }
+      await pool.query('UPDATE players p SET state = $2 FROM accounts a WHERE p.account_id = a.id AND a.username = $1', [name, state])
+      accounts.push({ name, cookie })
+    }
+    const send = async (cookie: string, type: 'pvp.publish' | 'pvp.match') => {
+      const response = await app.inject({
+        method: 'POST', url: '/api/command', headers: { origin: ORIGIN, cookie, 'content-type': 'application/json' },
+        payload: { id: randomUUID(), command: { type } },
+      })
+      assert.ok(response.statusCode < 500, response.body)
+      return response
+    }
+    const world = async (cookie: string) => (await app.inject({ method: 'GET', url: '/api/world', headers: { cookie } })).json<WorldView>()
+    for (const { cookie } of accounts) assert.equal((await send(cookie, 'pvp.publish')).statusCode, 200)
+
+    const { rows: defenses } = await pool.query<{ username: string; strength: number; progression: number }>(
+      'SELECT a.username, d.strength, d.progression FROM pvp_defenses d JOIN accounts a ON a.id = d.account_id',
+    )
+    const range = (values: number[]) => ({ min: Math.min(...values), max: Math.max(...values) })
+    const excluded = { progression: 0, strength: 0, rating: 0, blocked: 0, recent: 0 }
+    let withOpponent = 0
+    for (const { cookie } of accounts) {
+      const { availability } = (await world(cookie)).ranked
+      assert.ok(availability)
+      if (availability.eligible > 0) withOpponent += 1
+      for (const key of Object.keys(excluded) as (keyof typeof excluded)[]) excluded[key] += availability.excluded[key]
+    }
+    // What the opening coverage would be with a different strength band; the shipped band is not changed.
+    const coverageAt = (ratio: number) => defenses.filter((me) => defenses.some((other) => other !== me
+      && other.progression === me.progression && other.strength >= Math.ceil(me.strength * ratio) && other.strength <= Math.floor(me.strength / ratio))).length / defenses.length
+    const opening = {
+      coverage: withOpponent / accounts.length, withOpponent, accounts: accounts.length,
+      strength: range(defenses.map((row) => row.strength)), progression: range(defenses.map((row) => row.progression)),
+      excludedDefenseCounts: excluded,
+      strengthBandWhatIf: { current065: coverageAt(0.65), wider050: coverageAt(0.5) },
+    }
+
+    const outcomes: Record<string, number> = {}
+    let completed = 0
+    for (let round = 0; round < RANKED_ROUNDS; round += 1) {
+      for (const { cookie } of accounts) {
+        const response = await send(cookie, 'pvp.match')
+        const key = response.statusCode === 200 ? 'matched' : `${response.statusCode}: ${response.json<{ message: string }>().message.replace(/ \d+[ms]\.$/, '.')}`
+        outcomes[key] = (outcomes[key] ?? 0) + 1
+        if (response.statusCode === 200) completed += 1
+      }
+      now += 60_000
+    }
+    const { rows: ratings } = await pool.query<{ rating: number }>('SELECT rating FROM players')
+    const values = ratings.map((row) => row.rating)
+    const mean = values.reduce((sum, rating) => sum + rating, 0) / values.length
+    assert.equal(values.reduce((sum, rating) => sum + rating, 0), 1_000 * RANKED_ACCOUNTS, 'ranked rating is conserved')
+    const { rows: [counts] } = await pool.query<{ matches: number }>('SELECT count(*)::int AS matches FROM pvp_matches')
+    assert.equal(counts.matches, completed)
+    return {
+      opening, rounds: RANKED_ROUNDS, matchesCompleted: completed, outcomes,
+      rating: { ...range(values), mean, deviation: Math.sqrt(values.reduce((sum, rating) => sum + (rating - mean) ** 2, 0) / values.length) },
+      limitation: 'Thirty scripted accounts at one moment: pool coverage and refusal reasons only. No claim about live fairness, convergence or population behavior.',
+    }
+  } finally {
+    await app.close()
+  }
+}
+
 export async function runWorldExperiments(databaseUrl: string) {
   assertTestDatabase(databaseUrl)
   const pool = new Pool({ connectionString: databaseUrl })
@@ -499,6 +594,7 @@ export async function runWorldExperiments(databaseUrl: string) {
     assert.ok(['127.0.0.1', '::1'].includes(target.address))
     const results = []
     for (const cohort of COHORTS) results.push(await runCohort(pool, cohort))
+    const rankedCohort = await runRankedCohort(pool)
     const checkpoints = results.flatMap(({ cohort, days }) => days.filter(({ day }) => day === 7 || day === 30)
       .map(({ day, totalCredits, creditEscrow, itemEscrow, creditDelta, market, sourcesAndSinks }) => ({
         cohort, day, totalCredits, creditEscrow, itemEscrow, creditDelta, market, sourcesAndSinks,
@@ -522,7 +618,7 @@ export async function runWorldExperiments(databaseUrl: string) {
     await writeFile(OUTPUT, JSON.stringify({
       postgres: target.version, rulesVersion: RULES_VERSION, taxRounding: MARKET_TAX.rounding,
       runtimeMs: Math.round(performance.now() - startTime),
-      limitations, arms, checkpoints, cohorts: results,
+      limitations, arms, checkpoints, ranked: rankedCohort, cohorts: results,
     }, null, 2) + '\n')
     console.table(checkpoints.map(({ cohort, day, totalCredits, creditEscrow, creditDelta, market }) => ({
       cohort, day, totalCredits, creditEscrow, creditDelta, ...market,
@@ -531,6 +627,7 @@ export async function runWorldExperiments(databaseUrl: string) {
       arm, ...milestoneDays, listingsPosted, fills, maxTaxActual: maxEffectiveTax?.actual, maxTaxCeil: maxEffectiveTax?.ceil,
       maxTaxFloor: maxEffectiveTax?.floor, sinkShare: sinkShare.share,
     })))
+    console.log('Ranked cohort:', JSON.stringify(rankedCohort, null, 2))
     console.log(`Daily ledger, inventory, NPC stock and command evidence written to ${OUTPUT}`)
   } finally {
     await pool.end()
