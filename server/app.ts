@@ -14,6 +14,7 @@ import {
 import { decodeCommand, isWorldCommand, object } from './commands.ts'
 import { lockRawPlayer, reconcilePlayer, savePlayer, transaction } from './db.ts'
 import { ApiError, requireRule } from './errors.ts'
+import { decodeFeedback, storeFeedback } from './feedback.ts'
 import { isPrivateIPv4, LOOPBACK } from './lan.ts'
 import { registerAccountRoutes } from './account.ts'
 import { applyWorldCommand, lockWorld, worldView } from './world.ts'
@@ -226,6 +227,12 @@ export async function buildApp(options: AppOptions) {
       return { fingerprint, status_code: statusCode, response }
     })
     return reply.code(result.status_code).send(result.response)
+  })
+
+  app.post('/api/feedback', { ...writeLimit, bodyLimit: 32_768 }, async (request, reply) => {
+    const input = decodeFeedback(request.body)
+    const id = await transaction(pool, async (db) => storeFeedback(db, await sessionAccount(db, request), input))
+    return reply.code(201).send({ id, message: 'Thanks. Your report was saved.' })
   })
 
   if (distRoot) await app.register(staticFiles, { root: distRoot, index: ['index.html'] })

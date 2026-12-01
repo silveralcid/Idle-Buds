@@ -237,10 +237,21 @@ describe('account deletion', () => {
     )
     const { rows: [before] } = await pool.query(`SELECT count(*)::int AS n FROM pvp_matches WHERE result::text LIKE '%zephyrine%'`)
     expect(before.n).toBe(1)
+    const context = {
+      build: 'test', rulesVersion: 1, saveVersion: 1, screen: 'overview', viewport: { width: 1, height: 1 }, gameTime: 0,
+      includesActivity: true, commands: [], errors: ['Friend request sent to zephyrine.'],
+    }
+    await pool.query(
+      `INSERT INTO feedback (account_id, username, kind, category, message, context)
+        SELECT id, username, 'bug', 'other', 'The market is slow.', $1 FROM accounts WHERE username = 'zephyrine'`, [context],
+    )
     const cookie = sessionFrom(await post('login', { username: 'zephyrine', password: FIXTURE_PASSWORD }))
     const deleted = await post('account/delete', { currentPassword: FIXTURE_PASSWORD, confirmation: DELETE_PHRASE }, cookie)
     expect(deleted.statusCode, deleted.body).toBe(200)
     expect((await post('register', { username: 'zephyrine', password: FIXTURE_PASSWORD })).statusCode).toBe(200)
+    const { rows: [report] } = await pool.query('SELECT username, message, context FROM feedback')
+    expect(report).toMatchObject({ username: DELETED_TENDER, message: 'The market is slow.' })
+    expect(JSON.stringify(report)).not.toContain('zephyrine')
     const stored = JSON.stringify([
       (await pool.query('SELECT * FROM pvp_matches')).rows,
       (await pool.query('SELECT * FROM market_listings')).rows,

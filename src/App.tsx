@@ -11,7 +11,9 @@ import type { ChatMode } from './ui/community.tsx'
 import { useController } from './ui/controller.ts'
 import { MarketPanel } from './ui/market.tsx'
 import { InventoryPanel, OutpostHero, OverviewGuidance, ReturnSummary } from './ui/outpost.tsx'
+import { StatisticsPanel } from './ui/statistics.tsx'
 import { usePreferences } from './ui/preferences.ts'
+import { CrashBoundary, FeedbackDialog } from './ui/feedback.tsx'
 import { ActiveWork, AuthScreen, GameMenu, Mark, Navigation, Settings, WorkGlance } from './ui/shell.tsx'
 import type { GamePanelProps } from './ui/shared.tsx'
 import { number, readDestination, readFocus } from './ui/view-model.ts'
@@ -26,6 +28,10 @@ function Notices({ game }: { game: Game }) {
 }
 
 export default function App() {
+  return <CrashBoundary><AppContent /></CrashBoundary>
+}
+
+function AppContent() {
   const game = useGame()
   if (!game.state) return <AuthScreen busy={game.busy} ready={game.ready} notice={<Notices game={game} />} authenticate={game.authenticate} />
   return <GameView key={game.state.name} state={game.state} game={game} />
@@ -35,7 +41,7 @@ function GameView({ state, game }: { state: PlayerView; game: Game }) {
   const [destination, setDestination] = useState(readDestination)
   const [focus, setFocus] = useState(readFocus)
   const [tick, setTick] = useState(() => performance.now())
-  const [menu, setMenu] = useState<'menu' | 'settings' | 'activity' | null>(null)
+  const [menu, setMenu] = useState<'menu' | 'settings' | 'activity' | 'bug' | 'feedback' | null>(null)
   const [chatMode, setChatMode] = useState<ChatMode>('closed')
   const [mobileOpen, setMobileOpen] = useState(false)
   const [editingNav, setEditingNav] = useState(false)
@@ -83,6 +89,7 @@ function GameView({ state, game }: { state: PlayerView; game: Game }) {
     case 'inventory': panel = <InventoryPanel key={focus ?? ''} {...props} focus={focus} world={game.world} />; break
     case 'market': panel = game.world && <MarketPanel world={game.world} {...worldProps} />; break
     case 'community': panel = game.world && <CommunityPanel world={game.world} openChat={() => setChatMode('expanded')} {...worldProps} />; break
+    case 'statistics': panel = <StatisticsPanel state={state} />; break
     case 'ranked': panel = game.world && <RankedPanel world={game.world} {...worldProps} />; break
     default: panel = PRODUCTION_SKILLS.includes(destination as ProductionSkill)
       ? <ProductionPanel key={`${destination}/${focus ?? ''}`} focus={focus} skill={destination as ProductionSkill} {...props} /> : null
@@ -116,7 +123,8 @@ function GameView({ state, game }: { state: PlayerView; game: Game }) {
     <ChatDock mode={chatMode} setMode={setChatMode} world={game.world} {...worldProps} />
     {controller.connected && createPortal(<output className={`controller-hint ${controller.selection ? 'controller-choice' : ''}`}>{controller.selection ? <><small>{controller.selection.label} · {controller.selection.position}/{controller.selection.total}</small><strong>{controller.selection.text}</strong><small>D-pad Preview · A Confirm · B Cancel</small></> : 'A Select · B Back · Start Menu'}</output>, [...document.querySelectorAll('dialog[open]')].at(-1) ?? document.body)}
     {menu === 'activity' && <ActiveWork {...props} close={() => setMenu(null)} />}
-    {menu === 'menu' && <GameMenu state={state} connected={game.connected} busy={game.busy} close={() => setMenu(null)} settings={() => setMenu('settings')} logOut={game.logOut} guide={preferences.guide} toggleGuide={() => { update({ guide: !preferences.guide }); setMenu(null) }} />}
+    {menu === 'menu' && <GameMenu state={state} connected={game.connected} busy={game.busy} close={() => setMenu(null)} settings={() => setMenu('settings')} logOut={game.logOut} report={setMenu} guide={preferences.guide} toggleGuide={() => { update({ guide: !preferences.guide }); setMenu(null) }} />}
+    {(menu === 'bug' || menu === 'feedback') && <FeedbackDialog kind={menu} close={() => setMenu(null)} />}
     {menu === 'settings' && <Settings endSession={game.endSession} preferences={preferences} update={update} stored={stored} controller={controller.connected} close={() => setMenu('menu')} arrange={() => { update({ collapsed: false }); setEditingNav(true); setMobileOpen(true); setMenu(null) }} />}
   </>
 }

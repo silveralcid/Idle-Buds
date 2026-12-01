@@ -159,6 +159,15 @@ async function anonymize(db: PoolClient, id: string, names: string[]) {
     await db.query('UPDATE pvp_matches SET attacker_team = $2, defender_team = $3, result = $4 WHERE id = $1',
       [match.id, match.attacker_team, match.defender_team, match.result])
   }
+  // Feedback keeps its text for the owner; only the identity is removed. Captured client errors may echo a name.
+  await db.query('UPDATE feedback SET username = $2 WHERE account_id = $1', [id, DELETED_NAME])
+  const { rows: reports } = await db.query<{ id: string; context: { errors?: string[] } }>(
+    "SELECT id, context FROM feedback WHERE account_id = $1 AND jsonb_array_length(context->'errors') > 0", [id],
+  )
+  for (const report of reports) {
+    report.context.errors = (report.context.errors ?? []).map((entry) => replaceName(entry, names))
+    await db.query('UPDATE feedback SET context = $2 WHERE id = $1', [report.id, report.context])
+  }
   for (const name of names) {
     const maker = `%"maker": "${name}"%`
     const { rows: saves } = await db.query<{ account_id: string; state: unknown }>(
