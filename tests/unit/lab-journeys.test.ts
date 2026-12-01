@@ -340,6 +340,30 @@ describe('journey policy v4', () => {
     }
   })
 
+
+  it('does not train Crafting by grinding kits past a few levels: the Tender battles instead (holdout seed 1 shape)', () => {
+    for (let index = 0; index < 200; index += 1) {
+      const state = createPlayer('Lab Tender', 0, `grind-${index}`)
+      addBud(state, 'spriglet', { ivs, sex: 'Female', trait: 'Keen' })
+      if (chooseDiscipline(publicState(state)) !== 'Resonance') continue
+      // One Bud already working, a Resonance account with Crafting 4: its Portal Tuner needs Crafting 8, the second rig 14.
+      state.stats.catches = 1
+      state.stats.wins = 5
+      state.upgrades.worker = 1
+      state.coins = 80
+      state.xp.Crafting = 300
+      expect(levelForXp(state.xp.Crafting)).toBeLessThan(8)
+      expect(levelForXp(state.xp.Crafting)).toBeGreaterThan(3)
+      state.inventory = { 'portal-dust': 10, fiber: 20, scrap: 12, 'capture-kit': 4, 'portal-compound': 4 }
+      state.equipment.push({ id: 'gear-armor', definitionId: 'fiber-vest', slot: 'armor', bonus: 3 })
+      state.loadout.armor = 'gear-armor'
+      state.activities['bud-working'] = { ...applyCommand(state, { type: 'startActivity', order: { kind: 'gather', nodeId: 'earth-fiber' } }, 0).state.activities.tender, workerId: 'bud-working' }
+      const order = starts(journeyActions(publicState(state)).commands).find(command => command.workerId === undefined)?.order
+      expect(order).toEqual({ kind: 'battle', zoneId: 'earth' })
+      return
+    }
+    throw new Error('No Resonance seed found.')
+  })
   it('assigns an idle Fishing Bud to Fishing and trains Fishing for a Fishing-gated input', () => {
     const state = createPlayer('Lab Tender', 0, seed)
     addBud(state, 'mirrorgill', { ivs, sex: 'Female', trait: 'Keen' })

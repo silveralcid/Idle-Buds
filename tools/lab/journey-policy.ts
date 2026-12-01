@@ -16,6 +16,8 @@ export interface JourneyOptions { departing?: boolean }
 
 const ZONE_ORDER: readonly ZoneId[] = ['earth', 'glassreach', 'hollowtide']
 const WORKER_SKILLS: readonly ProductionSkill[] = ['Mining', 'Crafting', 'Woodcutting', 'Farming', 'Synthesis', 'Fishing']
+/** The highest level the Tender will raise by crafting kits for training. Gathering skills train at their nodes and are not limited. */
+const MAX_CRAFT_TRAINING_LEVEL = 3
 export const DISCIPLINES = ['Melee', 'Ranged', 'Resonance'] as const
 export type Discipline = typeof DISCIPLINES[number]
 
@@ -83,10 +85,13 @@ export function journeyActions(view: PlayerView, _memory: JourneyMemory = {}, op
   const filterChanged = JSON.stringify(filters) !== JSON.stringify(view.captureFilters)
 
   // 2. Resolve the next Tender order for an item: gather, craft, battle for Portal Dust, or train a gated skill.
-  function train(skill: Skill, depth: number): Step {
+  function train(skill: Skill, depth: number, required: number): Step {
     const nodes = Object.entries(NODES).filter(([, node]) => node.skill === skill && view.unlockedZones.includes(node.zoneId) && level(skill) >= node.level)
       .sort((a, b) => b[1].level - a[1].level)
     if (nodes.length) return { kind: 'gather', nodeId: nodes[0][0], count: 6 }
+    // Training by crafting kits is slow, and each batch hands the Tender straight back to training. Past a few levels it would
+    // starve the patrol of battles for hours, so higher requirements wait until the level comes from ordinary play.
+    if (required > MAX_CRAFT_TRAINING_LEVEL) return null
     const base = Object.values(RECIPES).find(recipe => recipe.skill === skill && recipe.level === 1 && 'itemId' in recipe.output)
     return base && 'itemId' in base.output ? obtain(base.output.itemId, have(base.output.itemId) + 3, depth + 1) : null
   }
@@ -96,7 +101,7 @@ export function journeyActions(view: PlayerView, _memory: JourneyMemory = {}, op
       const step = obtain(item, quantity * times, depth + 1)
       if (step !== 'done') return step
     }
-    if (level(recipe.skill) < recipe.level) return train(recipe.skill, depth + 1)
+    if (level(recipe.skill) < recipe.level) return train(recipe.skill, depth + 1, recipe.level)
     return { kind: 'craft', recipeId, count: times }
   }
   function obtain(item: string, quantity: number, depth = 0): Step {
@@ -108,7 +113,7 @@ export function journeyActions(view: PlayerView, _memory: JourneyMemory = {}, op
     const nodes = Object.entries(NODES).filter(([, node]) => node.itemId === item && view.unlockedZones.includes(node.zoneId))
     const ready = nodes.filter(([, node]) => level(node.skill) >= node.level).sort((a, b) => a[1].durationMs - b[1].durationMs)
     if (ready.length) return { kind: 'gather', nodeId: ready[0][0], count: Math.min(missing, 40) }
-    return nodes.length ? train(nodes[0][1].skill, depth + 1) : null
+    return nodes.length ? train(nodes[0][1].skill, depth + 1, nodes[0][1].level) : null
   }
 
   // 3b. Bud work (after breeding): one Bud per production skill within worker capacity, matched to aptitude.
@@ -222,7 +227,7 @@ export function journeyActions(view: PlayerView, _memory: JourneyMemory = {}, op
       const step = obtain(item, quantity)
       if (step !== 'done') return step
     }
-    return level(definition.skill) < need.level ? train(definition.skill, 1) : 'done'
+    return level(definition.skill) < need.level ? train(definition.skill, 1, need.level) : 'done'
   }
   // Gear: the best rung of the discipline's ladder that is craftable and wearable now, if it beats everything owned.
   // The first rung may be reached by training; later rungs wait until Crafting, discovery and combat level are all met.
