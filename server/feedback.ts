@@ -1,7 +1,7 @@
 import type { Pool, PoolClient } from 'pg'
 import { object } from './commands.ts'
 import { requireRule } from './errors.ts'
-import { FEEDBACK_CATEGORIES, FEEDBACK_KINDS, FEEDBACK_LIMITS, isWellFormed } from './feedback-types.ts'
+import { FEEDBACK_CATEGORIES, FEEDBACK_KINDS, FEEDBACK_LIMITS, escapeControl, hasControl, isWellFormed } from './feedback-types.ts'
 import type { CommandResult, FeedbackContext, FeedbackInput, FeedbackKind } from './feedback-types.ts'
 
 const COMMAND_RESULTS: readonly string[] = ['accepted', 'rejected', 'unconfirmed']
@@ -13,7 +13,7 @@ function bad(condition: unknown, what: string): asserts condition { requireRule(
 const integer = (value: unknown, max: number): value is number => typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= max
 // Lone surrogates and NUL cannot be stored as PostgreSQL text or jsonb.
 const clean = (value: unknown, max: number): value is string => typeof value === 'string' && value.length <= max
-  && !value.includes('\0') && isWellFormed(value)
+  && !hasControl(value) && isWellFormed(value)
 
 export function decodeFeedback(body: unknown): FeedbackInput {
   const input = object(body, ['kind', 'category', 'message', 'context'])
@@ -112,5 +112,6 @@ export function renderFeedbackMarkdown(rows: FeedbackRow[], generatedAt: string)
     } else lines.push('- Recent activity was not attached.')
     lines.push('')
   }
-  return lines.join('\n')
+  // Every field, not only the free text, passes through the escape so a stored control character is always inert.
+  return escapeControl(lines.join('\n'))
 }

@@ -1,5 +1,5 @@
 import { RULES_VERSION, SAVE_VERSION } from '../game/limits.ts'
-import { FEEDBACK_LIMITS, toWellFormed } from '../../server/feedback-types.ts'
+import { FEEDBACK_LIMITS, stripControl, toWellFormed } from '../../server/feedback-types.ts'
 import type { CommandResult, FeedbackContext } from '../../server/feedback-types.ts'
 
 // Module-level recorder: errors can happen before or outside React, and the crash screen must still read them.
@@ -37,7 +37,7 @@ export function noteGameTime(lastAt: number) {
 
 function describe(value: unknown): string {
   const text = value instanceof Error ? `${value.name}: ${value.message}` : typeof value === 'string' ? value : 'Non-error value thrown'
-  return toWellFormed(text.replace(/\s+/g, ' ').trim().slice(0, FEEDBACK_LIMITS.errorLength))
+  return toWellFormed(stripControl(text).replace(/\s+/g, ' ').trim().slice(0, FEEDBACK_LIMITS.errorLength))
 }
 
 /** Duplicates are ignored; only the most recent few distinct errors are kept. */
@@ -58,13 +58,16 @@ export function currentScreen() {
   return browser().location.hash.replace(/[^\w#/.\-?=&:]/g, '').slice(0, 60)
 }
 
+// The server accepts 0 to 20,000; a huge or zoomed-out window must never block a report.
+const clampSize = (value: number) => Math.min(20_000, Math.max(0, Math.round(value) || 0))
+
 export function feedbackContext(includeActivity: boolean): FeedbackContext {
   return {
     build: typeof __BUILD_VERSION__ === 'string' ? __BUILD_VERSION__ : 'unknown',
     rulesVersion: RULES_VERSION,
     saveVersion: SAVE_VERSION,
     screen: currentScreen(),
-    viewport: { width: Math.round(browser().innerWidth), height: Math.round(browser().innerHeight) },
+    viewport: { width: clampSize(browser().innerWidth), height: clampSize(browser().innerHeight) },
     gameTime,
     includesActivity: includeActivity,
     commands: includeActivity ? commands : [],

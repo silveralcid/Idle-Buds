@@ -47,3 +47,12 @@ const LONE_SURROGATE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[
 /** Lone surrogates cannot be stored as PostgreSQL text or jsonb. */
 export const isWellFormed = (text: string) => toWellFormed(text) === text
 export const toWellFormed = (text: string) => text.replace(LONE_SURROGATE, '�')
+
+// Every control character except tab, newline and carriage return: NUL, C0, DEL and C1.
+// oxlint-disable-next-line no-control-regex
+const CONTROL_CHARACTERS = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F]/g
+
+export const hasControl = (text: string) => text.search(CONTROL_CHARACTERS) !== -1
+export const stripControl = (text: string) => text.replace(CONTROL_CHARACTERS, '')
+/** Visible escapes, so stored text can never act on a terminal or viewer. */
+export const escapeControl = (text: string) => text.replace(CONTROL_CHARACTERS, (char) => '\\u' + char.charCodeAt(0).toString(16).padStart(4, '0'))

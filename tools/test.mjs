@@ -29,8 +29,9 @@ try {
   if (only !== 'browser') await run(['node_modules/vitest/vitest.mjs', 'run', ...(only === 'integration' ? (filters.length ? filters.map((name) => `tests/integration/${name}`) : ['tests/integration']) : filters)])
   if (!only || only === 'browser') {
     await run(['node_modules/typescript/bin/tsc', '-b'])
-    await run(['node_modules/vite/bin/vite.js', 'build'], { NODE_ENV: 'production', VITE_IDLE_BUDS_TEST_HOOKS: '1' })
-    await run(['tests/e2e/playwright.mjs', 'test', ...filters])
+    // The flagged bundle goes to dist-test/ so a normal dist/ never contains the test hook.
+    await run(['node_modules/vite/bin/vite.js', 'build', '--outDir', 'dist-test', '--emptyOutDir'], { NODE_ENV: 'production', VITE_IDLE_BUDS_TEST_HOOKS: '1' })
+    await run(['tests/e2e/playwright.mjs', 'test', ...filters], { IDLE_BUDS_TEST_BUNDLE: '1' })
   }
 } catch (error) { console.error(error.message); process.exitCode = 1 }
 finally { await local?.stop() }

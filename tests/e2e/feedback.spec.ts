@@ -60,6 +60,14 @@ test('a render crash shows the recovery screen and reports only when the player 
   await expect(page.getByRole('button', { name: 'Reload' })).toBeVisible()
   expect(await reports(username)).toHaveLength(0)
 
+  // Reload clears the hash so a crash caused by one screen does not loop; the default screen opens.
+  await page.evaluate(() => { window.location.hash = '#inventory' })
+  await page.getByRole('button', { name: 'Reload' }).click()
+  await expect(page.getByRole('heading', { name: 'Your outpost', level: 1 })).toBeVisible()
+  expect(new URL(page.url()).hash).toBe('')
+  await page.evaluate(() => window.dispatchEvent(new Event('idle-buds-test-crash')))
+  await expect(page.getByRole('heading', { name: 'Something went wrong' })).toBeVisible()
+
   await page.getByRole('button', { name: 'Report this crash' }).click()
   const dialog = page.getByRole('dialog', { name: 'Report this crash' })
   await expect(dialog.getByRole('textbox')).toHaveValue(/crashed/)

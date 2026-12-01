@@ -44,6 +44,17 @@ describe('feedback capture', () => {
   })
 })
 
+describe('capture hardening', () => {
+  it('strips control characters from errors and clamps the viewport', () => {
+    vi.stubGlobal('window', { location: { hash: '' }, innerWidth: 90_000.7, innerHeight: -5 })
+    recordError(`bad${String.fromCharCode(0)}${String.fromCharCode(27)}[2J text`)
+    const context = feedbackContext(true)
+    expect(context.errors).toEqual(['bad[2J text'])
+    expect(context.viewport).toEqual({ width: 20_000, height: 0 })
+    expect(() => decodeFeedback({ kind: 'bug', category: 'other', message: 'x', context })).not.toThrow()
+  })
+})
+
 describe('decodeFeedback', () => {
   const base = () => {
     browser()

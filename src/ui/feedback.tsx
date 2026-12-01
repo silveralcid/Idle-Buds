@@ -82,7 +82,7 @@ function CrashScreen() {
       <h1>Something went wrong</h1>
       <p>Idle Buds hit a problem and stopped. Your progress is saved on the server, so reloading is safe.</p>
       <div className="row">
-        <button className="primary" onClick={() => window.location.reload()}>Reload</button>
+        <button className="primary" onClick={() => window.location.replace(window.location.pathname)}>Reload</button>
         <button onClick={() => setReporting(true)}>Report this crash</button>
       </div>
       <small>Nothing is sent unless you choose to report.</small>

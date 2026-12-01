@@ -1,8 +1,12 @@
+import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { Pool } from 'pg'
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { buildApp } from '../../server/app.ts'
 import { allFeedback } from '../../server/feedback.ts'
 import type { FeedbackContext } from '../../server/feedback-types.ts'
+import { exportFeedback } from '../../tools/feedback-export-core.ts'
 
 const testUrl = process.env.DATABASE_URL
 if (!testUrl || process.env.IDLE_BUDS_TEST_DATABASE !== '1') throw new Error('Run integration tests with npm run test:integration.')
@@ -69,6 +73,9 @@ describe('POST /api/feedback', () => {
 
   it.each([
     ['unknown kind', { kind: 'spam' }],
+    ['escape character in message', { message: `a${String.fromCharCode(27)}[2Jb` }],
+    ['C1 control in message', { message: `a${String.fromCharCode(0x9b)}b` }],
+    ['control character in an error', { context: { ...context, errors: [`bad${String.fromCharCode(7)}bell`] } }],
     ['category from another kind', { kind: 'feedback', category: 'gameplay' }],
     ['empty message', { message: '   ' }],
     ['message over 2000', { message: 'a'.repeat(2001) }],
@@ -108,9 +115,48 @@ describe('POST /api/feedback', () => {
     expect((await post('feedback', crash, cookie)).statusCode).toBe(201)
   })
 
+  it('accepts the largest allowed context without exceeding the table check', async () => {
+    const cookie = await register('maximal')
+    const escaped = ['"', String.fromCharCode(92), '\n', '\t'].join('').repeat(75)
+    const worst = {
+      ...context, errors: Array.from({ length: 5 }, () => escaped),
+      commands: Array.from({ length: 10 }, () => ({ type: 'x'.repeat(40), result: 'unconfirmed' })),
+      screen: '#'.repeat(60), build: 'b'.repeat(40), gameTime: Number.MAX_SAFE_INTEGER, viewport: { width: 20_000, height: 20_000 },
+    }
+    const response = await post('feedback', report({ message: 'x' + '\n'.repeat(1999), context: worst }), cookie)
+    expect(response.statusCode, response.body).toBe(201)
+  })
+
   it('rejects other origins and non-JSON like every other write', async () => {
     const cookie = await register('guarded')
     const hostile = await app.inject({ method: 'POST', url: '/api/feedback', payload: report() as Record<string, unknown>, headers: { origin: 'http://evil.example', 'content-type': 'application/json', cookie } })
     expect(hostile.statusCode).toBe(403)
+  })
+})
+
+describe('feedback export', () => {
+  it('writes markdown and json with every report and neutralizes control characters', async () => {
+    const cookie = await register('exporter')
+    const fence = '`'.repeat(3)
+    await post('feedback', report({ message: `Line one\nuses ${fence} fences` }), cookie)
+    await post('feedback', report({ kind: 'feedback', category: 'idea', message: 'second' }), cookie)
+    // Validation rejects control characters, so plant some directly to prove the export is safe on its own.
+    await pool.query("UPDATE feedback SET message = 'x' || chr(27) || '[2Jinjected' || chr(7) WHERE kind = 'feedback'")
+    const dir = await mkdtemp(join(tmpdir(), 'feedback-export-'))
+    try {
+      const { count, base } = await exportFeedback(pool, dir, new Date('2026-12-01T10:00:00.000Z'))
+      expect(count).toBe(2)
+      expect((await readdir(dir)).sort()).toEqual(['2026-12-01T10-00-00-000Z.json', '2026-12-01T10-00-00-000Z.md'])
+      const json = JSON.parse(await readFile(`${base}.json`, 'utf8')) as { reports: { username: string; kind: string; message: string; context: FeedbackContext }[] }
+      expect(json.reports.map((entry) => entry.kind).sort()).toEqual(['bug', 'feedback'])
+      expect(json.reports.find((entry) => entry.kind === 'bug')).toMatchObject({ username: 'exporter', message: `Line one\nuses ${fence} fences`, context })
+      const markdown = await readFile(`${base}.md`, 'utf8')
+      expect(markdown).toContain('2 report(s)')
+      expect(markdown).toContain('bug / gameplay · exporter')
+      expect(markdown).toContain('````text\nLine one')
+      const slash = String.fromCharCode(92)
+      expect(markdown).toContain(`x${slash}u001b[2Jinjected${slash}u0007`)
+      expect([...markdown].some((char) => char.charCodeAt(0) === 27 || char.charCodeAt(0) === 7)).toBe(false)
+    } finally { await rm(dir, { recursive: true, force: true }) }
   })
 })
