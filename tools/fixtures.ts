@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { hash } from 'bcryptjs'
 import type { Pool } from 'pg'
 import { createPlayer } from '../src/game/index.ts'
-import { SPECIES, ITEM_DEFINITIONS, PRODUCTION_SKILLS, SKILLS } from '../src/data/catalog.ts'
+import { COMBAT_SKILLS, SPECIES, ITEM_DEFINITIONS, PRODUCTION_SKILLS, SKILLS } from '../src/data/catalog.ts'
 import { xpForLevel } from '../src/game/xp-curve.ts'
 import { addBud, rollGenetics } from '../src/game/breeding.ts'
 import { eventRandom } from '../src/game/random.ts'
@@ -33,6 +33,29 @@ export function progressedFixture(name: string, now: number): GameState {
   state.buds[0].sex = 'Female'
   state.buds[1].sex = 'Male'
   state.formation = [state.buds[2].id, state.buds[3].id]
+  return state
+}
+
+/**
+ * A progressed account fielding exactly these species in this order, every Bud and combat skill at `level`,
+ * with a basic weapon and armor equipped. The save seed follows `name`, so names give independent seeded samples.
+ */
+export function preparedFixture(name: string, now: number, species: string[], level: number): GameState {
+  const state = progressedFixture(name, now)
+  for (const skill of COMBAT_SKILLS) state.xp[skill] = xpForLevel(level, 'tender')
+  state.buds = []
+  state.activities = {}
+  state.formation = species.map((id, index) => {
+    addBud(state, id, rollGenetics(SPECIES[id], eventRandom(state, `prepared-${index}`)))
+    const bud = state.buds[state.buds.length - 1]
+    bud.xp = xpForLevel(level, 'bud')
+    return bud.id
+  })
+  state.equipment = [
+    { id: 'gear-prepared-weapon', definitionId: 'scrap-blade', slot: 'weapon', bonus: 2, technique: 'Strike' },
+    { id: 'gear-prepared-armor', definitionId: 'fiber-vest', slot: 'armor', bonus: 3, technique: 'Guard' },
+  ]
+  state.loadout = { weapon: 'gear-prepared-weapon', armor: 'gear-prepared-armor' }
   return state
 }
 

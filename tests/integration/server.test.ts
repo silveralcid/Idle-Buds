@@ -10,7 +10,7 @@ import { NODES } from '../../src/data/index.ts'
 import { OFFLINE_CAP_MS, resolveBattle, inventorySlotsUsed, SAVE_VERSION } from '../../src/game/index.ts'
 import type { AdvanceSummary, BattleResult, BattleTeam, GameCommand, GameState, PlayerView } from '../../src/game/types.ts'
 import { levelForXp, xpForLevel, XP_CURVE_V1 } from '../../src/game/xp-curve.ts'
-import { FIXTURE_PASSWORD, progressedFixture } from '../../tools/fixtures.ts'
+import { FIXTURE_PASSWORD, preparedFixture, progressedFixture } from '../../tools/fixtures.ts'
 
 const testUrl = process.env.DATABASE_URL
 if (!testUrl || process.env.IDLE_BUDS_TEST_DATABASE !== '1') throw new Error('Run integration tests with npm run test:integration.')
@@ -461,6 +461,52 @@ describe('multiplayer settlements', () => {
     expect(after.formation).toEqual(before.formation)
     expect(after.loadout).toEqual(before.loadout)
     expect(after.presets).toEqual([saved])
+  })
+
+  it('clears all three challenges through the API, applies a retried command once, and keeps patrols, gathering and offline progress working', async () => {
+    const a = await register('alpha')
+    const prepared = preparedFixture('alpha', now, ['breakwater', 'mirrorgill', 'whispermoth', 'latticelark', 'shardram'], 40)
+    await pool.query('UPDATE players p SET state = $2 FROM accounts a WHERE p.account_id = a.id AND a.username = $1', ['alpha', prepared])
+    const attempt = (challengeId: string): Command => ({ type: 'attemptChallenge', challengeId })
+
+    // A retry with the same command ID returns the same receipt and grants once.
+    const id = randomUUID()
+    const first = await command(a, attempt('bramble-warden'), id)
+    expect(await command(a, attempt('bramble-warden'), id)).toEqual(first)
+    expect(first.state.challenges!['bramble-warden']).toMatchObject({ attempts: 1, clears: 1, firstClearAt: now })
+    expect(first.state.inventory['portal-compound']).toBe(prepared.inventory['portal-compound'] + 6)
+    expect((await player(a)).state.inventory['portal-compound']).toBe(prepared.inventory['portal-compound'] + 6)
+
+    // A new command ID inside the cooldown is refused and changes nothing.
+    const refused = await send(a, attempt('bramble-warden'))
+    expect(refused.statusCode).toBe(409)
+    expect(refused.json<StateResponse>().message).toContain('recovering')
+    expect((await player(a)).state.challenges!['bramble-warden'].attempts).toBe(1)
+
+    for (const challengeId of ['prism-swarm', 'tide-leviathan']) {
+      expect((await command(a, attempt(challengeId))).state.challenges![challengeId]).toMatchObject({ clears: 1, last: { won: true } })
+    }
+    const cleared = (await player(a)).state
+    expect(cleared.challenges!['prism-swarm'].last.waves).toHaveLength(2)
+    expect(cleared.equipment.filter((gear) => gear.definitionId === 'tide-shell')).toHaveLength(1)
+    expect(cleared.coins).toBe(prepared.coins)
+
+    // After the cooldown a repeat clear grants only the repeat reward.
+    now += 30 * 60_000
+    const repeat = await command(a, attempt('bramble-warden'))
+    expect(repeat.state.challenges!['bramble-warden']).toMatchObject({ attempts: 2, clears: 2 })
+    expect(repeat.state.inventory['portal-compound']).toBe(prepared.inventory['portal-compound'] + 6)
+    expect(repeat.state.inventory['portal-dust']).toBe(prepared.inventory['portal-dust'] + 2)
+
+    // Patrols, gathering and offline progress are unaffected.
+    await command(a, { type: 'startActivity', order: { kind: 'battle', zoneId: 'earth' } })
+    now += 5 * 60_000
+    expect((await player(a)).state.stats.battles).toBeGreaterThan(prepared.stats.battles)
+    await command(a, { type: 'stopActivity' })
+    await command(a, { type: 'startActivity', order: { kind: 'gather', nodeId: 'earth-scrap' } })
+    const scrap = (await player(a)).state.inventory.scrap
+    now += 5 * 60_000
+    expect((await player(a)).state.inventory.scrap).toBeGreaterThan(scrap)
   })
 
   it('awards exactly one owner after 100 concurrent unique Bud fills', async () => {

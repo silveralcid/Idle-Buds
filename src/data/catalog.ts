@@ -254,6 +254,53 @@ export const DISCOVERIES: Readonly<Record<string, { zoneId: ZoneId; label: strin
   'tide-resonator': { zoneId: 'hollowtide', label: 'Win a Hollowtide patrol' },
 }
 
+/** Game time a challenge must rest after any attempt before it can be attempted again. */
+export const CHALLENGE_COOLDOWN_MS = 30 * 60_000
+
+export interface ChallengeReward {
+  items?: Readonly<Record<string, number>>
+  /** A crafted-gear definition granted at its maximum bonus. First clears only. */
+  gearId?: string
+}
+
+export interface Challenge {
+  id: string
+  name: string
+  zoneId: ZoneId
+  /** The team-building question this challenge asks, shown to the player. */
+  question: string
+  /** Recognition shown once the challenge is first cleared. */
+  title: string
+  /** Foe waves in order. Each lists species front first; the last species is the commander. */
+  waves: readonly (readonly string[])[]
+  /** Foe stat multipliers on base species stats. */
+  foeScale: { attack: number; health: number }
+  firstClear: ChallengeReward
+  repeat: ChallengeReward
+}
+
+/** Fixed three-zone PvE ladder. No coins are ever granted. */
+export const CHALLENGES: Readonly<Record<string, Challenge>> = {
+  'bramble-warden': {
+    id: 'bramble-warden', name: 'Bramble Warden', zoneId: 'earth', title: 'Warden Breaker',
+    question: 'Guard walls: bring a Bud with Pierce to cut through Bulwark.',
+    waves: [['pebbleback', 'pebbleback', 'whispermoth']], foeScale: { attack: 2.5, health: 3 },
+    firstClear: { items: { 'portal-compound': 6 } }, repeat: { items: { 'portal-dust': 2 } },
+  },
+  'prism-swarm': {
+    id: 'prism-swarm', name: 'Prism Swarm', zoneId: 'glassreach', title: 'Swarm Outlaster',
+    question: 'Many hits over two waves: Bulwark and Second Wind keep your team standing, and health carries over.',
+    waves: [['sparkshrew', 'sparkshrew', 'beaconorb'], ['sparkshrew', 'latticelark', 'beaconorb']], foeScale: { attack: 0.75, health: 1.5 },
+    firstClear: { items: { 'prism-compound': 8 } }, repeat: { items: { quartz: 3 } },
+  },
+  'tide-leviathan': {
+    id: 'tide-leviathan', name: 'Tide Leviathan', zoneId: 'hollowtide', title: 'Leviathan Tamer',
+    question: 'Avenge and Rally snowball: Last Gift and your lineup order decide who survives.',
+    waves: [['breakwater', 'chantfin', 'kelpkeeper', 'roothalo']], foeScale: { attack: 1.2, health: 1.5 },
+    firstClear: { gearId: 'tide-shell' }, repeat: { items: { 'tide-kelp': 2 } },
+  },
+}
+
 export const CATALOG = {
   items: ITEM_DEFINITIONS, nodes: NODES, recipes: RECIPES, gear: GEAR_DEFINITIONS,
   species: SPECIES, zones: ZONES, upgrades: UPGRADES, captureItems: CAPTURE_ITEMS, food: FOOD_DURATION,
