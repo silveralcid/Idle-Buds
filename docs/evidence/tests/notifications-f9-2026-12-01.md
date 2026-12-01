@@ -18,4 +18,4 @@ Settings has a Notifications section: "Mute all notifications" and one checkbox 
 - `node tools/test.mjs unit journal-notify`: 6 tests pass (filter, seen advance, parsing, old-data loading).
 - Browser (real PostgreSQL, Chromium) `notifications.spec.ts`: pass on desktop and narrow. It mutes Skill level-ups, performs a real Mining level-up, asserts no toast and the Journal entry.
 - `journal.spec.ts`: 2 pass. `shell-controls.spec.ts`: 5 pass on each project.
-- Full unit suite: see delivery report. No gameplay or fun claim.
+- Full suites: covered by the registered gate on the delivered head (receipt in the PR). No gameplay or fun claim.
