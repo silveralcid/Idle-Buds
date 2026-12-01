@@ -125,6 +125,6 @@ function GameView({ state, game }: { state: PlayerView; game: Game }) {
     {menu === 'activity' && <ActiveWork {...props} close={() => setMenu(null)} />}
     {menu === 'menu' && <GameMenu state={state} connected={game.connected} busy={game.busy} close={() => setMenu(null)} settings={() => setMenu('settings')} logOut={game.logOut} report={setMenu} guide={preferences.guide} toggleGuide={() => { update({ guide: !preferences.guide }); setMenu(null) }} />}
     {(menu === 'bug' || menu === 'feedback') && <FeedbackDialog kind={menu} close={() => setMenu(null)} />}
-    {menu === 'settings' && <Settings preferences={preferences} update={update} stored={stored} controller={controller.connected} close={() => setMenu('menu')} arrange={() => { update({ collapsed: false }); setEditingNav(true); setMobileOpen(true); setMenu(null) }} />}
+    {menu === 'settings' && <Settings endSession={game.endSession} preferences={preferences} update={update} stored={stored} controller={controller.connected} close={() => setMenu('menu')} arrange={() => { update({ collapsed: false }); setEditingNav(true); setMobileOpen(true); setMenu(null) }} />}
   </>
 }

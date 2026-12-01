@@ -63,6 +63,15 @@ function messageFrom(error: unknown) {
   return error instanceof RequestError ? error.message : 'Could not reach the outpost. Try again in a moment.'
 }
 
+/** Account self-service call: resolves to the server's message, or throws an Error with a readable one. */
+export async function accountAction(path: string, body: Record<string, string>): Promise<string> {
+  try {
+    return (await request<{ message: string }>(`account/${path}`, { body })).message
+  } catch (error) {
+    throw new Error(messageFrom(error))
+  }
+}
+
 /** Sends one report. Returns a player-readable message instead of throwing. */
 export async function submitFeedback(report: FeedbackInput): Promise<{ ok: boolean; message: string }> {
   try {
@@ -263,7 +272,7 @@ export function useGame() {
 
   return {
     state, world, summary, ready, connected, worldUnavailable, busy, retry, notice, lastResponseAt,
-    authenticate, command, logOut,
+    authenticate, command, logOut, endSession: clear,
     retryCommand: () => { if (pending.current) void send(pending.current) },
     dismissSummary: () => setSummary(null),
     dismissNotice: () => setNotice(null),
