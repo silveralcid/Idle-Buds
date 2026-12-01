@@ -496,4 +496,17 @@ describe('gear and Fishing (policy 8)', () => {
     const assignment = journeyActions(publicState(state)).commands.find(command => command.type === 'startActivity' && command.workerId !== undefined)
     expect(assignment).toMatchObject({ order: { kind: 'gather', nodeId: 'glass-skater' } })
   })
+
+  it('assigns a free Bud slot to Fishing at Copper Creek when no wanted recipe needs a fish (policy 9)', () => {
+    const state = progressed('Lab Tender', 12)
+    state.buds = []
+    addBud(state, 'kelpkeeper', { ivs, sex: 'Asexual', trait: 'Keen' }) // aptitudes Farming and Fishing: Fishing must win the free slot
+    state.xp.Fishing = 0
+    state.equipment = []
+    give(state, 'scrap-blade', 'bolt-slinger', 'portal-tuner', 'fiber-vest', 'basalt-maul', 'prism-cleaver', 'mirror-sling', 'glass-carapace', 'tide-shell')
+    state.upgrades.worker = 1
+    state.inventory.scrap = state.inventory.fiber = 200
+    const assignment = journeyActions(publicState(state)).commands.find(command => command.type === 'startActivity' && command.workerId !== undefined)
+    expect(assignment).toMatchObject({ order: { kind: 'gather', nodeId: 'earth-minnow' } })
+  })
 })
