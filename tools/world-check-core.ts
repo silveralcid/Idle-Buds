@@ -1,8 +1,10 @@
 import type { Pool } from 'pg'
 import { reconcilePlayer } from '../server/db.ts'
+import { publicState } from '../src/game/index.ts'
 
 // Owner-only save-integrity check. One READ ONLY transaction reads every player and runs each save through the
-// same pure path the server runs when a player connects (reconcilePlayer: validation, migration, catch-up).
+// same pure path the server runs when a player connects (reconcilePlayer: migration and catch-up, then the
+// publicState view the client receives).
 // Nothing is written. Output holds account ids and rule error messages only: never state bodies, hashes, tokens or IPs.
 
 export interface WorldCheck {
@@ -41,7 +43,7 @@ export async function worldCheck(pool: Pool, options: { now?: Date } = {}): Prom
     const version = typeof raw === 'number' || typeof raw === 'string' ? String(raw) : 'unknown'
     saveVersions[version] = (saveVersions[version] ?? 0) + 1
     try {
-      reconcilePlayer(row as Parameters<typeof reconcilePlayer>[0], now.getTime())
+      publicState(reconcilePlayer(row as Parameters<typeof reconcilePlayer>[0], now.getTime()).state)
     } catch (error) {
       failures.push({ accountId: row.account_id, version, error: message(error) })
     }
