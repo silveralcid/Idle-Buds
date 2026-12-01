@@ -407,3 +407,7 @@ html[data-reduced-motion='true'] *, html[data-reduced-motion='true'] *::before, 
 
 .feedback-context { max-height: 12rem; overflow: auto; font: .72rem var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
 dialog textarea { width: 100%; resize: vertical; }
+.stat-table .num { text-align: end; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.stat-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: .3rem .8rem; }
+.stat-list > div { display: flex; justify-content: space-between; gap: .6rem; padding: .25rem 0; border-bottom: 1px solid var(--border); }
+.stat-list dd { margin: 0; font-variant-numeric: tabular-nums; }

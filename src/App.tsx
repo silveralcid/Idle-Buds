@@ -11,6 +11,7 @@ import type { ChatMode } from './ui/community.tsx'
 import { useController } from './ui/controller.ts'
 import { MarketPanel } from './ui/market.tsx'
 import { InventoryPanel, OutpostHero, OverviewGuidance, ReturnSummary } from './ui/outpost.tsx'
+import { StatisticsPanel } from './ui/statistics.tsx'
 import { usePreferences } from './ui/preferences.ts'
 import { CrashBoundary, FeedbackDialog } from './ui/feedback.tsx'
 import { ActiveWork, AuthScreen, GameMenu, Mark, Navigation, Settings, WorkGlance } from './ui/shell.tsx'
@@ -88,6 +89,7 @@ function GameView({ state, game }: { state: PlayerView; game: Game }) {
     case 'inventory': panel = <InventoryPanel key={focus ?? ''} {...props} focus={focus} world={game.world} />; break
     case 'market': panel = game.world && <MarketPanel world={game.world} {...worldProps} />; break
     case 'community': panel = game.world && <CommunityPanel world={game.world} openChat={() => setChatMode('expanded')} {...worldProps} />; break
+    case 'statistics': panel = <StatisticsPanel state={state} />; break
     case 'ranked': panel = game.world && <RankedPanel world={game.world} {...worldProps} />; break
     default: panel = PRODUCTION_SKILLS.includes(destination as ProductionSkill)
       ? <ProductionPanel key={`${destination}/${focus ?? ''}`} focus={focus} skill={destination as ProductionSkill} {...props} /> : null
