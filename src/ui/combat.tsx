@@ -1,8 +1,10 @@
 import { useState } from 'react'
-import { ABILITIES, AFFINITIES, CAPTURE_ITEMS, COMBAT_SKILLS, GEAR_DEFINITIONS, SPECIES, ZONES } from '../data/index.ts'
+import type { ChallengeReward } from '../data/catalog.ts'
+import { ABILITIES, AFFINITIES, CAPTURE_ITEMS, CHALLENGE_COOLDOWN_MS, CHALLENGES, COMBAT_SKILLS, GEAR_DEFINITIONS, SPECIES, ZONES } from '../data/index.ts'
 import { buildFormation, isBudCommitted, levelForXp, MAX_CAPTURE_RULES, TENDER_ID } from '../game/index.ts'
 import { MAX_PRESETS, PRESET_NAME_MAX } from '../game/limits.ts'
 import { activityAssigned } from '../game/breeding.ts'
+import { challengeRequirements } from '../game/challenges.ts'
 import type { CaptureFilter, GearSlot, ZoneId } from '../game/types.ts'
 import { BattleReplay } from './battle-replay.tsx'
 import { Empty } from './shared.tsx'
@@ -42,8 +44,48 @@ export function CombatPanel(props: GamePanelProps) {
         <button className={active ? '' : 'primary'} disabled={disabled || !!locked || active} onClick={() => void run({ type: 'startActivity', order: { kind: 'battle', zoneId } })}>{active ? 'Patrolling' : `Patrol ${zone.name}`}</button>
       </article>
     })}</div>
+    <ChallengesSection {...props} />
     <CapturePanel {...props} />
   </div>
+}
+
+function rewardText(reward: ChallengeReward): string {
+  return [
+    ...Object.entries(reward.items ?? {}).map(([id, amount]) => `${itemName(id)} ×${amount}`),
+    ...reward.gearId ? [`${GEAR_DEFINITIONS[reward.gearId].name} +${GEAR_DEFINITIONS[reward.gearId].maxBonus}`] : [],
+  ].join(', ')
+}
+
+function ChallengesSection({ state, now, disabled, run }: GamePanelProps) {
+  const [replayId, setReplayId] = useState<string | null>(null)
+  return <section className="stack" aria-label="Challenges">
+    <h2>Challenges</h2>
+    <p className="muted">Fixed foes, no coins. Your formation fights each wave in order and keeps its health between waves. Each challenge rests {duration(CHALLENGE_COOLDOWN_MS)} after an attempt.</p>
+    <div className="patrol-list">{Object.values(CHALLENGES).map((challenge) => {
+      const record = state.challenges?.[challenge.id]
+      const blocked = unmet(challengeRequirements(state, challenge.id, now))
+      const cleared = record?.firstClearAt !== undefined
+      const open = replayId === challenge.id && record
+      return <article className="surface stack challenge-option" key={challenge.id} aria-label={`${challenge.name} challenge`}>
+        <div className="spread"><h3>{challenge.name}</h3>{cleared && <span className="tag live">Cleared · {challenge.title}</span>}</div>
+        <small className="muted">{ZONES[challenge.zoneId].name} · {challenge.waves.length} {challenge.waves.length === 1 ? 'wave' : 'waves'}</small>
+        <p>{challenge.question}</p>
+        <small>First clear{cleared ? ' (earned)' : ''}: {rewardText(challenge.firstClear)} and the title {challenge.title}</small>
+        <small>Repeat clears: {rewardText(challenge.repeat)}</small>
+        {blocked && <small className="shortfall">{blocked.label}</small>}
+        {record && <small>{record.attempts} {record.attempts === 1 ? 'attempt' : 'attempts'} · {record.clears} {record.clears === 1 ? 'clear' : 'clears'}</small>}
+        <button className="primary" disabled={disabled || !!blocked} onClick={() => void run({ type: 'attemptChallenge', challengeId: challenge.id })}>Attempt {challenge.name}</button>
+        {record && <div className="stack tight">
+          <div className="spread"><strong>Last attempt: {record.last.won ? 'Victory' : 'Defeat'}</strong><small className="muted">{record.last.waves.length} of {challenge.waves.length} {challenge.waves.length === 1 ? 'wave' : 'waves'} fought</small></div>
+          <button className="small" aria-expanded={!!open} onClick={() => setReplayId(open ? null : challenge.id)}>{open ? 'Hide replay' : 'Watch replay'}</button>
+        </div>}
+        {open && record.last.waves.map((wave, index) => <div className="stack tight" key={index}>
+          <h4>Wave {index + 1}</h4>
+          <BattleReplay result={wave} battleId={`challenge-${challenge.id}-${record.attempts}-${index}`} leftLabel={state.name} rightLabel={`${challenge.name} · wave ${index + 1}`} autoPlay={false} />
+        </div>)}
+      </article>
+    })}</div>
+  </section>
 }
 
 const filterConditions: { value: CaptureFilter['condition']; label: string }[] = [

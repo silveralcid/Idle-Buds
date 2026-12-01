@@ -7,7 +7,7 @@ import type { ActivityOrder, Bud, GameState, Gear, PlayerView, Skill, Upgrade, Z
 
 /** The single owner of every "can the player do this" rule. Commands throw `message`; the UI shows `label` plus progress. */
 export interface Requirement {
-  kind: 'level' | 'items' | 'coins' | 'catch' | 'zone' | 'wins' | 'discovery' | 'budLevel' | 'anyOf' | 'limit' | 'queue' | 'preset'
+  kind: 'level' | 'items' | 'coins' | 'catch' | 'zone' | 'wins' | 'discovery' | 'budLevel' | 'anyOf' | 'limit' | 'queue' | 'preset' | 'challenge'
   met: boolean
   /** Short target text without progress, e.g. 'Mining Lv 10' or 'Scrap ×5'. */
   label: string
