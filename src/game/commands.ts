@@ -8,8 +8,8 @@ import { applyPreset, clearPreset, renamePreset, savePreset } from './presets.ts
 import { BATTLE_IDLE_MESSAGE, equipRequirements, requireMet, techniqueRequirements, UNEQUIP_STORAGE_MESSAGE, unlockEligibleZones, upgradeRequirements } from './requirements.ts'
 import type { GameCommand, GameState, ZoneId } from './types.ts'
 
-export function unlockZone(state: GameState, zoneId: ZoneId): void {
-  unlockEligibleZones(state)
+export function unlockZone(state: GameState, zoneId: ZoneId, at: number): void {
+  unlockEligibleZones(state, at)
   requireRule(state.unlockedZones.includes(zoneId), 'Meet this portal’s combat or production requirement first.')
 }
 
@@ -31,7 +31,7 @@ export function executeCommand(state: GameState, command: GameCommand, now: numb
       travel(state, command.zoneId)
       return `Traveled to ${ZONES[command.zoneId].name}.`
     case 'unlockZone':
-      unlockZone(state, command.zoneId)
+      unlockZone(state, command.zoneId, now)
       return `${ZONES[command.zoneId].name} unlocked.`
     case 'buyUpgrade': {
       requireRule(command.upgrade !== 'remote', 'Remote access is automatic. No relay is needed.')

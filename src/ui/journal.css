@@ -1,0 +1,21 @@
+/* The region never takes pointer events; only a toast's own box and its Dismiss button do. */
+.journal-toasts { position: fixed; left: .75rem; bottom: max(.75rem, env(safe-area-inset-bottom)); z-index: 20; display: grid; gap: .4rem; width: min(22rem, calc(100vw - 1.5rem)); pointer-events: none; }
+.journal-toasts:empty { display: none; }
+.journal-toast { pointer-events: none; display: flex; align-items: center; justify-content: space-between; gap: .6rem; padding: .5rem .7rem; border: 1px solid var(--border); border-left: 3px solid var(--mint); border-radius: var(--radius); background: var(--surface); color: var(--ink); font-size: .9rem; box-shadow: 0 .4rem 1.2rem rgb(0 0 0 / .35); }
+.journal-toast button { pointer-events: auto; }
+.journal-more { padding: 0 .3rem; pointer-events: none; }
+.journal-new { color: var(--amber); font-size: .8rem; }
+.journal-list { list-style: none; margin: 0; padding: 0; display: grid; gap: .4rem; }
+.journal-list li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .25rem .75rem; padding: .5rem .7rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--raised); }
+.journal-list time { color: var(--muted); font-size: .82rem; }
+@media (max-width: 580px) {
+  /* One compact line, small and low, so the main content's actions stay clear. */
+  .journal-toasts { width: min(16rem, calc(100vw - 1.5rem)); gap: .2rem; }
+  .journal-toast { padding: .25rem .5rem; font-size: .8rem; }
+  .journal-toast span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .journal-toast button { min-height: 1.75rem; padding: .1rem .5rem; flex: none; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .journal-toast { animation: journal-in .2s ease-out; }
+  @keyframes journal-in { from { opacity: 0; transform: translateY(.4rem); } }
+}

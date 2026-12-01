@@ -3,9 +3,10 @@ import { activityAssigned } from './breeding.ts'
 import { completeEncounter } from './encounters.ts'
 import { requireRule, RuleError, TENDER_ID } from './limits.ts'
 import {
-  awardGear, awardItems, budLevelForXp, canReceiveGear, canReceiveItems, claimPendingRewards, earnCoins, earnXp,
-  hasItems, levelForXp, MAX_XP, takeItems, workerCapacity,
+  awardGear, awardItems, budLevelForXp, canReceiveGear, canReceiveItems, claimPendingRewards, earnBudXp, earnCoins, earnXp,
+  hasItems, levelForXp, takeItems, workerCapacity,
 } from './progression.ts'
+import { note } from './journal.ts'
 import { masteryShift } from './mastery.ts'
 import { mealRenewal } from './meals.ts'
 import { queueRequirements, requireMet, unlockEligibleZones, workRequirements } from './requirements.ts'
@@ -180,10 +181,10 @@ export function travel(state: GameState, zoneId: ZoneId): void {
   state.zoneId = zoneId
 }
 
-function awardWorkXp(state: GameState, workerId: string, skill: ProductionSkill, xp: number): void {
+function awardWorkXp(state: GameState, workerId: string, skill: ProductionSkill, xp: number, at: number): void {
   const bud = workerBud(state, workerId)
-  if (bud) bud.xp = Math.min(MAX_XP, bud.xp + xp)
-  else earnXp(state, skill, xp)
+  if (bud) earnBudXp(state, bud, xp, at)
+  else earnXp(state, skill, xp, at)
 }
 
 function gather(state: GameState, activity: Activity, nodeId: string, at: number): void {
@@ -198,12 +199,12 @@ function gather(state: GameState, activity: Activity, nodeId: string, at: number
   const lane = activityLane(activity.workerId, activity.order)
   awardItems(state, lane, node.itemId, quantity)
   state.stats.gathered += quantity
-  awardWorkXp(state, activity.workerId, node.skill, node.xp)
+  awardWorkXp(state, activity.workerId, node.skill, node.xp, at)
   if (tender) earnCoins(state, 1)
   if (eventRandom(state, 'gather')() < GATHER_BONUS_DROP.chance) awardItems(state, lane, GATHER_BONUS_DROP.itemId, GATHER_BONUS_DROP.quantity)
 }
 
-function craft(state: GameState, activity: Activity, order: Extract<ActivityOrder, { kind: 'craft' }>): void {
+function craft(state: GameState, activity: Activity, order: Extract<ActivityOrder, { kind: 'craft' }>, at: number): void {
   const recipe = RECIPES[order.recipeId]
   const lane = activityLane(activity.workerId, order)
   takeItems(state, recipe.inputs)
@@ -214,14 +215,19 @@ function craft(state: GameState, activity: Activity, order: Extract<ActivityOrde
     const range = definition.maxBonus - definition.minBonus + 1
     const masteryRoll = masteryShift(levelForXp(state.xp.Crafting))
     const bonusRoll = Math.min(range - 1, Math.floor((random() + masteryRoll) * range))
+    const bonus = definition.minBonus + bonusRoll
+    const definitionId = recipe.output.gearId
+    const ownsMax = [...state.equipment, ...Object.values(state.pendingRewards).flatMap((pending) => pending.gear)]
+      .some((gear) => gear.definitionId === definitionId && gear.bonus === definition.maxBonus)
     awardGear(state, lane, {
       id: instanceId(state, 'gear'), definitionId: recipe.output.gearId, slot: definition.slot,
-      bonus: definition.minBonus + bonusRoll, technique: pick(random, definition.techniques),
+      bonus, technique: pick(random, definition.techniques),
       ...(order.markMaker ? { maker: state.name } : {}),
     })
+    if (range > 1 && bonus === definition.maxBonus && !ownsMax) note(state, { at, kind: 'gear-max', gearId: recipe.output.gearId, bonus })
   }
   state.stats.crafted += 1
-  awardWorkXp(state, activity.workerId, recipe.skill, recipe.xp)
+  awardWorkXp(state, activity.workerId, recipe.skill, recipe.xp, at)
 }
 
 function halt(activity: Activity, reason: string): void {
@@ -273,7 +279,7 @@ function finishOrContinue(state: GameState, activity: Activity, at: number): voi
 
 /** Called at each event and command, never from a browser polling timer. */
 export function refreshActivities(state: GameState, at: number): void {
-  unlockEligibleZones(state)
+  unlockEligibleZones(state, at)
   claimPendingRewards(state)
   for (const workerId of Object.keys(state.activities).sort()) {
     const activity = state.activities[workerId]
@@ -295,10 +301,10 @@ export function completeActivity(state: GameState, workerId: string, at: number)
     return false
   }
   if (order.kind === 'gather') gather(state, activity, order.nodeId, at)
-  if (order.kind === 'craft') craft(state, activity, order)
+  if (order.kind === 'craft') craft(state, activity, order, at)
   if (order.kind === 'battle') completeEncounter(state, order.zoneId, at)
   if (activity.remainingCount !== null) activity.remainingCount -= 1
-  unlockEligibleZones(state)
+  unlockEligibleZones(state, at)
   finishOrContinue(state, activity, at)
   return true
 }
