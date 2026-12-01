@@ -115,7 +115,7 @@ Target 4 also had too few seeds. Identical mirror teams give the same battle in 
 - *Hybrid:* three Buds, chosen over two.
 - *Bud-led:* five Buds of the best value-per-minute species: Coilbit, Shardram or Kelpkeeper.
 
-**Mirror bias** (20,000 seeds; standard error 0.71 pp) runs from −0.33 to −1.77 pp. All are within ± 3 pp, but every value leans the same way. This is recorded for M01's paired-side follow-up.
+**Mirror bias** (20,000 seeds; standard error 0.71 pp) runs from −0.33 to −1.77 pp. All are within ± 3 pp, but every value leans the same way. This is recorded for M01's paired-side follow-up. *Later finding:* it is shared-seed noise, because every team uses the same seeds; the resolver is symmetric ([side-bias note](side-bias-2026-12-01.md)).
 
 **Targets.**
 - 1 fails at every tier.
