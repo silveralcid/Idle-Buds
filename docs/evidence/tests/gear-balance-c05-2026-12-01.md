@@ -67,3 +67,35 @@ If C0 fails, at most two candidates will be declared in this file and committed 
 - the reserve or Command values.
 
 They may not touch the six abilities. The rule will be: take the first candidate that meets every target on baseline, then confirm it on holdout once.
+
+## Method M1 result: degenerate (baseline only; holdout not run)
+
+Under the method above, a gear craft costs 0.4–0.7 expected Tender-minutes. The cheapest Bud costs much more:
+
+| Tier | Cheapest Bud | Budget *B*<sub>T</sub> |
+| --- | --- | --- |
+| T1 | Coilbit or Pebbleback, 1.0 min | 0.85 min |
+| T2 | Shardram, 2.3 min | 1.0 min |
+| T3 | Kelpkeeper, 4.2 min | 1.3 min |
+
+So no style could afford any Bud, and every fixture was a lone Tender with more or less gear. Equipped Tenders won 100 % at every tier. Targets 1, 2 and 4 fail, and that measures the gear count of lone Tenders, not styles.
+
+The same numbers expose a flaw in the C01/C02 proxy: it denied the Bud-led fixture gear that any player at the tier can trivially afford. Run: `node tools/experiments-c05.ts --seeds baseline`, local output `.repo-local/c05-baseline.json`.
+
+Target 4 also had too few seeds. Identical mirror teams give the same battle in both side orders, so 2,000 seeds give a standard error of about 2.2 pp. A fair resolver would then miss ±3 pp often by chance.
+
+## Method M2 (declared before measuring; replaces M1's budget and templates)
+
+**Budget.** *B*<sub>T</sub> = the tier's median-bonus weapon and armor set, plus the greedy five-Bud team at that tier. Cost model, tiers, levels, genetics and seed names are unchanged.
+
+**Templates.** Every style starts from the median-bonus gear set, which costs under 1.5 Tender-minutes at every tier:
+
+| Style | Buds | Spending |
+| --- | --- | --- |
+| Bud-led | Five greedy Buds, highest health in front | Exactly *B*<sub>T</sub> |
+| Hybrid | Two or three greedy Buds, whichever count wins more baseline paired seeds against the other two styles | The remainder raises the weapon, then the armor, toward its maximum bonus, priced as expected crafts |
+| Tender-led | None or one greedy Bud, chosen the same way | The remainder raises both pieces toward their maximum bonus; anything left is unspendable and reported |
+
+**Mirror bias.** 20,000 seeds per style per tier, giving a standard error of about 0.7 pp. Targets 1–4 are otherwise unchanged.
+
+**Candidates.** The candidate rule is unchanged. C0 is measured under M2 on baseline. If it fails, at most two candidates are declared here before they are evaluated, and the holdout is run once.
