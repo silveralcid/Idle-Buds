@@ -69,6 +69,21 @@ function carryOver(team: BattleTeam, result: BattleResult): BattleTeam {
   return { buds, commander }
 }
 
+/**
+ * Fights the waves in order against fresh foes, drawing one battle seed per wave from `nextSeed`. The team's survivors
+ * and their remaining health carry from wave to wave; the first lost or drawn wave ends the fight. Shared with the C04R harness.
+ */
+export function fightWaves(team: BattleTeam, challenge: Challenge, nextSeed: () => string): BattleResult[] {
+  const waves: BattleResult[] = []
+  for (const species of challenge.waves) {
+    const result = resolveBattle(team, foeTeam(challenge, species), nextSeed())
+    waves.push(result)
+    if (result.winner !== 'left') break
+    team = carryOver(team, result)
+  }
+  return waves
+}
+
 function grant(state: GameState, reward: ChallengeReward): string[] {
   const names: string[] = []
   for (const [item, quantity] of Object.entries(reward.items ?? {})) {
@@ -96,14 +111,7 @@ export function attemptChallenge(state: GameState, id: string): string {
   requireMet(challengeRequirements(state, id))
   const challenge = CHALLENGES[id]
   const random = eventRandom(state, 'challenge')
-  let team = buildFormation(state)
-  const waves: BattleResult[] = []
-  for (const species of challenge.waves) {
-    const result = resolveBattle(team, foeTeam(challenge, species), random().toString())
-    waves.push(result)
-    if (result.winner !== 'left') break
-    team = carryOver(team, result)
-  }
+  const waves = fightWaves(buildFormation(state), challenge, () => random().toString())
   const won = waves.length === challenge.waves.length && waves[waves.length - 1].winner === 'left'
   const record = state.challenges?.[id]
   const first = won && record?.firstClearAt === undefined

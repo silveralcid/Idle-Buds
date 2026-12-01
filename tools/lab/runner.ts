@@ -21,7 +21,7 @@ const MAX_REPORT_BYTES = 16 * 1024 * 1024
 // only current disk bytes per run would incorrectly attribute cached code to a later edit.
 const LOADED_PROVENANCE = await captureProvenance()
 const RESTART_MESSAGE = 'Runtime source changed since this process started. Restart the CLI or MCP process before running or replaying experiments.'
-const SEED_SETS: Readonly<Record<string, readonly string[]>> = {
+export const SEED_SETS: Readonly<Record<string, readonly string[]>> = {
   smoke: ['idle-buds-lab-baseline-0'],
   baseline: Array.from({ length: 5 }, (_, index) => `idle-buds-lab-baseline-${index}`),
   holdout: Array.from({ length: 5 }, (_, index) => `idle-buds-lab-holdout-${index}`),
