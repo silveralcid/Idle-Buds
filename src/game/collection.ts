@@ -1,13 +1,15 @@
+import { note } from './journal.ts'
 import type { GameState, PlayerView } from './types.ts'
 
 export type SpeciesEvent = 'caught' | 'hatched' | 'received'
 
 /** The one owner of the discovery log. Records are created once and only ever incremented. */
-export function recordSpecies(state: Pick<PlayerView, 'speciesLog'>, speciesId: string, kind: SpeciesEvent, at: number): void {
-  const record = Object.hasOwn(state.speciesLog, speciesId)
-    ? state.speciesLog[speciesId]
-    : (state.speciesLog[speciesId] = { caught: 0, hatched: 0, received: 0, firstAt: at })
-  record[kind] += 1
+export function recordSpecies(state: Pick<PlayerView, 'speciesLog' | 'journal'>, speciesId: string, kind: SpeciesEvent, at: number): void {
+  if (!Object.hasOwn(state.speciesLog, speciesId)) {
+    state.speciesLog[speciesId] = { caught: 0, hatched: 0, received: 0, firstAt: at }
+    note(state, { at, kind: 'species', speciesId })
+  }
+  state.speciesLog[speciesId][kind] += 1
 }
 
 /**

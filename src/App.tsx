@@ -9,6 +9,7 @@ import { CombatPanel, FormationPanel } from './ui/combat.tsx'
 import { ChatDock, CommunityPanel, RankedPanel } from './ui/community.tsx'
 import type { ChatMode } from './ui/community.tsx'
 import { useController } from './ui/controller.ts'
+import { JournalPanel, JournalToasts } from './ui/journal.tsx'
 import { MarketPanel } from './ui/market.tsx'
 import { InventoryPanel, OutpostHero, OverviewGuidance, ReturnSummary } from './ui/outpost.tsx'
 import { usePreferences } from './ui/preferences.ts'
@@ -81,6 +82,7 @@ function GameView({ state, game }: { state: PlayerView; game: Game }) {
     case 'formation': panel = <FormationPanel {...props} />; break
     case 'nursery': panel = <NurseryPanel {...props} />; break
     case 'inventory': panel = <InventoryPanel key={focus ?? ''} {...props} focus={focus} world={game.world} />; break
+    case 'journal': panel = <JournalPanel state={state} update={update} />; break
     case 'market': panel = game.world && <MarketPanel world={game.world} {...worldProps} />; break
     case 'community': panel = game.world && <CommunityPanel world={game.world} openChat={() => setChatMode('expanded')} {...worldProps} />; break
     case 'ranked': panel = game.world && <RankedPanel world={game.world} {...worldProps} />; break
@@ -113,6 +115,7 @@ function GameView({ state, game }: { state: PlayerView; game: Game }) {
         {panel}
       </main>
     </div>
+    <JournalToasts state={state} seen={preferences.journalSeen} update={update} />
     <ChatDock mode={chatMode} setMode={setChatMode} world={game.world} {...worldProps} />
     {controller.connected && createPortal(<output className={`controller-hint ${controller.selection ? 'controller-choice' : ''}`}>{controller.selection ? <><small>{controller.selection.label} · {controller.selection.position}/{controller.selection.total}</small><strong>{controller.selection.text}</strong><small>D-pad Preview · A Confirm · B Cancel</small></> : 'A Select · B Back · Start Menu'}</output>, [...document.querySelectorAll('dialog[open]')].at(-1) ?? document.body)}
     {menu === 'activity' && <ActiveWork {...props} close={() => setMenu(null)} />}

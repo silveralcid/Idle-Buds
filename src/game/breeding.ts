@@ -1,5 +1,6 @@
 import { SPECIES, TRAITS } from '../data/catalog.ts'
 import { recordSpecies } from './collection.ts'
+import { note } from './journal.ts'
 import { MAX_BUDS, MAX_EGGS, requireRule } from './limits.ts'
 import { budSlotsUsed, itemCount, takeItems } from './progression.ts'
 import { eventRandom, instanceId, pick } from './random.ts'
@@ -106,4 +107,5 @@ export function hatchEgg(state: GameState, eggId: string, at: number): void {
   delete state.eggGenetics[egg.id]
   state.stats.hatched += 1
   recordSpecies(state, egg.speciesId, 'hatched', at)
+  note(state, { at, kind: 'hatch', speciesId: egg.speciesId })
 }

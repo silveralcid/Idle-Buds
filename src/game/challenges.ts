@@ -3,6 +3,7 @@ import type { Challenge, ChallengeReward } from '../data/catalog.ts'
 import { activityAssigned } from './breeding.ts'
 import { battleRoster, buildFormation, resolveBattle } from './battle.ts'
 import { wildUnit } from './encounters.ts'
+import { note } from './journal.ts'
 import { requireRule, RULES_VERSION, TENDER_ID } from './limits.ts'
 import { awardGear, awardItems } from './progression.ts'
 import { eventRandom, instanceId } from './random.ts'
@@ -124,6 +125,7 @@ export function attemptChallenge(state: GameState, id: string): string {
     lastAt: state.lastAt,
     last: { won, waves },
   }
+  if (first) note(state, { at: state.lastAt, kind: 'challenge', challengeId: id })
   if (!won) return `${challenge.name} defeated you in wave ${waves.length} of ${challenge.waves.length}. No rewards.`
   return `${challenge.name} cleared${first ? ` — title earned: ${challenge.title}` : ''}. Rewards: ${rewards.join(', ')}.`
 }

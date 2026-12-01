@@ -1,0 +1,11 @@
+.journal-toasts { position: fixed; left: .75rem; bottom: max(.75rem, env(safe-area-inset-bottom)); z-index: 20; display: grid; gap: .4rem; width: min(22rem, calc(100vw - 1.5rem)); pointer-events: none; }
+.journal-toasts:empty { display: none; }
+.journal-toast { pointer-events: auto; display: flex; align-items: center; justify-content: space-between; gap: .6rem; padding: .5rem .7rem; border: 1px solid var(--border); border-left: 3px solid var(--mint); border-radius: var(--radius); background: var(--surface); color: var(--ink); font-size: .9rem; box-shadow: 0 .4rem 1.2rem rgb(0 0 0 / .35); }
+.journal-more { pointer-events: auto; padding: 0 .3rem; }
+.journal-list { list-style: none; margin: 0; padding: 0; display: grid; gap: .4rem; }
+.journal-list li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .25rem .75rem; padding: .5rem .7rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--raised); }
+.journal-list time { color: var(--muted); font-size: .82rem; }
+@media (prefers-reduced-motion: no-preference) {
+  .journal-toast { animation: journal-in .2s ease-out; }
+  @keyframes journal-in { from { opacity: 0; transform: translateY(.4rem); } }
+}
