@@ -56,6 +56,6 @@ export async function worldView(db: PoolClient, playerId: string, now: number): 
     store: await storeView(db, now),
     ...await socialView(db, playerId),
     ...await clanView(db, playerId),
-    ranked: await pvpView(db, playerId),
+    ranked: await pvpView(db, playerId, state, now),
   }
 }

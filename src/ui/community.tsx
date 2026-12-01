@@ -3,6 +3,8 @@ import type { Dispatch, SetStateAction } from 'react'
 import type { WorldView } from '../../server/world-types.ts'
 import { TAX_BENEFIT_STAGE } from '../game/clan-goals.ts'
 import { MARKET_TAX } from '../game/market-rules.ts'
+import { noOpponentReason } from '../game/ranked.ts'
+import { rankedRequirements, unmet } from '../game/requirements.ts'
 import { BattleReplay } from './battle-replay.tsx'
 import { Empty, Modal } from './shared.tsx'
 import { itemName, number } from './view-model.ts'
@@ -156,18 +158,25 @@ function Clan({ world, state, disabled, run }: GamePanelProps & { world: WorldVi
   </section>
 }
 
-export function RankedPanel({ world, state, disabled, run }: GamePanelProps & { world: WorldView }) {
+export function RankedPanel({ world, state, now, disabled, run }: GamePanelProps & { world: WorldView }) {
   const { ranked } = world
-  const blocked = !world.rankedUnlocked ? 'Catch a wild Bud and win three encounters to unlock ranked play.' : state.formation.length === 0 ? 'Add at least one available Bud to your formation.' : null
+  const missing = unmet(rankedRequirements(state))
+  // A recently fought opponent whose wait has passed may be eligible again before the view refreshes; let the server decide.
+  const waited = ranked.availability?.nextAt !== undefined && ranked.availability.nextAt <= now
+  const noOpponent = !missing && !waited && ranked.availability?.eligible === 0 ? noOpponentReason(ranked.availability, now) : null
+  const locked = Boolean(missing) || Boolean(noOpponent)
   return <div className="stack">
     <header className="section-heading"><h1 tabIndex={-1}>Ranked</h1><p>Fight a blind match against another Tender’s published defense.</p></header>
     <section className="surface stack">
-      <dl className="stat-line"><div><dt>Rating</dt><dd>{number(ranked.rating)}</dd></div><div><dt>Defense</dt><dd>{ranked.published ? 'Published' : 'Unpublished'}</dd></div><div><dt>Prestige</dt><dd>{ranked.prestige ?? 'Earn Portal Vanguard after three ranked wins'}</dd></div></dl>
+      <dl className="stat-line"><div><dt>Rating</dt><dd>{number(ranked.rating)}</dd></div><div><dt>Defense</dt><dd>{ranked.defense.stale ? 'Needs republishing' : ranked.published ? 'Published' : 'Unpublished'}</dd></div><div><dt>Prestige</dt><dd>{ranked.prestige ?? 'Earn Portal Vanguard after three ranked wins'}</dd></div></dl>
+      {ranked.history.length === 0 && <p className="muted">You face a snapshot of another Tender’s defense, chosen blind: you cannot pick or see them first. Both ratings move with the result. Their defense is a saved snapshot, so they need not be online. Portal Vanguard is a cosmetic title with no gameplay advantage.</p>}
       <p className="muted">Publishing copies your current legal formation. Publish again when you want your defense to reflect a lineup change.</p>
-      {blocked && <p className="attention">{blocked} <a href={world.rankedUnlocked ? '#formation' : '#combat'}>{world.rankedUnlocked ? 'Go to Formation' : 'Go to Combat'}</a></p>}
+      {ranked.defense.stale && <p className="attention">Your defense uses older battle rules; publish again to be matched.</p>}
+      {missing && <p className="attention">{missing.message} <a href={missing.kind === 'limit' ? '#formation' : '#combat'}>{missing.kind === 'limit' ? 'Go to Formation' : 'Go to Combat'}</a></p>}
+      {noOpponent && <p className="attention" aria-live="polite">{noOpponent} {ranked.published ? 'Check back later.' : 'Publish your own defense so others can fight you, and check back later.'}</p>}
       <div className="row">
-        <button disabled={disabled || Boolean(blocked)} onClick={() => void run({ type: 'pvp.publish' })}>{ranked.published ? 'Update defense' : 'Publish defense'}</button>
-        <button className="primary" disabled={disabled || Boolean(blocked)} onClick={() => void run({ type: 'pvp.match' })}>Find ranked match</button>
+        <button disabled={disabled || Boolean(missing)} onClick={() => void run({ type: 'pvp.publish' })}>{ranked.published ? 'Update defense' : 'Publish defense'}</button>
+        <button className="primary" disabled={disabled || locked} onClick={() => void run({ type: 'pvp.match' })}>Find ranked match</button>
       </div>
     </section>
     <section className="surface stack"><h2>Match history</h2>
