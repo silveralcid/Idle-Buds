@@ -162,7 +162,10 @@ export async function buildApp(options: AppOptions) {
     return { message: 'Signed out.' }
   })
 
-  registerAccountRoutes(app, { pool, clock, secureCookies, credentialLimit: authLimit, readLimit })
+  // Account actions re-check the password but get their own bucket, so they never spend sign-in attempts:
+  // every browser on one LAN address shares the credentials bucket.
+  const accountLimit = { config: { rateLimit: { max: 10, timeWindow: '1 minute', groupId: 'account' } } }
+  registerAccountRoutes(app, { pool, clock, secureCookies, credentialLimit: accountLimit, readLimit })
 
   app.get('/api/health', readLimit, async () => {
     await pool.query('SELECT 1')
