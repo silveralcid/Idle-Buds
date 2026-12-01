@@ -173,7 +173,7 @@ export function RankedPanel({ world, state, now, disabled, run }: GamePanelProps
       <p className="muted">Publishing copies your current legal formation. Publish again when you want your defense to reflect a lineup change.</p>
       {ranked.defense.stale && <p className="attention">Your defense uses older battle rules; publish again to be matched.</p>}
       {missing && <p className="attention">{missing.message} <a href={missing.kind === 'limit' ? '#formation' : '#combat'}>{missing.kind === 'limit' ? 'Go to Formation' : 'Go to Combat'}</a></p>}
-      {noOpponent && <p className="attention" aria-live="polite">{noOpponent} Publish your own defense so others can fight you, and check back later.</p>}
+      {noOpponent && <p className="attention" aria-live="polite">{noOpponent} {ranked.published ? 'Check back later.' : 'Publish your own defense so others can fight you, and check back later.'}</p>}
       <div className="row">
         <button disabled={disabled || Boolean(missing)} onClick={() => void run({ type: 'pvp.publish' })}>{ranked.published ? 'Update defense' : 'Publish defense'}</button>
         <button className="primary" disabled={disabled || locked} onClick={() => void run({ type: 'pvp.match' })}>Find ranked match</button>

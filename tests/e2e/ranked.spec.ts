@@ -16,7 +16,8 @@ async function seedTender(username: string) {
   try {
     const state = preparedFixture(username, now, ['pebbleback', 'coilbit', 'spriglet'], 20)
     await pool.query('INSERT INTO accounts(id, username, password_hash) VALUES ($1,$2,$3)', [id, username, await hash(FIXTURE_PASSWORD, 12)])
-    // A rating far from the shared fixtures keeps this pair isolated from other specs' published defenses.
+    // Browser specs run serially (one worker). Clear leftover defenses so the pool starts empty for this pair.
+    await pool.query('DELETE FROM pvp_defenses')
     await pool.query('INSERT INTO players(account_id, state, foreground_at, rating) VALUES ($1,$2,$3,2500)', [id, state, now])
   } finally { await pool.end() }
 }
@@ -32,7 +33,7 @@ async function signIn(page: Page, username: string) {
 
 test('explains ranked, refuses honestly with no opponent, then matches a published defense and replays it', async ({ page, browser }) => {
   const suffix = randomUUID().slice(0, 8)
-  const [attacker, defender] = [`rankedA_${suffix}`, `rankedB_${suffix}`]
+  const [attacker, defender] = [`ranked_a_${suffix}`, `ranked_b_${suffix}`]
   await seedTender(attacker)
   await seedTender(defender)
   const errors: string[] = []

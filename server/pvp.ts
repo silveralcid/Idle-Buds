@@ -62,7 +62,7 @@ type Skip = keyof typeof SKIPPED
 const SKIP_ORDER = Object.keys(SKIPPED) as Skip[]
 const ELIGIBLE = SKIP_ORDER.map((key) => `NOT (${SKIPPED[key]})`).join(' AND ')
 /** A defense counted under its first reason only, in SKIP_ORDER. */
-const firstSkip = (key: Skip) => [SKIPPED[key], ...SKIP_ORDER.slice(0, SKIP_ORDER.indexOf(key)).map((earlier) => `NOT (${SKIPPED[earlier]})`)].join(' AND ')
+const firstSkip = (key: Skip) => [...SKIP_ORDER.slice(0, SKIP_ORDER.indexOf(key)).map((earlier) => `NOT (${SKIPPED[earlier]})`), SKIPPED[key]].join(' AND ')
 
 const candidateParams = (who: Lineup, now: number) => [
   who.playerId, RULES_VERSION, who.progression, Math.ceil(who.strength * 0.65), Math.floor(who.strength / 0.65),
@@ -73,7 +73,7 @@ async function rankedAvailability(db: PoolClient, who: Lineup, now: number): Pro
   const { rows: [row] } = await db.query<Record<Skip | 'published' | 'eligible', number> & { next_met: Date | null }>(
     `SELECT count(*)::int AS published, count(*) FILTER (WHERE ${ELIGIBLE})::int AS eligible,
         ${SKIP_ORDER.map((key) => `count(*) FILTER (WHERE ${firstSkip(key)})::int AS ${key}`).join(', ')},
-        min(CASE WHEN ${firstSkip('recent')} THEN ${MET_AT} END) AS next_met
+        min(${MET_AT}) FILTER (WHERE ${firstSkip('recent')}) AS next_met
       ${CANDIDATES}`,
     candidateParams(who, now),
   )

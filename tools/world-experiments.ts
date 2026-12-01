@@ -507,7 +507,8 @@ async function runRankedCohort(pool: Pool) {
       const name = `ranked_${String(index).padStart(2, '0')}`
       const response = await app.inject({
         method: 'POST', url: '/api/register', headers: { origin: ORIGIN, 'content-type': 'application/json' },
-        payload: { username: name, password: FIXTURE_PASSWORD },
+        // Registration is rate limited per client address; each synthetic account registers from its own.
+        remoteAddress: `127.0.0.${index + 2}`, payload: { username: name, password: FIXTURE_PASSWORD },
       })
       assert.equal(response.statusCode, 200, response.body)
       const entry = response.headers['set-cookie']

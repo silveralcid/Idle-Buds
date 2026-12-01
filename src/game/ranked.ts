@@ -17,16 +17,20 @@ function wait(ms: number) {
   return seconds >= 60 ? `${Math.ceil(seconds / 60)}m` : `${seconds}s`
 }
 
-/** One honest sentence for why nobody can be matched, from the largest exclusion. Used by the server refusal and the UI. */
+/**
+ * One honest sentence for why nobody can be matched. Each defense is counted under its first failing check, so
+ * the deepest non-zero reason is true of every defense in it: all of them passed the earlier checks.
+ * Used by the server refusal and the UI.
+ */
 export function noOpponentReason(availability: RankedAvailability, now: number): string {
   if (availability.published === 0) return 'No other Tender has published a defense under the current battle rules yet.'
-  const [top] = [...EXCLUSION_ORDER].sort((a, b) => availability.excluded[b] - availability.excluded[a])
-  switch (top) {
-    case 'progression': return 'No published defenses at your portal progression yet.'
-    case 'strength': return 'No published defense is close to your team’s strength yet.'
-    case 'rating': return 'Nobody is within your rating band right now.'
-    case 'blocked': return 'The only defenses left belong to Tenders you have blocked or who blocked you.'
+  const deepest = [...EXCLUSION_ORDER].reverse().find((reason) => availability.excluded[reason] > 0)
+  switch (deepest) {
     case 'recent': return availability.nextAt === undefined ? 'You fought everyone available recently.'
       : `You fought everyone available recently — next opponent in ${wait(availability.nextAt - now)}.`
+    case 'blocked': return 'The only defenses within your range belong to Tenders you have blocked or who blocked you.'
+    case 'rating': return 'Defenses near your strength are outside your rating band right now.'
+    case 'strength': return 'No defense at your portal progression is close to your team’s strength yet.'
+    default: return 'No published defenses at your portal progression yet.'
   }
 }
