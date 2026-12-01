@@ -222,3 +222,30 @@ export function tierFixturesM3(tier: TierId) {
     tenderLed,
   }
 }
+
+/**
+ * Method M4. Builds Command-stance teams of the given species at the tier: the tier's median-bonus weapon and armor on the Tender,
+ * every Bud at the tier's Bud level, highest health in front. Champion is the same team with `commander.stance = 'champion'`.
+ */
+export function m4Builder(tier: TierId) {
+  const state = tierState(tier)
+  const gear = [bestGear(tier, 'weapon', state), bestGear(tier, 'armor', state)]
+  let base = state
+  base.equipment = gear.map((asset, index) => ({ id: `gear-c05-${index}`, definitionId: asset.definitionId, slot: asset.slot, bonus: asset.bonus, technique: asset.technique as Gear['technique'] }))
+  for (const piece of base.equipment) base = applyCommand(base, { type: 'equip', slot: piece.slot, gearId: piece.id }, 0).state
+  return {
+    gear,
+    build(speciesIds: readonly string[], genetics?: (position: number) => EggGenetics): BattleTeam {
+      const next = structuredClone(base)
+      for (const [position, speciesId] of speciesIds.entries()) {
+        addBud(next, speciesId, genetics ? genetics(position) : { ...NEUTRAL_GENETICS, ivs: { ...NEUTRAL_GENETICS.ivs } })
+        next.buds[next.buds.length - 1].xp = xpForLevel(TIERS[tier].bud, 'bud')
+      }
+      const ordered = [...next.buds].sort((a, b) => budCombatStats(b).health - budCombatStats(a).health)
+      const placed = applyCommand(next, { type: 'setFormation', budIds: ordered.map(({ id }) => id) }, 0).state
+      const team = buildFormation(placed)
+      team.commander.stance = 'command'
+      return team
+    },
+  }
+}

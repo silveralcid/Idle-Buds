@@ -1,18 +1,18 @@
 import assert from 'node:assert/strict'
 import { mkdir, writeFile } from 'node:fs/promises'
-import { TRAITS } from '../src/data/catalog.ts'
+import { TRAITS, ZONES } from '../src/data/catalog.ts'
 import { IV_KEYS, MAX_IV } from '../src/game/breeding.ts'
 import { COMMAND_AURA, MAX_BATTLE_ROUNDS, resolveBattle } from '../src/game/index.ts'
 import { pick, sourceFor } from '../src/game/random.ts'
 import type { BattleResult, BattleTeam, EggGenetics } from '../src/game/types.ts'
-import { NEUTRAL_GENETICS, setCandidate, tierFixtures, tierFixturesM2, tierFixturesM3, TIERS, type StyleFixture, type TierId } from './c05-fixtures.ts'
+import { m4Builder, NEUTRAL_GENETICS, setCandidate, tierFixtures, tierFixturesM2, tierFixturesM3, TIERS, type StyleFixture, type TierId } from './c05-fixtures.ts'
 
 // C05 phase 1: measure the current rules (C0) on budget-matched style fixtures. Default battle options only.
 const mode = process.argv[process.argv.indexOf('--seeds') + 1]
 const arg = (name: string, fallback: string) => process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : fallback
 const method = arg('--method', 'm2')
-assert.ok(method === 'm1' || method === 'm2' || method === 'm3', 'Usage: --method m1|m2|m3 (default m2)')
-assert.ok(mode === 'baseline' || mode === 'holdout' || (mode === 'dev' && method === 'm3'), 'Usage: node tools/experiments-c05.ts --seeds baseline|holdout (m3 also: dev)')
+assert.ok(method === 'm1' || method === 'm2' || method === 'm3' || method === 'm4', 'Usage: --method m1|m2|m3|m4 (default m2)')
+assert.ok(mode === 'baseline' || mode === 'holdout' || (mode === 'dev' && (method === 'm3' || method === 'm4')), 'Usage: node tools/experiments-c05.ts --seeds baseline|holdout (m3, m4 also: dev)')
 // Passed to every battle through the resolver options; the defaults are the current rules.
 const share = Number(arg('--share', '1'))
 const aura = Number(arg('--aura', String(COMMAND_AURA)))
@@ -91,7 +91,7 @@ const out: Record<string, unknown> = {
 }
 const summary: string[] = []
 
-for (const tier of tiers) {
+for (const tier of method === 'm4' ? [] : tiers) {
   const wins = (variant: StyleFixture, others: StyleFixture[]) => others.reduce((sum, other) => sum + pairedShare(variant.team, other.team, prefix('baseline')).firstWins, 0)
   // Counts are chosen on baseline seeds only, in order: Tender-led against Bud-led and the first Hybrid, then Hybrid against Bud-led and the chosen Tender-led. Ties keep the first listed.
   const pickBest = (variants: StyleFixture[], others: StyleFixture[]) => {
@@ -174,6 +174,78 @@ for (const tier of tiers) {
   for (const [label, target] of Object.entries(targets)) summary.push(`  [${target.pass ? 'PASS' : 'FAIL'}] ${label}`)
 }
 
+/** Method M4: stance as a composition choice. Declared in docs/evidence/tests/gear-balance-c05-2026-12-01.md. */
+async function runM4() {
+  const COMPOSITIONS = 40, TEAM_SIZE = 5, SEEDS = 10
+  const set = mode === 'dev' ? 'dev' : mode === 'baseline' ? 'base' : 'hold'
+  const stances = ['command', 'champion'] as const
+  type Stance = (typeof stances)[number]
+  const result: Record<string, unknown> = { method: 'm4', seeds: mode, share, aura: COMMAND_AURA, compositions: COMPOSITIONS, battleSeeds: SEEDS, freshGenetics: mode === 'holdout', tiers: {} }
+  const lines: string[] = [`M4 seeds=${mode} share=${share}`]
+  for (const tier of tiers) {
+    const builder = m4Builder(tier)
+    const species = [...new Set(TIERS[tier].zones.flatMap((zone) => Object.keys(ZONES[zone].encounters)))]
+    const random = sourceFor(`c05-m4-${set}`, tier)
+    const lists = Array.from({ length: COMPOSITIONS }, () => Array.from({ length: TEAM_SIZE }, () => pick(random, species)))
+    const teams = lists.map((list, index) => builder.build(list, mode === 'holdout' ? geneticsFor(index, `m4:${tier}`) : undefined))
+    const pool = Object.fromEntries(stances.map((stance) => [stance, teams.map((team): BattleTeam => ({ ...team, commander: { ...team.commander, stance } }))])) as Record<Stance, BattleTeam[]>
+    let battles = 0, draws = 0
+    // Win share of composition `c` in stance `x` against every other composition of pool `p`, both side orders, paired seeds.
+    const winShare = (c: number, x: Stance, p: Stance) => {
+      let wins = 0, total = 0
+      for (let o = 0; o < COMPOSITIONS; o += 1) {
+        if (o === c) continue
+        for (let i = 0; i < SEEDS; i += 1) {
+          for (const swap of [false, true]) {
+            const self = pool[x][c], other = pool[p][o], seed = `c05-m4-${set}-${i}`
+            const outcome = swap ? resolveBattle(other, self, seed, battleOptions) : resolveBattle(self, other, seed, battleOptions)
+            assert.ok(outcome.rounds <= MAX_BATTLE_ROUNDS)
+            total += 1
+            if (outcome.winner === 'draw') draws += 1
+            else if ((outcome.winner === 'left') !== swap) wins += 1
+          }
+        }
+      }
+      battles += total
+      return wins / total
+    }
+    const rows = lists.map((list, c) => ({
+      species: list,
+      formation: teams[c].buds.map((unit) => ({ speciesId: unit.speciesId, attack: unit.attack, health: unit.health })),
+      pools: Object.fromEntries(stances.map((p) => {
+        const command = winShare(c, 'command', p), champion = winShare(c, 'champion', p)
+        return [p, { command: round(command, 4), champion: round(champion, 4), g: round(champion - command, 4) }]
+      })) as Record<Stance, { command: number; champion: number; g: number }>,
+    }))
+    const drawShare = draws / battles
+    const drawsPass = drawShare <= 0.05
+    const poolResults = Object.fromEntries(stances.map((p) => {
+      const gains = rows.map((row) => row.pools[p].g)
+      const positive = gains.filter((g) => g > 0).length / COMPOSITIONS
+      const meanAbs = gains.reduce((sum, g) => sum + Math.abs(g), 0) / COMPOSITIONS
+      const mean = gains.reduce((sum, g) => sum + g, 0) / COMPOSITIONS
+      return [p, { shareChampionBetter: round(positive), meanAbsG: round(meanAbs, 4), meanG: round(mean, 4), target1: positive >= 0.2 && positive <= 0.8, target2: meanAbs >= 0.05 }]
+    }))
+    ;(result.tiers as Record<string, unknown>)[tier] = {
+      levels: TIERS[tier], weapon: builder.gear[0], armor: builder.gear[1], species, compositions: rows, pools: poolResults,
+      battles, draws, drawShare: round(drawShare, 4), target3: drawsPass,
+    }
+    lines.push(`\n== ${tier}: ${species.length} species, Tender ${teams[0].commander.attack}/${teams[0].commander.health}, ${battles} battles`)
+    for (const p of stances) {
+      const r = poolResults[p] as { shareChampionBetter: number; meanAbsG: number; meanG: number; target1: boolean; target2: boolean }
+      const flag = (pass: boolean) => pass ? 'PASS' : 'FAIL'
+      lines.push(`  ${p} pool: g>0 ${r.shareChampionBetter} | mean|g| ${r.meanAbsG} | mean g ${r.meanG} | draws ${round(drawShare, 4)} | T1 ${flag(r.target1)} T2 ${flag(r.target2)} T3 ${flag(drawsPass)}`)
+    }
+  }
+  await mkdir('.repo-local', { recursive: true })
+  await writeFile(`.repo-local/c05-${mode}-m4-s${share}.json`, JSON.stringify(result, null, 2) + '\n')
+  console.log(lines.join('\n'))
+}
+
+if (method === 'm4') {
+  await runM4()
+  process.exit(0)
+}
 await mkdir('.repo-local', { recursive: true })
 await writeFile(method === 'm3' ? `.repo-local/c05-${mode}-m3-s${share}-a${aura}.json` : `.repo-local/c05-${mode}${method === 'm1' ? '-m1' : ''}${candidate === 'c0' ? '' : `-${candidate}`}.json`, JSON.stringify(out, null, 2) + '\n')
 console.log(summary.join('\n'))
