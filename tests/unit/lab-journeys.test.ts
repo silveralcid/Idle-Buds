@@ -276,10 +276,13 @@ describe('journey policy v4', () => {
     state.inventory = { 'portal-dust': 20, scrap: 60, 'capture-kit': 12, fiber: 10 }
     return state
   }
+  /** The Tender is mid-battle, so the alternation lets the next plan take a need. */
+  const battling = (state: GameState) => { state.activities.tender = applyCommand(state, { type: 'startActivity', order: { kind: 'battle', zoneId: 'earth' } }, 0).state.activities.tender }
   const starts = (commands: GameCommand[]) => commands.filter((command): command is Extract<GameCommand, { type: 'startActivity' }> => command.type === 'startActivity')
 
   it('never issues a craft whose inputs are missing; it gathers them first', () => {
     const state = synthesisWithoutGreens()
+    battling(state)
     const plan = starts(journeyActions(publicState(state)).commands)
     expect(plan.some(command => command.order.kind === 'craft' && command.order.recipeId === 'portal-compound' && command.workerId !== undefined)).toBe(false)
     const tender = plan.find(command => command.workerId === undefined)
@@ -333,6 +336,7 @@ describe('journey policy v4', () => {
         state.xp.Crafting = 4_000
         state.inventory = { scrap: 20, fiber: 10, 'portal-compound': 2, 'capture-kit': 5 }
         state.equipment.push({ id: 'gear-armor', definitionId: 'fiber-vest', slot: 'armor', bonus: 3 })
+        battling(state)
         const order = starts(journeyActions(publicState(state)).commands).find(command => command.workerId === undefined)?.order
         expect(order, discipline).toEqual({ kind: 'craft', recipeId: gearId, count: 1 })
         break
@@ -341,29 +345,64 @@ describe('journey policy v4', () => {
   })
 
 
-  it('does not train Crafting by grinding kits past a few levels: the Tender battles instead (holdout seed 1 shape)', () => {
+  it('alternates: a training chain never takes two check-ins in a row while the zone has uncaught species (holdout seed 1 shape)', () => {
     for (let index = 0; index < 200; index += 1) {
-      const state = createPlayer('Lab Tender', 0, `grind-${index}`)
+      let state = createPlayer('Lab Tender', 0, `grind-${index}`)
       addBud(state, 'spriglet', { ivs, sex: 'Female', trait: 'Keen' })
       if (chooseDiscipline(publicState(state)) !== 'Resonance') continue
-      // One Bud already working, a Resonance account with Crafting 4: its Portal Tuner needs Crafting 8, the second rig 14.
+      // A Resonance account, one Bud, Crafting 4: Portal Tuner needs Crafting 8 and the second rig 14. Every other input is in stock.
       state.stats.catches = 1
       state.stats.wins = 5
       state.upgrades.worker = 1
       state.coins = 80
       state.xp.Crafting = 300
       expect(levelForXp(state.xp.Crafting)).toBeLessThan(8)
-      expect(levelForXp(state.xp.Crafting)).toBeGreaterThan(3)
-      state.inventory = { 'portal-dust': 10, fiber: 20, scrap: 12, 'capture-kit': 4, 'portal-compound': 4 }
+      state.inventory = { 'portal-dust': 10, fiber: 20, scrap: 40, 'capture-kit': 4, 'portal-compound': 4 }
       state.equipment.push({ id: 'gear-armor', definitionId: 'fiber-vest', slot: 'armor', bonus: 3 })
       state.loadout.armor = 'gear-armor'
-      state.activities['bud-working'] = { ...applyCommand(state, { type: 'startActivity', order: { kind: 'gather', nodeId: 'earth-fiber' } }, 0).state.activities.tender, workerId: 'bud-working' }
-      const order = starts(journeyActions(publicState(state)).commands).find(command => command.workerId === undefined)?.order
-      expect(order).toEqual({ kind: 'battle', zoneId: 'earth' })
+      state.equipment.push({ id: 'gear-starter', definitionId: 'scrap-blade', slot: 'weapon', bonus: 2 })
+      state.loadout.weapon = 'gear-starter'
+      const kinds: string[] = []
+      for (let at = 0; at < 12 * 30_000; at += 30_000) {
+        if (at > 0) state = advance(state, at).state
+        const commands = journeyActions(publicState(state)).commands
+        const tenderStart = starts(commands).find(command => command.workerId === undefined)
+        kinds.push(tenderStart ? tenderStart.order.kind : publicState(state).activities.tender?.order.kind ?? 'none')
+        for (const command of commands) { try { state = applyCommand(state, command, at).state } catch (failure) { if (!(failure instanceof RuleError)) throw failure } }
+      }
+      for (let at = 1; at < kinds.length; at += 1) expect(kinds[at - 1] === 'battle' || kinds[at] === 'battle', kinds.join(',')).toBe(true)
+      expect(kinds).toContain('craft')
+      // Leaving: the plan battles, whatever the top need is.
+      const leaving = starts(journeyActions(publicState(state), {}, { departing: true }).commands).find(command => command.workerId === undefined)
+      const order = leaving?.order ?? publicState(state).activities.tender.order
+      expect(order).toMatchObject({ kind: 'battle' })
       return
     }
     throw new Error('No Resonance seed found.')
   })
+
+  it('crafts and wears the starter Scrap Blade when the discipline weapon is not craftable yet, and prefers the discipline weapon afterwards', () => {
+    for (let index = 0; index < 200; index += 1) {
+      const state = createPlayer('Lab Tender', 0, `starter-${index}`)
+      addBud(state, 'pebbleback', { ivs, sex: 'Female', trait: 'Keen' })
+      if (chooseDiscipline(publicState(state)) !== 'Resonance') continue
+      state.stats.catches = 1
+      state.inventory = { scrap: 20, fiber: 10, 'capture-kit': 5 }
+      state.equipment.push({ id: 'gear-armor', definitionId: 'fiber-vest', slot: 'armor', bonus: 3 })
+      state.loadout.armor = 'gear-armor'
+      battling(state)
+      const order = starts(journeyActions(publicState(state)).commands).find(command => command.workerId === undefined)?.order
+      expect(order).toEqual({ kind: 'craft', recipeId: 'scrap-blade', count: 1 })
+      // With both owned, the discipline weapon wins over a better-rolled starter.
+      state.equipment.push({ id: 'gear-starter', definitionId: 'scrap-blade', slot: 'weapon', bonus: 3 }, { id: 'gear-tuner', definitionId: 'portal-tuner', slot: 'weapon', bonus: 1 })
+      state.xp.Crafting = 4_000
+      const equip = journeyActions(publicState(state)).commands.find(command => command.type === 'equip' && command.slot === 'weapon')
+      expect(equip).toEqual({ type: 'equip', slot: 'weapon', gearId: 'gear-tuner' })
+      return
+    }
+    throw new Error('No Resonance seed found.')
+  })
+
   it('assigns an idle Fishing Bud to Fishing and trains Fishing for a Fishing-gated input', () => {
     const state = createPlayer('Lab Tender', 0, seed)
     addBud(state, 'mirrorgill', { ivs, sex: 'Female', trait: 'Keen' })

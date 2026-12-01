@@ -16,8 +16,8 @@ export interface JourneyOptions { departing?: boolean }
 
 const ZONE_ORDER: readonly ZoneId[] = ['earth', 'glassreach', 'hollowtide']
 const WORKER_SKILLS: readonly ProductionSkill[] = ['Mining', 'Crafting', 'Woodcutting', 'Farming', 'Synthesis', 'Fishing']
-/** The highest level the Tender will raise by crafting kits for training. Gathering skills train at their nodes and are not limited. */
-const MAX_CRAFT_TRAINING_LEVEL = 3
+/** Worn until the discipline's own first weapon exists, so no account fights unarmed. */
+const STARTER_WEAPON = 'scrap-blade'
 export const DISCIPLINES = ['Melee', 'Ranged', 'Resonance'] as const
 export type Discipline = typeof DISCIPLINES[number]
 
@@ -78,20 +78,19 @@ export function journeyActions(view: PlayerView, _memory: JourneyMemory = {}, op
   // 1. Target the lowest unlocked zone that still has an uncollected species.
   const owned = new Set(view.buds.map(bud => bud.speciesId))
   const unlocked = ZONE_ORDER.filter(zone => view.unlockedZones.includes(zone))
-  const zone: ZoneId = unlocked.find(candidate => Object.keys(ZONES[candidate].encounters).some(id => !owned.has(id)))
-    ?? unlocked.at(-1) ?? 'earth'
+  const unfinished = unlocked.find(candidate => Object.keys(ZONES[candidate].encounters).some(id => !owned.has(id)))
+  const zone: ZoneId = unfinished ?? unlocked.at(-1) ?? 'earth'
+  /** The target zone still has a species this account does not own. */
+  const uncaught = unfinished !== undefined
   const kit = Object.keys(CAPTURE_ITEMS)[ZONES[zone].tier - 1]
   const filters = [{ condition: 'new' as const, itemId: kit }, { condition: 'any' as const, itemId: 'skip' }]
   const filterChanged = JSON.stringify(filters) !== JSON.stringify(view.captureFilters)
 
   // 2. Resolve the next Tender order for an item: gather, craft, battle for Portal Dust, or train a gated skill.
-  function train(skill: Skill, depth: number, required: number): Step {
+  function train(skill: Skill, depth: number): Step {
     const nodes = Object.entries(NODES).filter(([, node]) => node.skill === skill && view.unlockedZones.includes(node.zoneId) && level(skill) >= node.level)
       .sort((a, b) => b[1].level - a[1].level)
     if (nodes.length) return { kind: 'gather', nodeId: nodes[0][0], count: 6 }
-    // Training by crafting kits is slow, and each batch hands the Tender straight back to training. Past a few levels it would
-    // starve the patrol of battles for hours, so higher requirements wait until the level comes from ordinary play.
-    if (required > MAX_CRAFT_TRAINING_LEVEL) return null
     const base = Object.values(RECIPES).find(recipe => recipe.skill === skill && recipe.level === 1 && 'itemId' in recipe.output)
     return base && 'itemId' in base.output ? obtain(base.output.itemId, have(base.output.itemId) + 3, depth + 1) : null
   }
@@ -101,7 +100,7 @@ export function journeyActions(view: PlayerView, _memory: JourneyMemory = {}, op
       const step = obtain(item, quantity * times, depth + 1)
       if (step !== 'done') return step
     }
-    if (level(recipe.skill) < recipe.level) return train(recipe.skill, depth + 1, recipe.level)
+    if (level(recipe.skill) < recipe.level) return train(recipe.skill, depth + 1)
     return { kind: 'craft', recipeId, count: times }
   }
   function obtain(item: string, quantity: number, depth = 0): Step {
@@ -113,7 +112,7 @@ export function journeyActions(view: PlayerView, _memory: JourneyMemory = {}, op
     const nodes = Object.entries(NODES).filter(([, node]) => node.itemId === item && view.unlockedZones.includes(node.zoneId))
     const ready = nodes.filter(([, node]) => level(node.skill) >= node.level).sort((a, b) => a[1].durationMs - b[1].durationMs)
     if (ready.length) return { kind: 'gather', nodeId: ready[0][0], count: Math.min(missing, 40) }
-    return nodes.length ? train(nodes[0][1].skill, depth + 1, nodes[0][1].level) : null
+    return nodes.length ? train(nodes[0][1].skill, depth + 1) : null
   }
 
   // 3b. Bud work (after breeding): one Bud per production skill within worker capacity, matched to aptitude.
@@ -182,9 +181,10 @@ export function journeyActions(view: PlayerView, _memory: JourneyMemory = {}, op
     const best = view.equipment.filter(gear => {
       if (gear.slot !== slot) return false
       const definition = GEAR_DEFINITIONS[gear.definitionId]
-      if (slot === 'weapon' && definition.skill !== discipline) return false
+      if (slot === 'weapon' && definition.skill !== discipline && gear.definitionId !== STARTER_WEAPON) return false
       return level(definition.skill ?? 'Vitality') >= definition.level
-    }).sort((a, b) => b.bonus - a.bonus)[0]
+    }).sort((a, b) => Number(GEAR_DEFINITIONS[b.definitionId].skill === discipline) - Number(GEAR_DEFINITIONS[a.definitionId].skill === discipline)
+      || b.bonus - a.bonus)[0]
     if (best && view.loadout[slot] !== best.id) {
       equips.push({ type: 'equip', slot, gearId: best.id })
       decide('gear', `equip ${GEAR_DEFINITIONS[best.definitionId].name} +${best.bonus}`)
@@ -227,7 +227,7 @@ export function journeyActions(view: PlayerView, _memory: JourneyMemory = {}, op
       const step = obtain(item, quantity)
       if (step !== 'done') return step
     }
-    return level(definition.skill) < need.level ? train(definition.skill, 1, need.level) : 'done'
+    return level(definition.skill) < need.level ? train(definition.skill, 1) : 'done'
   }
   // Gear: the best rung of the discipline's ladder that is craftable and wearable now, if it beats everything owned.
   // The first rung may be reached by training; later rungs wait until Crafting, discovery and combat level are all met.
@@ -235,6 +235,9 @@ export function journeyActions(view: PlayerView, _memory: JourneyMemory = {}, op
     if (view.stats.catches === 0) return 'done'
     const ladder = gearLadder(slot, discipline)
     const owned = ladder.findLastIndex(rung => view.equipment.some(gear => gear.definitionId === rung.gearId))
+    if (slot === 'weapon' && owned < 0 && level('Crafting') < RECIPES[ladder[0].recipeId].level && !view.equipment.some(gear => gear.definitionId === STARTER_WEAPON)) {
+      return craftStep(STARTER_WEAPON, 1, 0)
+    }
     const target = ladder.findLastIndex((rung, index) => index === 0 || (!unmet(workRequirements(view, { kind: 'craft', recipeId: rung.recipeId }))
       && level(GEAR_DEFINITIONS[rung.gearId].skill ?? 'Vitality') >= GEAR_DEFINITIONS[rung.gearId].level))
     return target > owned ? craftStep(ladder[target].recipeId, 1, 0) : 'done'
@@ -259,12 +262,20 @@ export function journeyActions(view: PlayerView, _memory: JourneyMemory = {}, op
     workerUpgradeStep,
   ]
   let wanted: ActivityOrder = { kind: 'battle', zoneId: zone }
-  for (const need of needs) {
-    const step = need()
-    if (step && step !== 'done') { wanted = step; break }
+  // While the target zone has uncaught species the Tender alternates: after any order that was not a battle it battles for a check-in,
+  // so a supply or training chain can never take every check-in. The kit need (nothing to capture with otherwise) is exempt.
+  const lastWasBattle = tender?.order.kind === 'battle'
+  const kitStep = needs[0]()
+  if (kitStep && kitStep !== 'done') wanted = kitStep
+  else if (!uncaught || lastWasBattle) {
+    for (const need of needs.slice(1)) {
+      const step = need()
+      if (step && step !== 'done') { wanted = step; break }
+    }
   }
   // Leaving: keep a gather going, otherwise keep battling the target zone, so the Tender is never idle while away.
-  if (options.departing && wanted.kind === 'gather') wanted = { kind: 'gather', nodeId: wanted.nodeId }
+  if (options.departing && uncaught && !(kitStep && kitStep !== 'done')) wanted = { kind: 'battle', zoneId: zone }
+  else if (options.departing && wanted.kind === 'gather') wanted = { kind: 'gather', nodeId: wanted.nodeId }
   else if (options.departing && wanted.count !== undefined) wanted = { kind: 'battle', zoneId: zone }
   const restart = stopTender || !tender || tender.status === 'complete'
     || tender.order.kind !== wanted.kind || target(tender.order) !== target(wanted)
