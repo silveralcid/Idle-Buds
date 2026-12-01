@@ -161,7 +161,9 @@ function Clan({ world, state, disabled, run }: GamePanelProps & { world: WorldVi
 export function RankedPanel({ world, state, now, disabled, run }: GamePanelProps & { world: WorldView }) {
   const { ranked } = world
   const missing = unmet(rankedRequirements(state))
-  const noOpponent = !missing && ranked.availability?.eligible === 0 ? noOpponentReason(ranked.availability, now) : null
+  // A recently fought opponent whose wait has passed may be eligible again before the view refreshes; let the server decide.
+  const waited = ranked.availability?.nextAt !== undefined && ranked.availability.nextAt <= now
+  const noOpponent = !missing && !waited && ranked.availability?.eligible === 0 ? noOpponentReason(ranked.availability, now) : null
   const locked = Boolean(missing) || Boolean(noOpponent)
   return <div className="stack">
     <header className="section-heading"><h1 tabIndex={-1}>Ranked</h1><p>Fight a blind match against another Tender’s published defense.</p></header>
