@@ -65,6 +65,14 @@ npm run restore -- <id>   # verify, move current data to .repo-local/backups/pre
 
 The newest 10 regular backups are kept. Restore never deletes: the previous data is moved to a `pre-restore-*` folder that is never pruned (delete it yourself once satisfied). A backup that fails checksum verification is rejected before anything moves. `npm run play` takes an automatic backup first when the migration set changed since the newest backup or that backup is over 24 hours old; if it cannot (for example the database is still running) it prints a warning and starts anyway. `playtest`, tests and an external `DATABASE_URL` are not backed up.
 
+## World status (owner)
+
+`npm run world:status` prints a compact, read-only report of the world; add `-- --json` for the machine form. It uses `DATABASE_URL`, or with none set starts the local development cluster and stops it afterwards, like `npm run feedback:export`. A cold `npm run backup` still needs the server stopped; this command does not.
+
+It reports: accounts (total, active, deleted); players active in the last hour and 24 hours; open (unrevoked, unexpired) sessions; save versions in use; applied migrations against `migrations/` with any pending listed; feedback counts by kind plus the newest 5 (kind, category, time and the first 60 characters of the message on one line, control characters removed); the newest backup, its age and the backup count; and the data-directory size (`.repo-local/postgres`, "not found" with an external database).
+
+"Active" means the save's `lastAt`, which the server advances to server time on every save and progression. It is the best recorded signal (there is no login or last-seen column), so it undercounts a player who is only idle-offline and counts one whose client just synchronised. The report never contains password hashes, session tokens, full report bodies, report context or IP addresses, and runs in a single `READ ONLY` transaction. The core is `tools/world-status-core.ts`; it is tested by `tests/integration/world-status.test.ts`.
+
 ## Verification
 
 ```sh
