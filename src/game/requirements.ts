@@ -1,4 +1,5 @@
 import { DISCOVERIES, GEAR_DEFINITIONS, itemLabel, NODES, PRODUCTION_SKILLS, RECIPES, UPGRADES, ZONES } from '../data/catalog.ts'
+import { note } from './journal.ts'
 import { LEARN_MIN_LEVEL, MAX_QUEUE, requireRule, TENDER_ID } from './limits.ts'
 import { budLevelForXp, inventoryCapacity, inventorySlotsUsed, itemCount, levelForXp, upgradeRequirement } from './progression.ts'
 import { activityAssigned, isBudCommitted } from './breeding.ts'
@@ -113,10 +114,13 @@ export function zoneRequirements(state: PlayerView, zoneId: ZoneId): Requirement
 }
 
 /** One in-order pass over the zones; a zone opens when its previous zone is open and its anyOf is met. */
-export function unlockEligibleZones(state: GameState): void {
+export function unlockEligibleZones(state: GameState, at: number): void {
   for (const zoneId of Object.keys(ZONES) as ZoneId[]) {
     const requirements = zoneRequirements(state, zoneId)
-    if (requirements.length > 0 && !unmet(requirements)) state.unlockedZones.push(zoneId)
+    if (requirements.length > 0 && !unmet(requirements)) {
+      state.unlockedZones.push(zoneId)
+      note(state, { at, kind: 'zone', zoneId })
+    }
   }
 }
 

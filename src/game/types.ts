@@ -196,6 +196,18 @@ export interface ChallengeRecord {
   last: { won: boolean; waves: BattleResult[] }
 }
 
+/** A notable fact, stamped with simulated game time. `n` counts up forever so clients can tell what is new. */
+export type JournalEntry = { n: number; at: number } & (
+  | { kind: 'skill'; skill: Skill; level: number }
+  | { kind: 'bud-level'; budId: string; speciesId: string; level: number }
+  | { kind: 'zone'; zoneId: ZoneId }
+  | { kind: 'species'; speciesId: string }
+  | { kind: 'hatch'; speciesId: string }
+  | { kind: 'challenge'; challengeId: string }
+  | { kind: 'gear-max'; gearId: string; bonus: number }
+)
+export type JournalFact = JournalEntry extends infer E ? E extends JournalEntry ? Omit<E, 'n'> : never : never
+
 export interface PlayerView {
   version: number
   name: string
@@ -229,6 +241,8 @@ export interface PlayerView {
   presets?: (FormationPreset | null)[]
   /** Challenge ladder records by challenge id; absent until the first attempt. */
   challenges?: Record<string, ChallengeRecord>
+  /** Newest-last event journal, capped; absent means empty. */
+  journal?: JournalEntry[]
 }
 
 export interface GameState extends PlayerView {
