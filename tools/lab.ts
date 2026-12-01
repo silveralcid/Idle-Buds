@@ -10,13 +10,13 @@ const HELP = `Idle Buds experiment lab
   npm run lab -- smoke
   npm run lab -- run production-recovery --seeds baseline --variant daily
   npm run lab -- run policy-progression --variant producer
-  npm run lab -- select <baseline-run-id>   (required before --seeds holdout|holdout-2)
+  npm run lab -- select <baseline-run-id>   (required before --seeds holdout|holdout-2|holdout-3)
   npm run lab -- report <run-id>
   npm run lab -- replay <run-id>
   npm run lab -- compare <baseline-run-id> <candidate-run-id>
   npm run lab -- content
 
-Run options: --seeds smoke|baseline(tuning)|holdout|holdout-2 (need a selection), --variant <registered-variant>
+Run options: --seeds smoke|baseline(tuning)|holdout|holdout-2|holdout-3 (need a selection), --variant <registered-variant>
 Tighten a run: --max-actions N --max-events N --max-simulated-ms N --max-wall-ms N
 All output is JSON. Run/report return concise evidence; raw traces remain in artifacts.
 Artifact root: IDLE_BUDS_LAB_ARTIFACT_ROOT (default .repo-local/lab/runs).
