@@ -4,6 +4,7 @@ import { ITEM_DEFINITIONS } from '../src/data/index.ts'
 import { isBudCommitted, canReceiveItems, canReceiveGear, budSlotsUsed, MAX_BUDS, MAX_COINS } from '../src/game/index.ts'
 import type { Bud, GameState, Gear } from '../src/game/types.ts'
 import { TAX_BENEFIT_STAGE } from '../src/game/clan-goals.ts'
+import { recordSpecies } from '../src/game/collection.ts'
 import { fillTax } from '../src/game/market-rules.ts'
 import { lockRawPlayer, reconcilePlayer, savePlayer } from './db.ts'
 import { requireRule } from './errors.ts'
@@ -196,6 +197,8 @@ export async function marketCommand(
     takeItem(seller, listing.item_id, command.quantity)
   }
   giveEscrow(buyer, listing, command.quantity)
+  // Only the buyer discovers a species this way; a cancelled listing returns the seller's own Bud.
+  if (listing.asset_kind === 'bud' && listing.instance) recordSpecies(buyer, (listing.instance as Bud).speciesId, 'received', now)
   addCoins(seller, gross - tax)
   if (buying && command.quantity === listing.remaining) delete counterpart.state.storageReservations[listing.id]
   await savePlayer(db, listing.owner_id, counterpart.state, counterpart.foregroundAt, counterpart.summary)

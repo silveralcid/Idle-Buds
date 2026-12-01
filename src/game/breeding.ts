@@ -1,4 +1,5 @@
 import { SPECIES, TRAITS } from '../data/catalog.ts'
+import { recordSpecies } from './collection.ts'
 import { MAX_BUDS, MAX_EGGS, requireRule } from './limits.ts'
 import { budSlotsUsed, itemCount, takeItems } from './progression.ts'
 import { eventRandom, instanceId, pick } from './random.ts'
@@ -7,7 +8,12 @@ import type { Activity, Bud, EggGenetics, GameState, PlayerView, Species } from 
 
 export const BREEDING_MS = 90_000
 export const INCUBATION_MS = 120_000
-const IV_KEYS = ['attack', 'health', 'gather', 'craft'] as const
+/** Chance an IV comes from each parent (the other roll outcomes are fully random). Tonic raises the IV share. */
+export const PARENT_IV_WEIGHT = 0.4
+export const ENHANCED_PARENT_IV_WEIGHT = 0.45
+/** Chance the trait comes from each parent. */
+export const PARENT_TRAIT_WEIGHT = 0.4
+export const IV_KEYS = ['attack', 'health', 'gather', 'craft'] as const
 
 export function activityAssigned(activity: Activity | undefined): boolean {
   return activity !== undefined && (activity.remainingCount !== 0 || activity.queue.length > 0)
@@ -48,7 +54,7 @@ function randomIv(random: Random): number {
 }
 
 export function rollGenetics(species: Species, random: Random, parents?: { primary: Bud; secondary: Bud; enhanced: boolean }): EggGenetics {
-  const parentWeight = parents?.enhanced ? 0.45 : 0.4
+  const parentWeight = parents?.enhanced ? ENHANCED_PARENT_IV_WEIGHT : PARENT_IV_WEIGHT
   const ivs = Object.fromEntries(IV_KEYS.map((iv) => {
     const roll = random()
     const value = parents && roll < parentWeight * 2
@@ -57,8 +63,8 @@ export function rollGenetics(species: Species, random: Random, parents?: { prima
     return [iv, value]
   })) as EggGenetics['ivs']
   const traitRoll = random()
-  const trait = parents && traitRoll < 0.8
-    ? (traitRoll < 0.4 ? parents.primary : parents.secondary).trait
+  const trait = parents && traitRoll < PARENT_TRAIT_WEIGHT * 2
+    ? (traitRoll < PARENT_TRAIT_WEIGHT ? parents.primary : parents.secondary).trait
     : pick(random, TRAITS)
   const sex = species.asexual ? 'Asexual' : random() < 0.5 ? 'Female' : 'Male'
   return { ivs, trait, sex }
@@ -97,4 +103,5 @@ export function hatchEgg(state: GameState, eggId: string, at: number): void {
   state.eggs = state.eggs.filter((entry) => entry.id !== egg.id)
   delete state.eggGenetics[egg.id]
   state.stats.hatched += 1
+  recordSpecies(state, egg.speciesId, 'hatched', at)
 }

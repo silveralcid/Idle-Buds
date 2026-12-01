@@ -201,7 +201,7 @@ describe('saves carry parents, eggs and traits through migration', () => {
     addEgg(state, 'pebbleback', { ivs: { attack: 3, health: 4, gather: 5, craft: 6 }, sex: 'Male', trait: 'Precise' }, 0, 'wild')
     state.version = 2
     const migrated = migrateState(JSON.parse(JSON.stringify(state)))
-    expect(migrated.version).toBe(3)
+    expect(migrated.version).toBe(4)
     expect(migrated.breeding).toEqual(state.breeding)
     expect(migrated.eggs).toEqual(state.eggs)
     expect(migrated.eggGenetics).toEqual(state.eggGenetics)

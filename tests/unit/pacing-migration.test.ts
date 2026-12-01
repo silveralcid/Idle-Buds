@@ -58,8 +58,8 @@ describe('versioned XP curve', () => {
 
   it('bumps the save version but not the battle-rules version', () => {
     // RULES_VERSION seeds battle RNG and keys ranked defenses; version 2 adds the C01 combat roles.
-    expect([RULES_VERSION, SAVE_VERSION]).toEqual([2, 3])
-    expect(createPlayer('Tester', 0, 'seed').version).toBe(3)
+    expect([RULES_VERSION, SAVE_VERSION]).toEqual([2, 4])
+    expect(createPlayer('Tester', 0, 'seed').version).toBe(4)
   })
 })
 
@@ -110,13 +110,13 @@ describe('save migration 2 to 3', () => {
     state.buds.forEach((bud, index) => { bud.technique = index % 2 ? 'Guard' : undefined; bud.bond = index % 4 })
     SKILLS.forEach((skill, index) => { state.xp[skill] = shipped(1 + index * 14, 8) + index })
     const migrated = migrateState(state)
-    expect(migrated.version).toBe(3)
+    expect(migrated.version).toBe(4)
     state.buds.forEach((bud, index) => {
       expect(budLevelForXp(migrated.buds[index].xp)).toBe(levels[index])
       expect(migrated.buds[index]).toEqual({ ...bud, xp: migrated.buds[index].xp })
     })
     for (const skill of SKILLS) expect(levelForXp(migrated.xp[skill])).toBeGreaterThanOrEqual(levelOnCurve(state.xp[skill], 8, XP_CURVE_V1))
-    expect({ ...migrated, xp: {}, buds: [], version: 0 }).toEqual({ ...state, xp: {}, buds: [], version: 0 })
+    expect({ ...migrated, xp: {}, buds: [], version: 0, speciesLog: {} }).toEqual({ ...state, xp: {}, buds: [], version: 0, speciesLog: {} })
   })
 
   it('maps capped old XP to the new level 99 thresholds', () => {
@@ -136,14 +136,14 @@ describe('save migration 2 to 3', () => {
     Reflect.deleteProperty(state, 'pendingRewards')
     Reflect.deleteProperty(state, 'storageReservations')
     const migrated = migrateState(state)
-    expect(migrated.version).toBe(3)
+    expect(migrated.version).toBe(4)
     expect(migrated.upgrades.remote).toBe(0)
     expect(migrated.coins).toBe(UPGRADES.remote.coins)
     expect(migrated.inventory.quartz).toBe(2)
     expect(levelForXp(migrated.xp.Melee)).toBe(20)
   })
 
-  it('is idempotent, leaves version 3 untouched, and rejects unknown versions', () => {
+  it('is idempotent, leaves the current version untouched, and rejects unknown versions', () => {
     const state = v2Player()
     state.xp.Mining = shipped(5, 8) + 3
     state.xp.Melee = shipped(30, 8) + 100
@@ -151,7 +151,7 @@ describe('save migration 2 to 3', () => {
     const once = migrateState(state)
     expect(migrateState(once)).toEqual(once)
     expect(migrateState(JSON.parse(JSON.stringify(once)))).toEqual(once)
-    expect(() => migrateState({ ...state, version: 4 })).toThrow('Unsupported')
+    expect(() => migrateState({ ...state, version: 5 })).toThrow('Unsupported')
   })
 
   it('does not uplift combat skills', () => {
@@ -213,7 +213,7 @@ describe('save migration 2 to 3', () => {
     state.xp.Melee = shipped(30, 8) + 100
     addTestBud(state, 4_321)
     const { state: migrated, summary } = advance(state, state.lastAt)
-    expect(migrated.version).toBe(3)
+    expect(migrated.version).toBe(4)
     expect(summary.xp).toEqual({})
     expect(summary.budXp).toEqual({})
   })
