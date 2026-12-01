@@ -109,7 +109,8 @@ export interface BattleUnit {
 
 export interface BattleTeam {
   buds: BattleUnit[]
-  commander: BattleUnit
+  /** Tender stance: absent means command (rules v2). Champion keeps a reserve Tender's strength and gives its Buds no aura. */
+  commander: BattleUnit & { stance?: 'command' | 'champion' }
 }
 
 export interface BattleEvent {

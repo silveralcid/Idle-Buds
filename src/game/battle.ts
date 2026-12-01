@@ -8,6 +8,8 @@ export const MAX_BATTLE_ROUNDS = 30
 const MAX_UNIT_STAT = 100
 /** Command aura rate for battle rules version 2 (candidate C1). Only the experiments harness overrides it, per call. */
 export const COMMAND_AURA = 0.15
+/** Share of attack and health a reserve Tender in champion stance keeps. Only the experiments harness overrides it, per call. */
+export const CHAMPION_SHARE = 1
 /** Ability amount multiplier: candidate K2 (doubled), accepted by the owner on December 1, 2026. */
 export const ABILITY_SCALE = 2
 
@@ -60,16 +62,20 @@ export function buildFormation(state: PlayerView): BattleTeam {
  * (reserve Tender) and grants each of that Tender's Buds the Command aura from the raw Tender attack.
  * Shared by the resolver and by playback so both always agree on the stats a result was fought with.
  */
-export function battleRoster(team: BattleTeam, side: string, version: number, aura = COMMAND_AURA): BattleUnit[] {
+export function battleRoster(
+  team: BattleTeam, side: string, version: number, aura = COMMAND_AURA, championShare = CHAMPION_SHARE,
+): BattleUnit[] {
   const reserve = version >= 2 && team.commander.id === TENDER_ID && team.buds.length > 0
-  const bonus = reserve ? Math.floor(team.commander.attack * aura) : 0
+  const champion = reserve && team.commander.stance === 'champion'
+  const bonus = reserve && !champion ? Math.floor(team.commander.attack * aura) : 0
+  const keep = (stat: number) => Math.max(1, Math.floor(champion ? stat * championShare : stat / 2))
   const buds = team.buds.map((unit) => ({
-    ...unit, id: `${side}:${unit.id}`, attack: reserve ? Math.min(MAX_UNIT_STAT, unit.attack + bonus) : unit.attack,
+    ...unit, id: `${side}:${unit.id}`, attack: reserve && !champion ? Math.min(MAX_UNIT_STAT, unit.attack + bonus) : unit.attack,
   }))
   const commander = {
     ...team.commander, id: `${side}:${team.commander.id}`,
-    attack: reserve ? Math.max(1, Math.floor(team.commander.attack / 2)) : team.commander.attack,
-    health: reserve ? Math.max(1, Math.floor(team.commander.health / 2)) : team.commander.health,
+    attack: reserve ? keep(team.commander.attack) : team.commander.attack,
+    health: reserve ? keep(team.commander.health) : team.commander.health,
   }
   return [...buds, commander]
 }
@@ -85,13 +91,16 @@ interface Fighter extends BattleUnit {
 }
 
 export function resolveBattle(
-  left: BattleTeam, right: BattleTeam, seed: string, options: { effects?: boolean; aura?: number; abilityScale?: number } = {},
+  left: BattleTeam, right: BattleTeam, seed: string, options: { effects?: boolean; aura?: number; championShare?: number; abilityScale?: number } = {},
 ): BattleResult {
   const random = sourceFor(seed, 'battle', RULES_VERSION)
   const events: BattleEvent[] = []
   const effects = options.effects !== false
   const aura = options.aura ?? COMMAND_AURA
   requireRule(Number.isFinite(aura) && aura >= 0, 'Invalid command aura.')
+  // Harness only: the share a champion-stance reserve Tender keeps.
+  const championShare = options.championShare ?? CHAMPION_SHARE
+  requireRule(Number.isFinite(championShare) && championShare > 0 && championShare <= 1, 'Invalid champion share.')
   // Harness only: scale 1 is candidate K1, 2 is K2. Pierce has no amount and is unaffected.
   const scale = options.abilityScale ?? ABILITY_SCALE
   requireRule(Number.isSafeInteger(scale) && scale >= 1, 'Invalid ability scale.')
@@ -107,7 +116,7 @@ export function resolveBattle(
         'Invalid battle stats.',
       )
     }
-    return battleRoster(team, side, RULES_VERSION, aura).map((unit) => {
+    return battleRoster(team, side, RULES_VERSION, aura, championShare).map((unit) => {
       const tags = effects ? [unit.ability, unit.technique] : []
       return {
         ...unit, hp: unit.health, entered: false, used: 0, signature: effects ? unit.signature : undefined,

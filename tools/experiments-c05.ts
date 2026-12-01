@@ -1,35 +1,59 @@
 import assert from 'node:assert/strict'
 import { mkdir, writeFile } from 'node:fs/promises'
-import { MAX_BATTLE_ROUNDS, resolveBattle } from '../src/game/index.ts'
-import type { BattleResult, BattleTeam } from '../src/game/types.ts'
-import { setCandidate, tierFixtures, tierFixturesM2, TIERS, type StyleFixture, type TierId } from './c05-fixtures.ts'
+import { TRAITS } from '../src/data/catalog.ts'
+import { IV_KEYS, MAX_IV } from '../src/game/breeding.ts'
+import { COMMAND_AURA, MAX_BATTLE_ROUNDS, resolveBattle } from '../src/game/index.ts'
+import { pick, sourceFor } from '../src/game/random.ts'
+import type { BattleResult, BattleTeam, EggGenetics } from '../src/game/types.ts'
+import { NEUTRAL_GENETICS, setCandidate, tierFixtures, tierFixturesM2, tierFixturesM3, TIERS, type StyleFixture, type TierId } from './c05-fixtures.ts'
 
 // C05 phase 1: measure the current rules (C0) on budget-matched style fixtures. Default battle options only.
 const mode = process.argv[process.argv.indexOf('--seeds') + 1]
-assert.ok(mode === 'baseline' || mode === 'holdout', 'Usage: node tools/experiments-c05.ts --seeds baseline|holdout')
 const arg = (name: string, fallback: string) => process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : fallback
 const method = arg('--method', 'm2')
-assert.ok(method === 'm1' || method === 'm2', 'Usage: --method m1|m2 (default m2)')
+assert.ok(method === 'm1' || method === 'm2' || method === 'm3', 'Usage: --method m1|m2|m3 (default m2)')
+assert.ok(mode === 'baseline' || mode === 'holdout' || (mode === 'dev' && method === 'm3'), 'Usage: node tools/experiments-c05.ts --seeds baseline|holdout (m3 also: dev)')
+// Passed to every battle through the resolver options; the defaults are the current rules.
+const share = Number(arg('--share', '1'))
+const aura = Number(arg('--aura', String(COMMAND_AURA)))
+assert.ok(Number.isFinite(share) && share > 0 && share <= 1, '--share must be in (0, 1]')
+assert.ok(Number.isFinite(aura) && aura >= 0, '--aura must be a non-negative number')
+const battleOptions = { aura, championShare: share }
 const candidate = arg('--candidate', 'c0')
 assert.ok(candidate === 'c0' || candidate === 'g1' || candidate === 'g2', 'Usage: --candidate c0|g1|g2 (default c0)')
 setCandidate(candidate)
 const PAIR_SEEDS = 200
-const MIRROR_SEEDS = method === 'm1' ? 2_000 : 20_000
-const prefix = (kind: 'baseline' | 'holdout') => kind === 'baseline' ? 'c05-base' : 'c05-hold'
+const MIRROR_SEEDS = method === 'm1' || mode === 'dev' ? 2_000 : 20_000
+const prefix = (kind: 'dev' | 'baseline' | 'holdout') => kind === 'dev' ? 'c05-dev' : kind === 'baseline' ? 'c05-base' : 'c05-hold'
+// M3 holdout: fresh Bud genetics per seed index (IVs uniform 0..MAX_IV, random trait), drawn from c05-hold-genetics-<i>.
+const freshGenetics = method === 'm3' && mode === 'holdout'
+function geneticsFor(index: number, domain: string): (position: number) => EggGenetics {
+  const random = sourceFor(`c05-hold-genetics-${index}`, domain)
+  const draws = Array.from({ length: 5 }, (): EggGenetics => {
+    const ivs = Object.fromEntries(IV_KEYS.map((key) => [key, Math.floor(random() * (MAX_IV + 1))])) as EggGenetics['ivs']
+    return { sex: NEUTRAL_GENETICS.sex, trait: pick(random, TRAITS), ivs }
+  })
+  return (position) => draws[position]
+}
+/** Rebuilds a style's team for a seed index when holdout genetics apply; otherwise undefined keeps the fixed team. */
+type Rebuild = ((index: number) => BattleTeam) | undefined
+const rebuildFor = (fixture: StyleFixture, role: string): Rebuild => freshGenetics ? (index) => fixture.rebuild(geneticsFor(index, role)) : undefined
 
 function battle(left: BattleTeam, right: BattleTeam, seed: string): BattleResult {
-  const result = resolveBattle(left, right, seed)
+  const result = resolveBattle(left, right, seed, battleOptions)
   assert.ok(result.rounds <= MAX_BATTLE_ROUNDS)
-  assert.deepEqual(resolveBattle(left, right, seed), result)
+  assert.deepEqual(resolveBattle(left, right, seed, battleOptions), result)
   return result
 }
 
 /** Paired-seed share of `first` against `second`, both side orders. */
-function pairedShare(first: BattleTeam, second: BattleTeam, tag: string) {
+function pairedShare(first: BattleTeam, second: BattleTeam, tag: string, rebuild: [Rebuild, Rebuild] = [undefined, undefined]) {
   let firstWins = 0, secondWins = 0, draws = 0, nonTerminating = 0
   for (let seed = 0; seed < PAIR_SEEDS; seed += 1) {
+    // Independent genetics for the two teams of this seed; both side orders use the same draws.
+    const a = rebuild[0]?.(seed) ?? first, b = rebuild[1]?.(seed) ?? second
     for (const swap of [false, true]) {
-      const result = swap ? battle(second, first, `${tag}-${seed}`) : battle(first, second, `${tag}-${seed}`)
+      const result = swap ? battle(b, a, `${tag}-${seed}`) : battle(a, b, `${tag}-${seed}`)
       nonTerminating += Number(result.rounds >= MAX_BATTLE_ROUNDS && result.winner === 'draw')
       if (result.winner === 'draw') draws += 1
       else if ((result.winner === 'left') !== swap) firstWins += 1
@@ -40,9 +64,11 @@ function pairedShare(first: BattleTeam, second: BattleTeam, tag: string) {
   return { battles, firstWins, secondWins, draws, firstWinShare: firstWins / battles, secondWinShare: secondWins / battles, drawShare: draws / battles, nonTerminating }
 }
 
-function mirror(team: BattleTeam, tag: string) {
+function mirror(fixed: BattleTeam, tag: string, rebuild: Rebuild = undefined) {
   let left = 0, right = 0, draws = 0, nonTerminating = 0
   for (let seed = 0; seed < MIRROR_SEEDS; seed += 1) {
+    // One genetics draw per seed, used on both sides.
+    const team = rebuild?.(seed) ?? fixed
     const result = battle(team, structuredClone(team), `${tag}-${seed}`)
     nonTerminating += Number(result.rounds >= MAX_BATTLE_ROUNDS && result.winner === 'draw')
     if (result.winner === 'left') left += 1
@@ -59,7 +85,10 @@ function mirror(team: BattleTeam, tag: string) {
 
 const round = (value: number, digits = 3) => Number(value.toFixed(digits))
 const tiers = Object.keys(TIERS) as TierId[]
-const out: Record<string, unknown> = { rules: candidate, method, seeds: mode, pairSeeds: PAIR_SEEDS, mirrorSeeds: MIRROR_SEEDS, tiers: {} }
+const out: Record<string, unknown> = {
+  rules: candidate, method, seeds: mode, pairSeeds: PAIR_SEEDS, mirrorSeeds: MIRROR_SEEDS,
+  ...(method === 'm3' ? { share, aura, freshGenetics } : {}), tiers: {},
+}
 const summary: string[] = []
 
 for (const tier of tiers) {
@@ -81,6 +110,12 @@ for (const tier of tiers) {
     const picked = pickBest(variants, [budLed, hybrid])
     tender = variants.find((variant) => variant.style === picked.chosen)!
     choice = { tender: picked }
+  } else if (method === 'm3') {
+    const m3 = tierFixturesM3(tier)
+    fixtures = m3
+    budLed = m3.budLed; hybrid = m3.hybrid; tender = m3.tenderLed
+    choice = { used: { tender: tender.style, hybrid: hybrid.style, budLed: budLed.style }, share, aura }
+    unspendable = { 'Tender-led': round(m3.unspendableMinutes) }
   } else {
     const m2 = tierFixturesM2(tier)
     fixtures = m2
@@ -100,9 +135,9 @@ for (const tier of tiers) {
 
   const pairs: (ReturnType<typeof pairedShare> & { first: keyof typeof styles; second: keyof typeof styles })[] = []
   for (const [index, first] of names.entries()) {
-    for (const second of names.slice(index + 1)) pairs.push({ first, second, ...pairedShare(styles[first].team, styles[second].team, tag) })
+    for (const second of names.slice(index + 1)) pairs.push({ first, second, ...pairedShare(styles[first].team, styles[second].team, tag, [rebuildFor(styles[first], first), rebuildFor(styles[second], second)]) })
   }
-  const mirrors = Object.fromEntries(names.map((name) => [name, mirror(styles[name].team, tag)]))
+  const mirrors = Object.fromEntries(names.map((name) => [name, mirror(styles[name].team, tag, rebuildFor(styles[name], `mirror:${name}`))]))
   const mine = (style: string) => pairs.filter((row) => row.first === style || row.second === style).map((row) => row.first === style ? row.firstWinShare : row.secondWinShare)
   const target1 = names.map((name) => ({ style: name, best: Math.max(...mine(name)), pass: Math.max(...mine(name)) >= 0.4 }))
   const target2 = names.map((name) => ({ style: name, worst: Math.min(...mine(name)), dominates: Math.min(...mine(name)) > 0.8 }))
@@ -117,7 +152,7 @@ for (const tier of tiers) {
   }
 
   const describe = (fixture: StyleFixture) => ({
-    style: fixture.style, spentMinutes: round(fixture.spentMinutes), budgetMinutes: round(fixture.budgetMinutes), tender: fixture.tender,
+    style: fixture.style, ...(method === 'm3' ? { stance: fixture.team.commander.stance ?? 'command' } : {}), spentMinutes: round(fixture.spentMinutes), budgetMinutes: round(fixture.budgetMinutes), tender: fixture.tender,
     gear: fixture.gear.map((g) => ({ ...g, minutes: round(g.minutes) })),
     buds: fixture.buds.map((b) => ({ ...b, minutes: round(b.minutes), patrolMinutes: round(b.patrolMinutes), itemMinutes: round(b.itemMinutes) })),
     formation: fixture.formation,
@@ -140,5 +175,5 @@ for (const tier of tiers) {
 }
 
 await mkdir('.repo-local', { recursive: true })
-await writeFile(`.repo-local/c05-${mode}${method === 'm1' ? '-m1' : ''}${candidate === 'c0' ? '' : `-${candidate}`}.json`, JSON.stringify(out, null, 2) + '\n')
+await writeFile(method === 'm3' ? `.repo-local/c05-${mode}-m3-s${share}-a${aura}.json` : `.repo-local/c05-${mode}${method === 'm1' ? '-m1' : ''}${candidate === 'c0' ? '' : `-${candidate}`}.json`, JSON.stringify(out, null, 2) + '\n')
 console.log(summary.join('\n'))
