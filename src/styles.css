@@ -404,3 +404,6 @@ html[data-reduced-motion='true'] *, html[data-reduced-motion='true'] *::before, 
 .compare-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
 .compare-table th, .compare-table td { padding: .3rem .4rem; border-bottom: 1px solid var(--border); text-align: start; overflow-wrap: anywhere; vertical-align: top; }
 .compare { min-width: 0; }
+
+.feedback-context { max-height: 12rem; overflow: auto; font: .72rem var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+dialog textarea { width: 100%; resize: vertical; }
