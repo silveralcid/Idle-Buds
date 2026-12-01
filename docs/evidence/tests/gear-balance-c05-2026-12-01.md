@@ -1,6 +1,6 @@
 # Evidence — Gear balance at equal acquisition budget (C05) — 2026-12-01
 
-**Status:** EVALUATED — candidates did not meet targets; current rules kept (holdout not run because no candidate was selected). The method sections below were each committed before their measurement. **Kind:** TEST. **Executor:** Claude desktop session (Opus integration owner; Sonnet implementer). **Issue:** [C05 #45](https://github.com/silveralcid/Idle-Buds/issues/45). **Base:** `main` `42e6477` (battle rules v2, K2 abilities).
+**Status:** EVALUATED. No method (M1, M2, M3) or candidate met the targets, so the current rules stay. The holdout was never run, because nothing was selected. This needs an owner decision (see "Decision (M3)"). The method sections below were each committed before their measurement. **Kind:** TEST. **Executor:** Claude desktop session (Opus integration owner; Sonnet implementer). **Issue:** [C05 #45](https://github.com/silveralcid/Idle-Buds/issues/45). **Base:** `main` `42e6477` (battle rules v2, K2 abilities).
 
 **References:**
 - Melvor Idle: equipment is tiered, costs materials and levels, and is weighed against what the same time could otherwise buy.
@@ -242,6 +242,25 @@ Hybrid and Bud-led own identical assets, so that matchup isolates the stance cho
 4. Check targets 5 and 6.
 
 If neither candidate passes, C0 stays, stance is not implemented, and #45 stays open with the results.
+
+## M3 exploration result (dev seeds; no candidates declared; baseline and holdout not run)
+
+**Command:** `node tools/experiments-c05.ts --method m3 --seeds dev --share <s> --aura <a>`.
+- The harness and the stance hook live on the unmerged branch `c05/tender-stance` (commit `6a3cf1a`). The hook adds a harness-only champion share to `resolveBattle`.
+- Command stance is unchanged: in unit tests, its results and events equal those of a team with no stance.
+
+**Fixtures** are identical in every configuration:
+
+| Tier | Budget *B*<sub>T</sub> | Bud-led and Hybrid (same assets) | Tender-led |
+| --- | --- | --- | --- |
+| T1 | 5.9 min | Tender 8/25; five Coilbit 5/9 | Tender 9/26; four Pebbleback 4/11 |
+| T2 | 12.4 min | Tender 14/33; five Shardram 6/16 | Tender 14/34; four Shardram |
+| T3 | 22.1 min | Tender 19/40; five Kelpkeeper 8/20 | Tender 19/40; four Breakwater 8/21 |
+
+Raising gear first leaves Tender-led short of a fifth Bud at every tier. At T3 its gear is already at maximum, and Breakwater costs slightly more than Kelpkeeper, so 4.3 minutes stay unspent.
+
+**All 25 configurations tried.** Each cell gives the first style's win share in Tender-led vs Bud-led / Tender-led vs Hybrid / Bud-led vs Hybrid, over 200 paired seeds in both side orders. Draws were 0 and every battle ended.
+
 | *s* | Aura | T1 | T2 | T3 | Failed targets (T1; T2; T3) |
 | --- | --- | --- | --- | --- | --- |
 | 0.7 | 0 | 0.66 / 0.44 / 0.27 | 0.40 / 0.05 / 0.04 | 0.00 / 0.00 / 0.29 | 1; 1,2; 1 |
