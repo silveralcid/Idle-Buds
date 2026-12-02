@@ -6,13 +6,15 @@ import { equipRequirements, unmet, upgradeRequirements } from '../game/requireme
 import { TENDER_ID } from '../game/limits.ts'
 import type { WorldView } from '../../server/world-types.ts'
 import type { AdvanceSummary, Gear, GearSlot, PlayerView, Upgrade } from '../game/types.ts'
-import { nextGoals, openingGuide } from './goals-model.ts'
+import { nextGoals, openingGuide, trackedGoal } from './goals-model.ts'
 import type { Goal } from './goals-model.ts'
 import { MarketStanding, SourceList, UsedIn } from './item-links.tsx'
 import { Amounts, Empty } from './shared.tsx'
 import { budName, duration, itemName, number } from './view-model.ts'
 import type { GamePanelProps } from './shared.tsx'
 import { ItemMark } from './production-elements.tsx'
+import { MAX_PINS, pinnedTargets } from './pins-model.ts'
+import { PinButton, type PinControls } from './pins.tsx'
 import './production.css'
 
 export function OutpostHero({ state }: { state: PlayerView }) {
@@ -45,34 +47,61 @@ export function FieldGuide({ state }: { state: PlayerView }) {
   </section>
 }
 
-function GoalCard({ goal }: { goal: Goal }) {
-  return <article className="surface stack goal">
-    <div className="spread"><h3>{goal.title}</h3><span className={goal.ready ? 'tag live' : 'tag'}>{goal.ready ? 'Ready' : 'Locked'}</span></div>
+function GoalCard({ goal, complete, controls }: { goal: Goal; complete?: boolean; controls?: PinControls }) {
+  return <article className="surface stack goal" aria-label={goal.title}>
+    <div className="spread"><h3>{goal.title}</h3><span className={goal.ready ? 'tag live' : 'tag'}>{complete ? 'Complete' : goal.ready ? 'Ready' : 'Locked'}</span></div>
     <p className="muted">{goal.detail}</p>
     <ul className="clean-list goal-requirements">{goal.requirements.map((requirement) => <li key={requirement.label} className={requirement.met ? '' : 'shortfall'}>
       <span aria-hidden="true">{requirement.met ? '✓' : '○'}</span> <span className="sr-only">{requirement.met ? 'Met:' : 'Needed:'}</span>
       {requirement.link && !requirement.met ? <a href={requirement.link.href}>{requirement.label}</a> : requirement.label}
     </li>)}</ul>
     <a className={goal.ready ? 'button primary' : 'button'} href={goal.action.href}>{goal.action.label}</a>
+    {controls && <PinButton id={`goal:${goal.id}`} title={goal.title} {...controls} />}
   </article>
 }
 
-export function NextGoals({ state }: { state: PlayerView }) {
+export function NextGoals({ state, ...controls }: { state: PlayerView } & PinControls) {
   const [expanded, setExpanded] = useState(false)
   const goals = nextGoals(state, 8)
   if (!goals.length) return null
   return <section className="surface stack" aria-label="Next goals">
     <h2>Next goals</h2>
-    <div className="grid">{(expanded ? goals : goals.slice(0, 3)).map((goal) => <GoalCard key={goal.id} goal={goal} />)}</div>
+    <div className="grid">{(expanded ? goals : goals.slice(0, 3)).map((goal) => <GoalCard key={goal.id} goal={goal} controls={trackedGoal(state, goal.id) ? controls : undefined} />)}</div>
     {goals.length > 3 && <button className="quiet" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>{expanded ? 'Show fewer goals' : `Show more goals (${goals.length - 3})`}</button>}
   </section>
 }
 
-export function OverviewGuidance({ state, guide }: { state: PlayerView; guide: boolean }) {
-  if (guide && openingGuide(state).some((step) => !step.done)) return <FieldGuide state={state} />
+export function PinnedObjectives({ state, stored, ...controls }: { state: PlayerView; stored: boolean } & PinControls) {
+  const targets = pinnedTargets(state, controls.pins)
+  return <section className="surface stack" aria-label="Pinned objectives">
+    <div className="spread"><h2>Pinned objectives</h2><small>{targets.length}/{MAX_PINS} pinned</small></div>
+    <p className="muted">Track up to {MAX_PINS} goals or milestones. Pins apply to this account in this browser. Progress updates from your game save.</p>
+    {!stored && <p className="attention">This browser cannot save preferences. Your pins will reset when this tab closes.</p>}
+    {targets.length ? <div className="grid">{targets.map((target) => target.kind === 'goal'
+      ? <GoalCard key={target.id} goal={target.goal} complete={target.complete} controls={controls} />
+      : target.kind === 'objective' ? <article className="surface stack" key={target.id} aria-label={target.objective.title}>
+        <div className="spread"><h3>{target.objective.title}</h3><span className={target.objective.complete ? 'tag live' : 'tag'}>{target.objective.complete ? 'Complete' : 'In progress'}</span></div>
+        <strong>Progress: {target.objective.done} / {target.objective.total}</strong>
+        <p className="muted">{target.objective.detail}</p>
+        {target.objective.requirements.length > 0 && <p className="shortfall">Preparation needed: {target.objective.requirements.join('; ')}.</p>}
+        <a href={target.objective.action.href}>{target.objective.action.label}</a>
+        <PinButton id={target.id} title={target.objective.title} {...controls} />
+      </article> : <article className="surface stack" key={target.id} aria-label="Unavailable objective">
+        <h3>Unavailable objective</h3><p className="muted">This saved goal or milestone is no longer available. You can unpin it and choose another.</p>
+        <PinButton id={target.id} title="unavailable objective" {...controls} />
+      </article>)}</div> : <p>No objectives pinned. Choose a goal below or a milestone in <a href="#statistics">Statistics</a>.</p>}
+    {targets.length >= MAX_PINS && <p className="muted">Unpin an objective to make room for another.</p>}
+    <a href="#statistics">Browse milestones</a>
+  </section>
+}
+
+export function OverviewGuidance({ state, guide, stored, ...controls }: { state: PlayerView; guide: boolean; stored: boolean } & PinControls) {
   return <>
-    <NextGoals state={state} />
-    <section className="surface stack" aria-label="Quick links"><h2>Your next move</h2><div className="row"><a className="button" href="#mining">Gather</a><a className="button" href="#combat">Battle</a><a className="button" href="#buds">Manage Buds</a></div></section>
+    <PinnedObjectives state={state} stored={stored} {...controls} />
+    {guide && openingGuide(state).some((step) => !step.done) ? <FieldGuide state={state} /> : <>
+      <NextGoals state={state} {...controls} />
+      <section className="surface stack" aria-label="Quick links"><h2>Your next move</h2><div className="row"><a className="button" href="#mining">Gather</a><a className="button" href="#combat">Battle</a><a className="button" href="#buds">Manage Buds</a></div></section>
+    </>}
   </>
 }
 
