@@ -4,6 +4,7 @@ import { productionOrderCount, productionPlanPreview, productionPlanSaveReason }
 import type { ProductionOrder } from '../game/types.ts'
 import { activityName, budName, budOptionLabel, number } from './view-model.ts'
 import { Modal } from './shared.tsx'
+import { MaterialPlanner } from './material-plan.tsx'
 import type { GamePanelProps } from './shared.tsx'
 
 interface PlanDialog {
@@ -13,10 +14,10 @@ interface PlanDialog {
   workerId: string
 }
 
-function Orders({ orders }: { orders: ProductionOrder[] }) {
+function Orders({ orders, state }: { orders: ProductionOrder[]; state: GamePanelProps['state'] }) {
   return <ol className="stack tight">{orders.map((order, index) => {
     const count = productionOrderCount(order)
-    return <li key={index}>{activityName(order)} · {count === null ? 'Continuously' : `${number(count)} ${count === 1 ? 'cycle' : 'cycles'}`}{order.kind === 'craft' && order.markMaker ? ' · Maker signature' : ''}</li>
+    return <li key={index}>{activityName(order)} · {count === null ? 'Continuously' : `${number(count)} ${count === 1 ? 'cycle' : 'cycles'}`}{order.kind === 'craft' && order.markMaker ? ' · Maker signature' : ''}<MaterialPlanner state={state} order={order} /></li>
   })}</ol>
 }
 
@@ -46,7 +47,7 @@ export function ProductionPlans({ state, disabled, run }: Pick<GamePanelProps, '
       const open = (kind: PlanDialog['kind']) => setDialog({ kind, slot, name: plan?.name ?? `Plan ${slot + 1}`, workerId })
       return <article className="surface subtle stack tight production-plan-slot" key={slot} aria-label={`Production plan ${slot + 1}`}>
         <h3>{plan?.name ?? `Slot ${slot + 1} · Empty`}</h3>
-        {plan && <Orders orders={plan.orders} />}
+        {plan && <Orders orders={plan.orders} state={state} />}
         <div className="row">
           <button className="small" disabled={disabled || Boolean(saveReason)} onClick={() => open('save')}>{plan ? 'Replace saved plan' : 'Save current work'}</button>
           {plan && <>
@@ -76,7 +77,7 @@ export function ProductionPlans({ state, disabled, run }: Pick<GamePanelProps, '
         </>}
         {dialog.kind === 'apply' && <>
           <p>Worker: <strong>{budName(state, dialog.workerId)}</strong></p>
-          {saved && <Orders orders={saved.orders} />}
+          {saved && <Orders orders={saved.orders} state={state} />}
           <p>{replacing ? `Replaces ${activityName(replacing.order)} and its ${replacing.queue.length} queued ${replacing.queue.length === 1 ? 'order' : 'orders'}. Unfinished cycle progress is discarded.` : 'Starts new work for this worker.'} Completed output and pending rewards are kept.</p>
           <p>All saved quantities start again. Missing inputs or full storage wait and resume automatically. Other workers are kept in place.</p>
           {preview?.error && <p className="shortfall">Cannot apply: {preview.error}</p>}
