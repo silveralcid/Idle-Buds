@@ -32,7 +32,7 @@ export function activityLane(workerId: string, order: ActivityOrder): string {
   return workerId === TENDER_ID ? TENDER_ID : orderSkill(order)!
 }
 
-function ensureEligible(state: GameState, workerId: string, order: ActivityOrder): void {
+function ensureEligible(state: PlayerView, workerId: string, order: ActivityOrder): void {
   const bud = workerBud(state, workerId)
   if (bud) {
     requireRule(!state.formation.includes(bud.id), 'Remove this Bud from the battle formation first.')
@@ -50,7 +50,7 @@ function ensureEligible(state: GameState, workerId: string, order: ActivityOrder
   requireMet(rest)
 }
 
-function replacingWorkers(state: GameState, workerId: string, order: ActivityOrder): string[] {
+function replacingWorkers(state: PlayerView, workerId: string, order: ActivityOrder): string[] {
   if (workerId === TENDER_ID) return []
   const skill = orderSkill(order)
   return Object.values(state.activities).filter((activity) => activity.workerId !== TENDER_ID
@@ -58,7 +58,7 @@ function replacingWorkers(state: GameState, workerId: string, order: ActivityOrd
     .map((activity) => activity.workerId)
 }
 
-function ensureWorkerSlot(state: GameState, workerId: string, replacing: string[]): void {
+function ensureWorkerSlot(state: PlayerView, workerId: string, replacing: string[]): void {
   if (workerId === TENDER_ID) return
   const otherWorkers = Object.values(state.activities).filter((activity) => activity.workerId !== TENDER_ID
     && activity.workerId !== workerId && !replacing.includes(activity.workerId) && activityAssigned(activity)).length
@@ -78,7 +78,7 @@ export function activityDuration(state: PlayerView, workerId: string, order: Act
   return Math.ceil(work.durationMs * (1_000 - efficiency(bud, order.kind)) / 1_000)
 }
 
-function blockedReason(state: GameState, workerId: string, order: ActivityOrder): string | undefined {
+function blockedReason(state: PlayerView, workerId: string, order: ActivityOrder): string | undefined {
   if (state.pendingRewards[activityLane(workerId, order)]) return 'Inventory full. Completed output is waiting.'
   if (order.kind === 'gather') {
     if (!canReceiveItems(state, { [NODES[order.nodeId].itemId]: 1 })) return 'Inventory full. Free a slot to continue.'
@@ -95,7 +95,7 @@ function blockedReason(state: GameState, workerId: string, order: ActivityOrder)
   }
 }
 
-function createActivity(state: GameState, workerId: string, order: ActivityOrder, at: number, queue: ActivityOrder[] = []): Activity {
+function createActivity(state: PlayerView, workerId: string, order: ActivityOrder, at: number, queue: ActivityOrder[] = []): Activity {
   const durationMs = activityDuration(state, workerId, order)
   return {
     workerId, status: 'running', order, durationMs, nextAt: at + durationMs, remainingMs: durationMs,
@@ -103,7 +103,7 @@ function createActivity(state: GameState, workerId: string, order: ActivityOrder
   }
 }
 
-export function startActivity(state: GameState, workerId: string, order: ActivityOrder, at: number): string {
+export function startActivity(state: PlayerView, workerId: string, order: ActivityOrder, at: number): string {
   ensureEligible(state, workerId, order)
   const replacing = replacingWorkers(state, workerId, order)
   ensureWorkerSlot(state, workerId, replacing)
@@ -118,7 +118,7 @@ export function startActivity(state: GameState, workerId: string, order: Activit
   return next.status === 'blocked' ? 'Activity assigned and waiting.' : 'Activity started.'
 }
 
-export function queueActivity(state: GameState, workerId: string, order: ActivityOrder): string {
+export function queueActivity(state: PlayerView, workerId: string, order: ActivityOrder): string {
   ensureEligible(state, workerId, order)
   requireMet(queueRequirements(state, workerId, order))
   state.activities[workerId].queue.push(order)
@@ -236,7 +236,7 @@ function halt(activity: Activity, reason: string): void {
   activity.stopReason = reason
 }
 
-function scheduleNext(state: GameState, activity: Activity, at: number): void {
+function scheduleNext(state: PlayerView, activity: Activity, at: number): void {
   const { workerId, order } = activity
   activity.durationMs = activityDuration(state, workerId, order)
   activity.remainingMs = activity.durationMs

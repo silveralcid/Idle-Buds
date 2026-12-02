@@ -82,6 +82,13 @@ export type ActivityOrder =
   | { kind: 'craft'; recipeId: string; count?: number | null; markMaker?: boolean }
   | { kind: 'battle'; zoneId: ZoneId; count?: number }
 
+/** Saved production intent uses the same orders as the live scheduler, without battle or worker state. */
+export type ProductionOrder = Exclude<ActivityOrder, { kind: 'battle' }>
+export interface ProductionPlan {
+  name: string
+  orders: ProductionOrder[]
+}
+
 export interface Activity {
   workerId: string
   status: 'running' | 'paused' | 'blocked' | 'complete'
@@ -239,6 +246,8 @@ export interface PlayerView {
   mealPlan?: { itemId: string; reserve: number }
   /** Up to three saved formation presets by slot; absent means none. */
   presets?: (FormationPreset | null)[]
+  /** Up to three reusable per-worker production configurations; absent means none. */
+  productionPlans?: (ProductionPlan | null)[]
   /** Challenge ladder records by challenge id; absent until the first attempt. */
   challenges?: Record<string, ChallengeRecord>
   /** Newest-last event journal, capped; absent means empty. */
@@ -288,4 +297,8 @@ export type GameCommand =
   | { type: 'setMealPlan'; itemId: string | null; reserve?: number }
   | { type: 'savePreset' | 'renamePreset'; slot: number; name: string }
   | { type: 'applyPreset' | 'clearPreset'; slot: number }
+  | { type: 'saveProductionPlan'; slot: number; name: string; workerId?: string }
+  | { type: 'renameProductionPlan'; slot: number; name: string }
+  | { type: 'applyProductionPlan'; slot: number; workerId?: string }
+  | { type: 'clearProductionPlan'; slot: number }
   | { type: 'attemptChallenge'; challengeId: string }
