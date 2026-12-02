@@ -3,6 +3,7 @@ import { PRODUCTION_SKILLS } from '../data/index.ts'
 import type { Destination } from './view-model.ts'
 import { noMuting, parseMuted, type JournalMuted } from './journal-notify.ts'
 import { parsePins } from './pins-model.ts'
+import { parseEquipmentWishes, parseMarketWatches } from './acquisition-model.ts'
 
 export const navigationGroups = ['account', 'community', 'activities'] as const
 export type NavigationGroup = typeof navigationGroups[number]
@@ -25,10 +26,13 @@ export interface Preferences {
   journalMuted: JournalMuted
   /** Selected existing goals and milestone IDs; presentation only, scoped to this account/browser. */
   pins: string[]
+  /** Desired gear definitions and market definitions; never owned-instance or gameplay state. */
+  equipmentWishes: string[]
+  marketWatches: string[]
 }
 
 export function defaultPreferences(): Preferences {
-  return { collapsed: false, activityIcons: false, groups: [...navigationGroups], entries: structuredClone(defaultEntries), reducedMotion: false, guide: true, journalSeen: null, journalMuted: noMuting(), pins: [] }
+  return { collapsed: false, activityIcons: false, groups: [...navigationGroups], entries: structuredClone(defaultEntries), reducedMotion: false, guide: true, journalSeen: null, journalMuted: noMuting(), pins: [], equipmentWishes: [], marketWatches: [] }
 }
 
 function order<T extends string>(value: unknown, defaults: readonly T[]): T[] {
@@ -48,6 +52,8 @@ export function parsePreferences(raw: string | null): Preferences {
       journalSeen: Number.isSafeInteger(saved.journalSeen) && saved.journalSeen! >= 0 ? saved.journalSeen! : null,
       journalMuted: parseMuted(saved.journalMuted),
       pins: parsePins(saved.pins),
+      equipmentWishes: parseEquipmentWishes(saved.equipmentWishes),
+      marketWatches: parseMarketWatches(saved.marketWatches),
       groups: order(saved.groups, navigationGroups),
       entries: Object.fromEntries(navigationGroups.map((group) => [group, order(saved.entries?.[group], defaultEntries[group])])) as Preferences['entries'],
     }

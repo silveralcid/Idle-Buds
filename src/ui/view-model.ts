@@ -1,11 +1,11 @@
-import { itemLabel, RECIPES, NODES, PRODUCTION_SKILLS, SPECIES, ZONES } from '../data/index.ts'
+import { GEAR_DEFINITIONS, itemLabel, RECIPES, NODES, PRODUCTION_SKILLS, SPECIES, ZONES } from '../data/index.ts'
 import { TENDER_ID } from '../game/limits.ts'
 import { budLevelForXp } from '../game/progression.ts'
 import type { ActivityOrder, Bud, PlayerView, ProductionSkill } from '../game/types.ts'
 
 const numbers = new Intl.NumberFormat('en-US')
 export const number = (value: number) => numbers.format(value)
-export const itemName = itemLabel
+export const itemName = (id: string) => Object.hasOwn(GEAR_DEFINITIONS, id) ? GEAR_DEFINITIONS[id].name : itemLabel(id)
 export const speciesName = (id: string) => SPECIES[id]?.name ?? id
 export const budName = (state: PlayerView, id: string) => id === TENDER_ID ? 'Tender' : speciesName(state.buds.find((bud) => bud.id === id)?.speciesId ?? id)
 export const budOptionLabel = (state: PlayerView, bud: Bud) => `${speciesName(bud.speciesId)} · Lv ${budLevelForXp(bud.xp)}${state.buds.filter((entry) => entry.speciesId === bud.speciesId).length > 1 ? ` · #${bud.id.slice(-4)}` : ''}`
