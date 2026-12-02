@@ -3,6 +3,14 @@ import type { GameState, PlayerView } from './types.ts'
 
 export type SpeciesEvent = 'caught' | 'hatched' | 'received'
 
+/** Current holdings deliberately exclude listed Buds; the permanent log retains their discovery. */
+export const ownsSpecies = (state: Pick<PlayerView, 'buds'>, speciesId: string): boolean =>
+  state.buds.some((bud) => bud.speciesId === speciesId)
+
+/** Known lifetime discovery, with current holdings as an additional reliable source. */
+export const hasDiscoveredSpecies = (state: Pick<PlayerView, 'buds' | 'speciesLog'>, speciesId: string): boolean =>
+  Object.hasOwn(state.speciesLog, speciesId) || ownsSpecies(state, speciesId)
+
 /** The one owner of the discovery log. Records are created once and only ever incremented. */
 export function recordSpecies(state: Pick<PlayerView, 'speciesLog' | 'journal'>, speciesId: string, kind: SpeciesEvent, at: number): void {
   if (!Object.hasOwn(state.speciesLog, speciesId)) {

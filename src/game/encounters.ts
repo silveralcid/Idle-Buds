@@ -1,7 +1,7 @@
 import { CAPTURE_ITEMS, DISCOVERIES, PATROL_WIN_DROP, SPECIES, ZONES } from '../data/catalog.ts'
 import { buildFormation, getLoadout, resolveBattle } from './battle.ts'
 import { addBud, addEgg, rollGenetics } from './breeding.ts'
-import { recordSpecies } from './collection.ts'
+import { hasDiscoveredSpecies, ownsSpecies, recordSpecies } from './collection.ts'
 import { MAX_BUDS, MAX_EGGS } from './limits.ts'
 import { awardItems, budSlotsUsed, earnBudXp, earnCoins, earnXp, itemCount, levelForXp, takeItems } from './progression.ts'
 import { eventRandom } from './random.ts'
@@ -17,10 +17,11 @@ export function captureChance(state: PlayerView, speciesId: string, itemId: stri
   return Math.max(5, Math.min(98, 90 - species.capturePenalty + bonus + mastery))
 }
 
-function filterMatches(state: PlayerView, filter: CaptureFilter, species: Species): boolean {
+export function filterMatches(state: PlayerView, filter: CaptureFilter, species: Species): boolean {
   switch (filter.condition) {
     case 'any': return true
-    case 'new': return !state.buds.some((bud) => bud.speciesId === species.id)
+    case 'new': return !ownsSpecies(state, species.id)
+    case 'undiscovered': return !hasDiscoveredSpecies(state, species.id)
     case 'affinity': return filter.value === species.affinity
     case 'rarity': return filter.value === species.rarity
     case 'species': return filter.value === species.id

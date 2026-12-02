@@ -86,6 +86,8 @@ test('next goals show an exact shortfall, become ready, and persist after buying
   }
   const goals = page.getByRole('region', { name: 'Next goals' })
   await expect(goals.getByRole('heading', { name: 'Next goals', level: 2 })).toBeVisible()
+  const more = goals.getByRole('button', { name: /Show more goals/ })
+  if (await more.isVisible()) await more.click()
   const goal = goals.getByRole('article').filter({ hasText: 'Storage Racks' }).first()
   await expect(goal).toBeVisible()
   await expect(goal.getByText('Locked', { exact: true })).toBeVisible()

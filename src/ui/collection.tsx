@@ -6,25 +6,43 @@ import { budCombatStats } from '../game/battle.ts'
 import { budLevelForXp, budSlotsUsed } from '../game/progression.ts'
 import { MAX_BUDS, MAX_EGGS, TENDER_ID } from '../game/limits.ts'
 import { techniqueRequirements, unmet } from '../game/requirements.ts'
-import type { Bud, ProductionSkill, SpeciesRecord } from '../game/types.ts'
+import type { Bud, ProductionSkill, SpeciesRecord, ZoneId } from '../game/types.ts'
 import { BudMark, Empty, Modal } from './shared.tsx'
 import { activityName, budName, budOptionLabel, duration, itemName, number, speciesName } from './view-model.ts'
 import type { GamePanelProps } from './shared.tsx'
 import { Assignment, BudWorkPicker } from './activities.tsx'
+import { hasDiscoveredSpecies, ownsSpecies } from '../game/collection.ts'
 
 export function CollectionPanel(props: GamePanelProps) {
   const { state } = props
   const [filter, setFilter] = useState('')
   const [sort, setSort] = useState('recent')
   const [view, setView] = useState<'owned' | 'field'>('owned')
+  const [speciesFilter, setSpeciesFilter] = useState('all')
+  const [speciesSort, setSpeciesSort] = useState('catalog')
   const collection = state.buds.filter((bud) => !filter || SPECIES[bud.speciesId].affinity === filter)
-  const fieldGuide = Object.values(SPECIES).filter((species) => !filter || species.affinity === filter)
+  const fieldGuide = Object.values(SPECIES).filter((species) => {
+    if (filter && species.affinity !== filter) return false
+    const owned = ownsSpecies(state, species.id)
+    const discovered = hasDiscoveredSpecies(state, species.id)
+    switch (speciesFilter) {
+      case 'owned': return owned
+      case 'missing': return !owned
+      case 'previous': return discovered && !owned
+      case 'discovered': return discovered
+      case 'undiscovered': return !discovered
+      case 'accessible': return !discovered && state.unlockedZones.some((zoneId) => (ZONES[zoneId].encounters[species.id] ?? 0) > 0)
+      default: return true
+    }
+  })
+  if (speciesSort === 'name') fieldGuide.sort((left, right) => left.name.localeCompare(right.name))
+  else if (speciesSort === 'discovery') fieldGuide.sort((left, right) => (state.speciesLog[right.id]?.firstAt ?? -1) - (state.speciesLog[left.id]?.firstAt ?? -1))
   if (sort === 'level') collection.sort((x, y) => y.xp - x.xp)
   else if (sort === 'name') collection.sort((x, y) => speciesName(x.speciesId).localeCompare(speciesName(y.speciesId)))
   else collection.reverse()
   const ownedCounts = new Map<string, number>()
   for (const bud of state.buds) ownedCounts.set(bud.speciesId, (ownedCounts.get(bud.speciesId) ?? 0) + 1)
-  const discovered = Object.keys(SPECIES).filter((id) => Object.hasOwn(state.speciesLog, id) || ownedCounts.has(id)).length
+  const discovered = Object.keys(SPECIES).filter((id) => hasDiscoveredSpecies(state, id)).length
   const [selected, setSelected] = useState<string[]>([])
   const [comparing, setComparing] = useState(false)
   const selection = selected.filter((id) => state.buds.some((bud) => bud.id === id))
@@ -39,6 +57,13 @@ export function CollectionPanel(props: GamePanelProps) {
       <div className="row">
         <label>Affinity<select value={filter} onChange={(event) => setFilter(event.target.value)}><option value="">All affinities</option>{AFFINITIES.map((affinity) => <option key={affinity}>{affinity}</option>)}</select></label>
         {view === 'owned' && <label>Sort Buds<select value={sort} onChange={(event) => setSort(event.target.value)}><option value="recent">Newest first</option><option value="level">Highest XP</option><option value="name">Species name</option></select></label>}
+        {view === 'field' && <>
+          <label>Species status<select value={speciesFilter} onChange={(event) => setSpeciesFilter(event.target.value)}>
+            <option value="all">All species</option><option value="owned">Currently owned</option><option value="missing">Not currently owned</option>
+            <option value="previous">Discovered, none owned</option><option value="discovered">Discovered</option><option value="undiscovered">Never discovered</option><option value="accessible">Undiscovered in open zones</option>
+          </select></label>
+          <label>Sort species<select value={speciesSort} onChange={(event) => setSpeciesSort(event.target.value)}><option value="catalog">Catalog order</option><option value="name">Species name</option><option value="discovery">Recently discovered</option></select></label>
+        </>}
       </div>
     </div>
     {view === 'owned' ? <>
@@ -46,14 +71,20 @@ export function CollectionPanel(props: GamePanelProps) {
       {selection.length > 0 && <output className="surface spread"><span>Compare: {selection.map((id) => budName(state, id)).join(' vs ')}{selection.length < 2 && ' · choose one more Bud'}</span><span className="row"><button className="primary" disabled={selection.length < 2} onClick={() => setComparing(true)}>Compare Buds</button><button onClick={() => setSelected([])}>Clear</button></span></output>}
       <div className="grid">{collection.map((bud) => <BudCard key={bud.id} bud={bud} compared={selection.includes(bud.id)} toggleCompare={() => toggle(bud.id)} {...props} />)}</div>
       {comparing && selection.length === 2 && <ComparePanel state={state} aId={selection[0]} bId={selection[1]} close={() => setComparing(false)} />}
-    </> : <div className="grid">{fieldGuide.map((species) => <article key={species.id} className="surface stack tight">
+    </> : <>
+      <small>Never discovered means no recorded discovery. Species removed before discovery tracking began have unknown history; selling or releasing a recorded species keeps its discovery.</small>
+      {fieldGuide.length === 0 && <Empty>No species match these filters.</Empty>}
+      <div className="grid">{fieldGuide.map((species) => <article key={species.id} className="surface stack tight" aria-label={`${species.name} species`}>
       <div className="bud-heading"><BudMark speciesId={species.id} /><div><h2>{species.name}</h2><small>{species.affinity} · Tier {species.tier} · {species.rarity}</small></div></div>
       <div className="row"><span className={ownedCounts.has(species.id) ? 'tag live' : 'tag'}>{ownedCounts.has(species.id) ? `Owned ×${ownedCounts.get(species.id)}` : state.speciesLog[species.id] ? 'Discovered · none owned' : 'Undiscovered'}</span><span className="tag">{species.breedingGroup} group</span></div>
       {state.speciesLog[species.id] && <small>{recordText(state.speciesLog[species.id])}</small>}
       <p>{species.aptitudes.join(', ')}</p>
       <p><strong>{ABILITIES[species.signature].name}</strong> · {ABILITIES[species.signature].description}</p>
-      <p className="muted">{species.ability} technique · {Object.values(ZONES).filter((zone) => Object.hasOwn(zone.encounters, species.id)).map((zone) => zone.name).join(', ')}</p>
-    </article>)}</div>}
+      <p className="muted">{species.ability} technique</p>
+      <div className="row">{(Object.keys(ZONES) as ZoneId[]).filter((zoneId) => (ZONES[zoneId].encounters[species.id] ?? 0) > 0).map((zoneId) => state.unlockedZones.includes(zoneId)
+        ? <a href="#combat" key={zoneId}>Find in {ZONES[zoneId].name}</a>
+        : <span className="muted" key={zoneId}>{ZONES[zoneId].name} · locked</span>)}</div>
+    </article>)}</div></>}
   </div>
 }
 
