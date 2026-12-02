@@ -7,6 +7,9 @@ export const MAX_QUEUE = 5
 export const MAX_CAPTURE_RULES = 8
 export const MAX_PRESETS = 3
 export const MAX_PRODUCTION_PLANS = 3
+export const MAX_PRODUCTION_SETUPS = 3
+/** Current release supports Tender plus at most three Bud workers. */
+export const MAX_SETUP_WORKERS = 4
 export const PRODUCTION_PLAN_NAME_MAX = 24
 export const MAX_JOURNAL = 50
 export const PRESET_NAME_MAX = 24

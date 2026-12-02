@@ -6,6 +6,7 @@ import { requireRule, TENDER_ID } from './limits.ts'
 import { canReceiveGear, spendCoins, takeItems, upgradeRequirement } from './progression.ts'
 import { applyPreset, clearPreset, renamePreset, savePreset } from './presets.ts'
 import { applyProductionPlan, clearProductionPlan, renameProductionPlan, saveProductionPlan } from './production-plans.ts'
+import { applyProductionSetup, clearProductionSetup, renameProductionSetup, saveProductionSetup } from './production-setups.ts'
 import { BATTLE_IDLE_MESSAGE, equipRequirements, requireMet, techniqueRequirements, UNEQUIP_STORAGE_MESSAGE, unlockEligibleZones, upgradeRequirements } from './requirements.ts'
 import type { GameCommand, GameState, ZoneId } from './types.ts'
 
@@ -118,6 +119,10 @@ export function executeCommand(state: GameState, command: GameCommand, now: numb
     case 'renameProductionPlan': return renameProductionPlan(state, command.slot, command.name)
     case 'clearProductionPlan': return clearProductionPlan(state, command.slot)
     case 'applyProductionPlan': return applyProductionPlan(state, command.slot, command.workerId ?? TENDER_ID, now)
+    case 'saveProductionSetup': return saveProductionSetup(state, command.slot, command.name, command.workerIds)
+    case 'renameProductionSetup': return renameProductionSetup(state, command.slot, command.name)
+    case 'clearProductionSetup': return clearProductionSetup(state, command.slot)
+    case 'applyProductionSetup': return applyProductionSetup(state, command.slot, command.workerIds, now)
     case 'attemptChallenge': return attemptChallenge(state, command.challengeId)
     case 'eat':
       requireRule(state.foodUntil <= now, 'A food bonus is already active.')

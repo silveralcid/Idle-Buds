@@ -1,5 +1,5 @@
 import { AFFINITIES, CAPTURE_ITEMS, CHALLENGES, FOOD_DURATION, NODES, RECIPES, SPECIES, UPGRADES, ZONES } from '../data/catalog.ts'
-import { MAX_CAPTURE_RULES, MAX_ORDER_COUNT, MAX_PRESETS, MAX_PRODUCTION_PLANS, MAX_QUEUE, PRESET_NAME_MAX, PRODUCTION_PLAN_NAME_MAX, requireRule } from './limits.ts'
+import { MAX_CAPTURE_RULES, MAX_ORDER_COUNT, MAX_PRESETS, MAX_PRODUCTION_PLANS, MAX_PRODUCTION_SETUPS, MAX_SETUP_WORKERS, MAX_QUEUE, PRESET_NAME_MAX, PRODUCTION_PLAN_NAME_MAX, requireRule } from './limits.ts'
 import type { GameCommand } from './types.ts'
 
 const TECHNIQUES = ['Guard', 'Strike', 'Mend']
@@ -50,6 +50,14 @@ function presetSlot(value: unknown): boolean {
 
 function productionPlanSlot(value: unknown): boolean {
   return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 && value < MAX_PRODUCTION_PLANS
+}
+
+function productionSetupSlot(value: unknown): boolean {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 && value < MAX_PRODUCTION_SETUPS
+}
+
+function setupWorkers(value: unknown): boolean {
+  return arrayOf(value, MAX_SETUP_WORKERS, id) && (value as unknown[]).length > 0
 }
 
 function captureFilter(value: unknown): boolean {
@@ -110,6 +118,12 @@ function command(value: Record<string, unknown>): boolean {
       && typeof value.name === 'string' && value.name.length >= 1 && value.name.length <= PRODUCTION_PLAN_NAME_MAX
     case 'applyProductionPlan': return matches('slot', 'workerId') && worker && productionPlanSlot(value.slot)
     case 'clearProductionPlan': return matches('slot') && productionPlanSlot(value.slot)
+    case 'saveProductionSetup': return matches('slot', 'name', 'workerIds') && setupWorkers(value.workerIds) && productionSetupSlot(value.slot)
+      && typeof value.name === 'string' && value.name.length >= 1 && value.name.length <= PRODUCTION_PLAN_NAME_MAX
+    case 'renameProductionSetup': return matches('slot', 'name') && productionSetupSlot(value.slot)
+      && typeof value.name === 'string' && value.name.length >= 1 && value.name.length <= PRODUCTION_PLAN_NAME_MAX
+    case 'applyProductionSetup': return matches('slot', 'workerIds') && setupWorkers(value.workerIds) && productionSetupSlot(value.slot)
+    case 'clearProductionSetup': return matches('slot') && productionSetupSlot(value.slot)
     default: return false
   }
 }
