@@ -2,6 +2,7 @@ import { CHALLENGES } from '../data/index.ts'
 import type { PlayerView } from '../game/types.ts'
 import { clearedChallenges, completionLog, lifetimeTotals, MASTERY_CAP_LEVEL, skillRows, totalLevel } from './statistics-model.ts'
 import { number } from './view-model.ts'
+import { objectiveMilestones } from './objectives-model.ts'
 
 export function StatisticsPanel({ state }: { state: PlayerView }) {
   const log = completionLog(state)
@@ -18,6 +19,19 @@ export function StatisticsPanel({ state }: { state: PlayerView }) {
         </tr>)}
       </tbody></table>
       <p>Titles earned: {titles.length ? titles.join(', ') : 'none yet'}</p>
+    </section>
+    <section className="stack" aria-labelledby="milestones-heading">
+      <h2 id="milestones-heading">Milestones</h2>
+      <p className="muted">Optional collection and challenge goals. Recorded discoveries stay counted after a Bud leaves your collection. Discoveries missing from older saves are unknown; currently owned species still count.</p>
+      <div className="grid">{objectiveMilestones(state).map((objective) => <article className="surface stack" key={objective.id} aria-label={objective.title}>
+        <div className="spread"><h3>{objective.title}</h3><span className={objective.complete ? 'tag live' : 'tag'}>{objective.complete ? 'Complete' : 'In progress'}</span></div>
+        <strong>Progress: {objective.done} / {objective.total}</strong>
+        <p className="muted">{objective.detail}</p>
+        {objective.missing.length > 0 && <div className="stack tight"><strong>Still needed</strong><ul className="clean-list">{objective.missing.map(target => <li key={target.id}><a href={target.href}>{target.label}</a></li>)}</ul></div>}
+        {objective.requirements.length > 0 && <p className="shortfall">Preparation needed: {objective.requirements.join('; ')}.</p>}
+        <a href={objective.action.href}>{objective.action.label}</a>
+      </article>)}</div>
+      <p className="muted">Milestones recognize known progress. They add no separate rewards or claims; challenge rewards are earned through the challenge itself.</p>
     </section>
     <section className="stack" aria-labelledby="skills-heading">
       <h2 id="skills-heading">Skills · total level {number(totalLevel(state))}</h2>
