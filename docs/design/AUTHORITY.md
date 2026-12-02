@@ -25,12 +25,23 @@ After the balance-focused queue, Silver asked what can be done before playtestin
 - **F9–F11** (#78–#80): notification preferences, an owner moderation command with an audit log, and lab policy 7.
 - **F12–F15** (#84–#87): dependency advisories, lab policy 8, an owner `world:check` save-integrity command, and a colour-contrast audit.
 - **F16–F17** (#92–#93): a bounded, self-verifying `test:restore`, and this record.
+- **F18–F19** (#96–#97; integrated in #99 and #98): lab policy 9 covers Bud Fishing on fresh holdout-4 seeds, and `npm run play` refuses to serve saves that fail the normal load path unless its explicit override is used. These were already integrated at the December 2 reconciliation baseline `d8027d6`.
 
 Lab policies are measuring instruments: each one is measured on fresh holdout seeds declared before evaluation, and none changes game rules.
 
 These are system capabilities, not content or balance. They add no species, zones, tiers or skills, no new runtime dependencies, no hosted or paid services, and no change to battle or progression numbers. Online and offline progression keep one rules path. Feedback reports stay in the local database. The same delivery rules apply: an isolated branch per issue, the registered gate on the exact head, merges pinned to that verified head, and evidence records.
 
 Earlier in the same session, Silver delegated the C05 direction choice ("best/highest ROI"). The record is in the [C05 evidence](../evidence/tests/gear-balance-c05-2026-12-01.md).
+
+## Owner-authorized foundation expansion (December 2, 2026)
+
+Silver explicitly authorized live reconciliation, GitHub issues, isolated branches, additive implementation, tests, documentation, PRs and integration of verified in-scope work into `main`, continuing through independent packets without routine approval requests. The selected capabilities are complete content validation and item relationships, actionable challenge/collection guidance, distinct current-ownership and permanent-discovery filters, per-worker saved production intent using the existing scheduler, and a bounded persistent collection/challenge objective family. Repository-helper portability and Lab contract corrections support these consumers. The [current scope](../project/CURRENT-RELEASE.md) owns feature bounds; the [roadmap](../project/AUTONOMOUS-ROADMAP.md) owns dependency order.
+
+This extends the earlier foundation exception without asserting that BEAT BAES shipped or permanently repealing the Constitution. No broad refactoring, balance retuning, additional release content, runtime dependency, public deployment, paid infrastructure or unrelated game is authorized. Preserve legitimate progress and historical replays. Required browser acceptance must pass before merging changes that depend on it; unavailable browser coverage is a blocker for that packet, not a pass or a reason to stop independent backend/tooling work. Keep GitHub Actions disabled.
+
+C05 remains a separate investigation. Its owner-delegated direction is **stances over the same owned assets**; the acquisition-budget style targets were retired. M4/M5 failed their declared targets, no stance was integrated, and this program does not restart that experiment. Preserve its dated evidence and unmerged branches.
+
+The earlier weekly allowance procedure governs Claude subscription runs. It does not impose an unknown-Claude-usage stop on this explicitly authorized continuous Chat Mode program; actual host/service limits and the owner's scope/verification stop conditions still apply. No background schedule is implied.
 
 ## Owner-authorized autonomous gameplay buildout (November 30, 2026)
 

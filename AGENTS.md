@@ -6,7 +6,7 @@ Shared router for humans, Codex and Claude. Provider adapters point here; detail
 
 Inspect live Git state. Read [START-HERE](START-HERE.md), [authority and scope](docs/design/AUTHORITY.md), and the applicable owner in [docs/INDEX](docs/INDEX.md). For routine tasks, load only the affected sections. `python3 tools/repo.py context --topic implementation` prints paths, not document bodies. Inspect nested instructions before editing a new subtree.
 
-The [Constitution](docs/project/CONSTITUTION.md) and later scoped decisions in [authority](docs/design/AUTHORITY.md) govern work. For the owner's November 30 autonomous continuation, use [AUTONOMOUS-ROADMAP](docs/project/AUTONOMOUS-ROADMAP.md), [master issue #6](https://github.com/silveralcid/Idle-Buds/issues/6) and the [Cloud build prompt](docs/prompts/cloud-autonomous-build.md). The [Current Release Specification](docs/project/CURRENT-RELEASE.md) owns the authorized envelope. Earlier Sol/Miyu, no-issues and one-PR instructions describe their historical milestones, not this continuation. No BEAT BAES release or public deployment is implied.
+The [Constitution](docs/project/CONSTITUTION.md) and later scoped decisions in [authority](docs/design/AUTHORITY.md) govern work. For the December 2 additive foundation program, extending the November 30 continuation, use [AUTONOMOUS-ROADMAP](docs/project/AUTONOMOUS-ROADMAP.md), [master issue #6](https://github.com/silveralcid/Idle-Buds/issues/6) and the [Cloud build prompt](docs/prompts/cloud-autonomous-build.md). The [Current Release Specification](docs/project/CURRENT-RELEASE.md) owns the authorized envelope. Earlier Sol/Miyu, no-issues and one-PR instructions describe historical milestones. No BEAT BAES release or public deployment is implied.
 
 ## Authority
 
