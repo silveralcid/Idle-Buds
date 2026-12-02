@@ -47,7 +47,8 @@ function gearBottleneck(view: PlayerView, recipeId: string): string {
   if (missing) return missing.label
   for (const [itemId, amount] of Object.entries(RECIPES[recipeId].inputs)) {
     if ((view.inventory[itemId] ?? 0) >= amount) continue
-    const shortfalls = itemSources(itemId).map(source => sourceShortfall(view, source))
+    // These production-readiness probes do not assume a challenge victory or a remaining one-time grant.
+    const shortfalls = itemSources(itemId).filter(source => source.kind !== 'challenge').map(source => sourceShortfall(view, source))
     if (!shortfalls.some(missing => !missing)) return `${itemLabel(itemId)} via ${shortfalls[0]?.label ?? 'no source'}`
   }
   return 'none'
@@ -58,7 +59,7 @@ function observeGear(view: PlayerView, probe: Record<string, GearProbe>) {
     const record = probe[id]
     if (record.levelMs === null && levelForXp(view.xp.Crafting) >= RECIPES[id].level) record.levelMs = view.lastAt
     if (record.inputsMs === null && Object.entries(RECIPES[id].inputs).every(([itemId, amount]) => (view.inventory[itemId] ?? 0) >= amount
-      || itemSources(itemId).some(source => !sourceShortfall(view, source)))) record.inputsMs = view.lastAt
+      || itemSources(itemId).filter(source => source.kind !== 'challenge').some(source => !sourceShortfall(view, source)))) record.inputsMs = view.lastAt
   }
 }
 

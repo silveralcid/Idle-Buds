@@ -150,7 +150,7 @@ describe('item index', () => {
   })
 
   it('knows non-recipe grants, gear recipes, capture, food and breeding uses', () => {
-    expect(itemSources('portal-dust').map((source) => source.kind)).toEqual(['gatherBonus', 'patrolWin'])
+    expect(itemSources('portal-dust').map((source) => source.kind)).toEqual(['gatherBonus', 'patrolWin', 'challenge'])
     expect(itemSources('tide-resonator')).toEqual([expect.objectContaining({ kind: 'recipe', recipeId: 'tide-resonator', discovery: 'tide-resonator' })])
     expect(itemUses('prism-kit')).toContainEqual({ kind: 'capture', bonus: 22 })
     expect(itemUses('trail-stew')).toContainEqual(expect.objectContaining({ kind: 'food' }))
@@ -172,7 +172,7 @@ describe('source and use views', () => {
       const views = sourceViews(view, id)
       expect(views.length, id).toBeGreaterThanOrEqual(1)
       expect(views.some((entry) => entry.href !== '#market'), id).toBe(true)
-      expect(views.at(-1)).toEqual({ label: 'Market', href: '#market', available: true })
+      expect(views.at(-1)).toEqual({ label: 'Market', href: '#market', available: false, detail: 'Purchase · Player-dependent supply', requirement: 'Listings, stock and prices depend on other players' })
     }
   })
 
@@ -182,7 +182,7 @@ describe('source and use views', () => {
     expect(early.at(-1)?.label).toBe('Market')
     const late = sourceViews(publicState(progressedFixture('Late', 0)), 'quartz')
     expect(late.find((entry) => entry.href === '#mining/glass-quartz')?.available).toBe(true)
-    expect(late.every((entry) => entry.available)).toBe(true)
+    expect(late.find((entry) => entry.label === 'Prism Swarm · Repeat clears')).toEqual(expect.objectContaining({ available: false, requirement: 'Clear once before repeat rewards become available' }))
   })
 
   it('links uses back to the crafting and inventory views', () => {
