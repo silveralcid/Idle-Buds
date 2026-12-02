@@ -126,7 +126,7 @@ export function unlockEligibleZones(state: GameState, at: number): void {
 }
 
 /** Equipping needs the gear's combat skill (Vitality for armor without one) at its level. */
-export function equipRequirements(state: PlayerView, gear: Gear): Requirement[] {
+export function equipRequirements(state: PlayerView, gear: Pick<Gear, 'definitionId'>): Requirement[] {
   const definition = GEAR_DEFINITIONS[gear.definitionId]
   return [skillLevel(state, definition.skill ?? 'Vitality', definition.level)]
 }

@@ -15,6 +15,7 @@ import type { GamePanelProps } from './shared.tsx'
 import { ItemMark } from './production-elements.tsx'
 import { MAX_PINS, pinnedTargets } from './pins-model.ts'
 import { PinButton, type PinControls } from './pins.tsx'
+import { AcquisitionTracking, EquipmentAcquisition, WatchButton, type AcquisitionControls } from './acquisition.tsx'
 import './production.css'
 
 export function OutpostHero({ state }: { state: PlayerView }) {
@@ -140,7 +141,7 @@ function KeepFed({ state, now, disabled, run, itemId, label, stock }: GamePanelP
   </div>
 }
 
-export function InventoryPanel(props: GamePanelProps & { focus: string | null; world?: WorldView | null }) {
+export function InventoryPanel(props: GamePanelProps & AcquisitionControls & { focus: string | null; world?: WorldView | null; marketUnavailable: boolean }) {
   const { state, now, disabled, run } = props
   const capacity = inventoryCapacity(state)
   const used = inventorySlotsUsed(state)
@@ -168,6 +169,7 @@ export function InventoryPanel(props: GamePanelProps & { focus: string | null; w
   }
   return <div className="stack">
     <header className="section-heading production-heading"><h1 tabIndex={-1}>Inventory</h1><span className={used >= capacity ? 'tag alert' : 'tag'}>{used}/{capacity} slots</span></header>
+    <AcquisitionTracking state={state} world={props.world} marketUnavailable={props.marketUnavailable} stored={props.stored} equipmentWishes={props.equipmentWishes} setEquipmentWishes={props.setEquipmentWishes} marketWatches={props.marketWatches} setMarketWatches={props.setMarketWatches} />
     <div className="inventory-layout">
       <section className="surface stack" aria-label="Stored items">
         <div className="inventory-toolbar"><label>Search items<input type="search" placeholder="Find an item…" value={query} onChange={(event) => setQuery(event.target.value)} /></label><label>Filter<select value={filter} onChange={(event) => setFilter(event.target.value)}><option value="all">All items</option><option value="materials">Materials</option><option value="consumables">Consumables</option><option value="equipment">Equipment</option></select></label></div>
@@ -190,8 +192,10 @@ export function InventoryPanel(props: GamePanelProps & { focus: string | null; w
               {selected.itemId === 'brood-tonic' && <a href="#nursery">Use in nursery</a>}
               <a href="#market">Trade in market</a>
             </>}
-            {props.world && <MarketStanding state={state} world={props.world} itemId={selected.itemId} gear={Boolean(selected.gear)} />}
-            <div className="stack tight"><h3>Sources</h3><SourceList state={state} itemId={selected.itemId} world={props.world} /></div>
+            {selected.kind === 'equipment' && <EquipmentAcquisition key={selected.itemId} state={state} id={selected.itemId} equipmentWishes={props.equipmentWishes} setEquipmentWishes={props.setEquipmentWishes} />}
+            <WatchButton id={`${selected.kind === 'equipment' ? 'gear' : 'item'}:${selected.itemId}`} marketWatches={props.marketWatches} setMarketWatches={props.setMarketWatches} />
+            {props.world && !props.marketUnavailable && <MarketStanding state={state} world={props.world} itemId={selected.itemId} gear={selected.kind === 'equipment'} />}
+            <div className="stack tight"><h3>Sources</h3><SourceList state={state} itemId={selected.itemId} world={props.marketUnavailable ? null : props.world} /></div>
             <div className="stack tight"><h3>Used in</h3><UsedIn state={state} itemId={selected.itemId} /></div>
           </> : <div className="empty-inspector"><span aria-hidden="true">▣</span><p>Select an item to inspect it.</p></div>}
         </section>

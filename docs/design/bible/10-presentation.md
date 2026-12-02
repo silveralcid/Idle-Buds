@@ -8,6 +8,14 @@ Only stable identifiers are stored. Progress and prerequisites are recalculated 
 
 Reuse owners: `src/ui/goals-model.ts`, `src/ui/objectives-model.ts`, and the existing account-scoped preference hook. F30 adds no commands, quests, rewards, timers, saves or balance values. Browser verification remains separate from physical-device and human-usefulness acceptance.
 
+## Equipment acquisition and market tracking (December 2, 2026)
+
+F34 connects desired equipment to its existing acquisition paths. Inventory supports three desired equipment definitions, matching the three-slot planning convention, and six watched supply or equipment definitions so a target and several ingredients can be followed together. The same watchlist is available from the Market. Both lists use the existing account/browser presentation preferences, survive reload, prevent duplicates, retain removable unknown or retired identifiers, and clear with Reset interface preferences. Storage failure is disclosed; tracking is not a server save or cross-device promise.
+
+An equipment wish identifies a definition, never an owned instance or hypothetical roll. Its inspector shows current authoritative equip and crafting prerequisites, known recipes and canonical sources. An explicitly selected recipe and finite cycle count open the F28 material preview, with current shared-stock accounting. Existing item, recipe and market links navigate without starting production, replacing work or buying anything.
+
+Market watches report the latest world response: general-store stock and fixed unit price, other players' positive open sell offers, and item buy orders. Player-market results are a bounded snapshot that may omit other offers, so prices are labeled lowest/highest shown and an empty match does not assert global absence. Gear offers are matched by definition while their actual rolls remain inspectable in the existing market. Own postings are excluded. Initial loading, refresh failure, absent stock and retired definitions are distinct states; failed refreshes hide previous quantities and prices. Supply can change before purchase, and ordinary coins, storage and trading requirements still apply. No price forecasts, historical demand, universal equipment score, commands, rewards, save migration or balance change are added. Acceptance is recorded in [F34 evidence](../../evidence/tests/acquisition-tracking-f34-2026-12-02.md).
+
 ## Current owner decision: Experience MVP interface (November 26, 2026)
 
 Apply the supplied Idle Clans functional sidebar, topbar and inventory layout closely, with the H · NEON FRONTIER identity integrated during implementation. The later creature-assisted production references inform a compact resource list plus Tender/output/helper panels. These are layout references, not permission to copy third-party art or code.
