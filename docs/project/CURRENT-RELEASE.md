@@ -14,7 +14,7 @@ Keep 15 species, three zones, four affinities, three resource tiers, seven produ
 
 ## December 2 selected foundations
 
-Delivery checkpoint, December 2: A01–T01, F1–F25 and the conditional roster-filter packet F27 are integrated through `067889211e7f8bdb1abcce51f83f843236d75827`. The table preserves their authorized bounds, not a queue to rebuild. F26 [PR #118](https://github.com/silveralcid/Idle-Buds/pull/118) owns the remaining Lab-contract/report closeout and final combined gate; consult its [program receipt](../evidence/tests/foundation-expansion-f26-2026-12-02.md) for actual final results. The implementation plan is [completed](../plans/completed/foundation-expansion-2026-12-02.md); the [continuation](../prompts/foundation-expansion-continuation.md) routes outstanding acceptance.
+Delivery checkpoint, December 2: A01–T01 and F1–F27 are complete through F26 [PR #118](https://github.com/silveralcid/Idle-Buds/pull/118). The table preserves their authorized bounds, not a queue to rebuild. The [program receipt](../evidence/tests/foundation-expansion-f26-2026-12-02.md) records exact tested source, actual results and final integration routing. The plan is [completed](../plans/completed/foundation-expansion-2026-12-02.md); the [continuation](../prompts/foundation-expansion-continuation.md) identifies blocked LAN acceptance, human observation and next-wave proposals.
 
 C05 remains open with a failed, unintegrated stance candidate and is outside this implementation pass. Keep current balance values, release content counts and architecture unchanged. Small local integration changes are permitted; general refactoring and speculative abstractions are not.
 

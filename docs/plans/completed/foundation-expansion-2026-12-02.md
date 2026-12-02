@@ -1,12 +1,12 @@
 # Foundation expansion, reconciliation and implementation
 
-**Status:** COMPLETED IMPLEMENTATION SEQUENCE, archived December 2, 2026. F26 final qualification is tracked separately in [PR #118](https://github.com/silveralcid/Idle-Buds/pull/118). **Original integration owner:** the program’s Chat Mode root agent.
+**Status:** COMPLETED IMPLEMENTATION SEQUENCE, archived December 2, 2026. F26 qualification and final integration are recorded in [PR #118](https://github.com/silveralcid/Idle-Buds/pull/118). **Original integration owner:** the program’s Chat Mode root agent.
 **Authority:** the owner's December 2 implementation program, scoped by [authority](../../design/AUTHORITY.md); master [#6](https://github.com/silveralcid/Idle-Buds/issues/6).
 **Starting main:** `d8027d6ef81e2ddf9c937e260c6ad49b0c651a4e` (PR #99). This matches the prior audit baseline. No open PRs at initial reconciliation; open issues were #6 and #45. F1–F19 are already integrated and must not be repeated. Historical C05 stance branches are unmerged failed experiments, not implementation candidates for this program.
 
 ## Closeout routing
 
-F20–F25 and the selected conditional F27 roster filters are integrated through `067889211e7f8bdb1abcce51f83f843236d75827` ([PR #119](https://github.com/silveralcid/Idle-Buds/pull/119)). F26 Lab contracts, numerical assertions and reporting are implemented in PR #118; its final combined gate and integration were pending when this routing checkpoint was written. The [program receipt](../../evidence/tests/foundation-expansion-f26-2026-12-02.md) owns exact final source/results, and the [continuation](../../prompts/foundation-expansion-continuation.md) owns any remaining action. Do not restart delivered packets from this historical plan. The [opportunity assessment](../../project/FOUNDATION-EXPANSION-OPPORTUNITIES.md) ranks possible next work within the unchanged scope; human and physical-device acceptance remain separate.
+F20–F25 and the selected conditional F27 roster filters are integrated through `067889211e7f8bdb1abcce51f83f843236d75827` ([PR #119](https://github.com/silveralcid/Idle-Buds/pull/119)). F26 Lab contracts, numerical assertions, qualification and reporting complete the program through PR #118. The [program receipt](../../evidence/tests/foundation-expansion-f26-2026-12-02.md) owns exact final source/results, and the [continuation](../../prompts/foundation-expansion-continuation.md) identifies blocked automated LAN acceptance, human observation and next proposals. Do not restart delivered packets from this historical plan. The [opportunity assessment](../../project/FOUNDATION-EXPANSION-OPPORTUNITIES.md) ranks possible next work within the unchanged scope; human and physical-device acceptance remain separate.
 
 ## Accepted outcome and boundaries
 

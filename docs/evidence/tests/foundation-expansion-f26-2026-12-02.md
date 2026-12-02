@@ -14,21 +14,63 @@ F20–F25 and the selected conditional F27 are integrated through `067889211e7f8
 | F23 #103 | Ownership/discovery distinctions and actionable challenge/collection guidance | [#111](https://github.com/silveralcid/Idle-Buds/pull/111) | `eb7b904356b064147d021ddf171febf44751dbe2` | Combined focused 89/89; real DB 2/2; real browser 16/16; static/build/docs pass |
 | F24 #104 | Three reusable per-worker production configurations | [#109](https://github.com/silveralcid/Idle-Buds/pull/109) | `b60e259e6d1ddce7249c93e94aea94cefafddc36` | Focused 61/61; real DB 4/4; real browser 4/4; static/build/docs pass |
 | F25 #105 | Eight milestones with fixed v1 completion conditions | [#113](https://github.com/silveralcid/Idle-Buds/pull/113) | `5e4b7cdcf42f1d60d8a859ab36827d383a1d68f2` | Objectives/Statistics/discovery 21/21; real browser 8/8; static/build/docs pass |
+| F26 #106 | Lab contracts, numerical assertions, combined verification and next-wave handoff | [#118](https://github.com/silveralcid/Idle-Buds/pull/118) | Runtime candidate `73c212d1ee35ab99a9a0814716f75740f916eb93`; final docs head in PR receipt | Full results below: 606 Vitest and 88 browser passes; 2 LAN cases blocked, final docs/migration pass |
 | F27 #112 | Roster filters for aptitude and live commitments | [#119](https://github.com/silveralcid/Idle-Buds/pull/119) | `ad929dffc55c1c38f449085bf864d7492f0508c2` | Combined focused 36/36; real browser 6/6; static/docs pass |
 
-Packet suites overlap; their counts must not be added to claim a unique total. The PRs identify each actual integration base. Source-specific details are retained in [F20](foundation-reconciliation-f20-2026-12-02.md), [F21](content-validation-f21-2026-12-02.md), [F22](item-relationships-f22-2026-12-02.md), [F23](discovery-f23-2026-12-02.md), [F24](production-plans-f24-2026-12-02.md), [F25](objectives-f25-2026-12-02.md) [F27](roster-filters-f27-2026-12-02.md) and [F26 pacing](lab-pacing-f26-2026-12-02.md).
+Packet suites overlap; their counts must not be added to claim a unique total. The PRs identify each actual integration base. Source-specific details are retained in [F20](foundation-reconciliation-f20-2026-12-02.md), [F21](content-validation-f21-2026-12-02.md), [F22](item-relationships-f22-2026-12-02.md), [F23](discovery-f23-2026-12-02.md), [F24](production-plans-f24-2026-12-02.md), [F25](objectives-f25-2026-12-02.md), [F27](roster-filters-f27-2026-12-02.md) and [F26 pacing](lab-pacing-f26-2026-12-02.md).
+
+## Changed canonical implementation owners
+
+Tests and evidence live beside the existing suites; the linked packet reports explain acceptance and limits.
+
+| Packet | Main affected paths |
+|---|---|
+| F20 | `AGENTS.md`, `START-HERE.md`, current project/authority owners, `tools/tests/test_repo_tool.py` |
+| F21 | `tools/lab/content.ts`, `src/data/catalog.ts`, catalog and alternate-content unit fixtures |
+| F22 | `src/data/item-index.ts`, `src/game/requirements.ts`, `src/ui/item-links.tsx`, `src/ui/goals-model.ts`, `src/ui/outpost.tsx`, two production-only Lab probes |
+| F23 | `src/game/collection.ts`, `src/game/encounters.ts`, shared types/validation, `src/ui/collection.tsx`, `src/ui/combat.tsx`, goals/statistics models, MCP schema |
+| F24 | `src/game/production-plans.ts`, existing activity/command/progression/type/validation owners, `src/ui/production-plans.tsx`, production UI/CSS, MCP schema |
+| F25 | `src/ui/objectives-model.ts`, `src/ui/statistics.tsx`, objective model and real-browser regressions |
+| F26 | `tools/mcp-schemas.ts`, `tools/lab/journeys.ts`, one policy reason string, existing protocol/journey tests, `tests/unit/lab-pacing.test.ts`, Lab/verification owners and this report/roadmap/continuation |
+| F27 | `src/game/compare.ts`, `src/ui/collection.tsx`, collection unit and roster-browser regressions |
 
 ## New Lab verification contract
 
-The MCP ceiling derives from actual registered scenario limits, currently 300,000 ms. The runner independently rejects overrides above the selected scenario's cap. Real stdio tests accept an explicit journey cap with an intentionally exhausted one-action budget and reject 300,000 ms for the 60,000 ms activity scenario. Five protocol tests and five independent numeric-boundary tests passed in the F26 integration worktree; final published-head qualification remains the combined gate below.
+The MCP ceiling derives from actual registered scenario limits, currently 300,000 ms. The runner independently rejects overrides above the selected scenario's cap. Real stdio tests accept an explicit journey cap with an intentionally exhausted one-action budget and reject 300,000 ms for the 60,000 ms activity scenario. Five protocol tests and five independent numeric-boundary tests passed in the F26 integration worktree; published runtime qualification is recorded in the combined gate below.
 
-Fresh journey scenario 3 retains its nine original fresh-start/reachability checks and adds eight numerical G01 checks per seed. The existing daily smoke execution and full replay passed all 17; no new baseline/holdout sweep was performed. At-24-hour skill level is measured at the existing observation before policy actions, while final endpoint metrics explicitly identify 24 hours plus two minutes. The separate 3–8-week analytic estimate is not claimed as a measured fastest strategy or executable journey acceptance. [The Lab guide](../../engineering/EXPERIMENT-LAB.md) owns the precise contract.
+Fresh journey scenario 3 retains its nine original fresh-start/reachability checks and adds eight numerical G01 checks per seed. The existing daily smoke execution and full replay passed all 17; no new G01 balance or holdout sweep was performed. The full suite still exercises the existing production-recovery selection/holdout/replay contract as a regression. At-24-hour skill level is measured at the existing observation before policy actions, while final endpoint metrics explicitly identify 24 hours plus two minutes. The separate 3–8-week analytic estimate is not claimed as a measured fastest strategy or executable journey acceptance. [The Lab guide](../../engineering/EXPERIMENT-LAB.md) owns the precise contract.
 
 ## Verification environment and combined gate
 
 Linux x64, Node 24.22.3, npm 11.19.1, real isolated PostgreSQL 18.7 and task-local Chromium 158.0.8127.0. The incomplete system Chromium launcher was not reused. A permitted task-local packaged binary resolved the browser block without a tracked dependency or service. `PLAYWRIGHT_EXECUTABLE_PATH` uses that binary. The corrected combined invocation uses `VITEST_MAX_WORKERS=1`; the initial value of 2 was unsafe for the database project, as reproduced below. This changes execution concurrency, not coverage, game code or assertions.
 
-The registered lint/typecheck/test/build/security/migration/Lab/content gate, repository-helper tests, strict documentation budget and backup/restore verification are pending on the final combined candidate. Pending is not a pass; fill this section with actual source, results and limitations after execution. GitHub Actions remains disabled and was neither enabled nor dispatched.
+The corrected registered invocation was `VITEST_MAX_WORKERS=1 python3 tools/repo.py verify run --execute`, with `PLAYWRIGHT_EXECUTABLE_PATH` set to the verified binary. It executed all eight registered checks on `73c212d1ee35ab99a9a0814716f75740f916eb93`. Receipt: `.repo-local/runs/20261202T192329Z-7e1a2b69/receipt.json`; its overall result is **FAIL_OR_BLOCKED**, not a clean full-gate pass. The test command exited 1 for the two LAN prerequisites described below, and the old candidate's documentation-migration check failed before the separately verified text-placement correction.
+
+| Fresh check | Actual result and scope |
+|---|---|
+| Unit tests | **477 passed**, 37 files |
+| Real PostgreSQL integration tests | **119 passed**, 15 files; disposable PostgreSQL 18.7, including authenticated ownership, retries, concurrent commands, saves and new plan/discovery persistence |
+| Tool/protocol tests | **10 passed**, 3 files: database guard 2, launcher lifecycle 3, MCP 5 |
+| Combined Vitest | **606 passed / 55 files**, 423.31 seconds; category counts classified by exact-source runtime collection without rerunning test bodies |
+| Real browser tests | **88 passed**: desktop 44, narrow 44. **2 failed at the unavailable LAN prerequisite**, one per viewport; no test cases were intentionally skipped |
+| Lint, typecheck, build | **PASS** on the combined candidate |
+| Dependency audit | **PASS**, 0 vulnerabilities reported by `npm audit --audit-level=high` |
+| Lab smoke | **4 scenarios / 34 assertions passed**: production recovery 8, inventory recovery 12, activity replacement 10, offline return 4 |
+| Catalog validation | **PASS**, 0 errors / 0 warnings: 23 items, 14 nodes, 22 recipes, 15 species, 6 abilities, 3 challenges, 3 clan goals; all 3 authored zones reachable in its static graph |
+| Repository helpers | **79/79 passed**; actual application tests are counted separately |
+| Backup/restore | **PASS**: 3 disposable accounts, full state and migration history restored identically; corruption and running-database guards exercised, restored-save checks 3/3 |
+| Documentation migration | Failed on the runtime candidate's misplaced current note; **PASS after the documentation-only correction** with the unchanged validator and source inventory |
+| Final documentation | Local links/routes, strict budget, preserved migration text and diff checks pass; the PR records the exact published documentation head checked before merge |
+
+The final PR changes only `START-HERE.md` and `docs/` after the qualified runtime candidate. No application, dependency, test, Lab or configuration source changed during closeout. The exact final head is independently checked for documentation/migration and compared with the qualified runtime before integration. The receipt's dirty-worktree marker came from the untracked dependency symlink, not a tracked runtime modification; tracked diffs were inspected separately. GitHub Actions remained disabled and was neither enabled nor dispatched.
+
+### Remaining LAN acceptance
+
+Both existing `tests/e2e/lan.spec.ts` cases stop when `node:os.networkInterfaces()` throws `uv_interface_addresses returned Unknown system error 1` in this host. Playwright reports failures, not skips. The private-interface prerequisite is unavailable, so the LAN gameplay assertions are **unexecuted**. No production LAN code, test assertions, skip conditions or protections were changed. All newly changed player flows have their required ordinary-browser acceptance; this host limitation is outside the changed feature paths and is retained as [QA #120](https://github.com/silveralcid/Idle-Buds/issues/120).
+
+On an authorized host with a real enumerable private IPv4 interface, fetch current main, record its full SHA and run `node tools/test.mjs browser lan.spec.ts` with the supported browser configuration. The existing wrapper uses disposable test data and verifies both viewports. Do not claim a complete `npm test` or registered-gate pass until those cases execute successfully.
+
+The existing structural/contrast/keyboard browser cases passed within their own scope. The contrast sampler checked 406 text elements on desktop and 327 on narrow, skipped 590/535 noneligible elements and used 18 disabled-control exemptions in each project. Those omissions are not tested contrast passes or proof of universal accessibility. Physical-device/controller/home-LAN usability remains separately unobserved.
 
 ## Resolved failures and review findings
 
