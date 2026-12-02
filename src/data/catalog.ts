@@ -142,6 +142,7 @@ export const GEAR_DEFINITIONS: Readonly<Record<string, GearDefinition>> = {
 export interface AbilityDefinition {
   id: AbilityId
   name: AbilityName
+  /** Effect amounts use {amount}; the UI resolves them through the current battle rules. */
   description: string
   trigger: AbilityTrigger
   target: string
@@ -152,12 +153,12 @@ export interface AbilityDefinition {
 
 /** Triggered signature abilities (docs/evidence/tests/abilities-c02-2026-12-01.md, candidate K1). */
 export const ABILITIES: Readonly<Record<AbilityId, AbilityDefinition>> = {
-  rally: { id: 'rally', name: 'Rally', trigger: 'battle start', target: 'Every other Bud on its team that shares its affinity', amount: 1, limit: 1, description: 'At the start of battle, every other Bud on its team with the same affinity gains +1 attack.' },
-  bulwark: { id: 'bulwark', name: 'Bulwark', trigger: 'enters the frontline', target: 'Itself', amount: 2, limit: 1, description: 'When it first enters the frontline, it gains 2 Guard.' },
+  rally: { id: 'rally', name: 'Rally', trigger: 'battle start', target: 'Every other Bud on its team that shares its affinity', amount: 1, limit: 1, description: 'At the start of battle, every other Bud on its team with the same affinity gains +{amount} attack.' },
+  bulwark: { id: 'bulwark', name: 'Bulwark', trigger: 'enters the frontline', target: 'Itself', amount: 2, limit: 1, description: 'When it first enters the frontline, it gains {amount} Guard.' },
   pierce: { id: 'pierce', name: 'Pierce', trigger: 'first attack', target: 'The enemy frontliner', amount: 0, limit: 1, description: 'Its first attack ignores the enemy Guard, which stays up.' },
-  'second-wind': { id: 'second-wind', name: 'Second Wind', trigger: 'survives a hit at half health or less', target: 'Itself', amount: 3, limit: 1, description: 'Once, when a hit leaves it at half health or less, it heals 3 health.' },
-  avenge: { id: 'avenge', name: 'Avenge', trigger: 'an ally Bud is defeated', target: 'Itself, while alive', amount: 2, limit: 2, description: 'When an ally Bud is defeated, it gains +2 attack (up to twice).' },
-  'last-gift': { id: 'last-gift', name: 'Last Gift', trigger: 'this Bud is defeated', target: 'The next unit on its team', amount: 3, limit: 1, description: 'When defeated, the next unit on its team gains +3 health and heals 3.' },
+  'second-wind': { id: 'second-wind', name: 'Second Wind', trigger: 'survives a hit at half health or less', target: 'Itself', amount: 3, limit: 1, description: 'Once, when a hit leaves it at half health or less, it heals {amount} health.' },
+  avenge: { id: 'avenge', name: 'Avenge', trigger: 'an ally Bud is defeated', target: 'Itself, while alive', amount: 2, limit: 2, description: 'When an ally Bud is defeated, it gains +{amount} attack (up to twice).' },
+  'last-gift': { id: 'last-gift', name: 'Last Gift', trigger: 'this Bud is defeated', target: 'The next unit on its team', amount: 3, limit: 1, description: 'When defeated, the next unit on its team gains +{amount} health and heals {amount}.' },
 }
 
 const SIGNATURES: Readonly<Record<string, AbilityId>> = {

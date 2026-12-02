@@ -12,6 +12,7 @@ import { equipRequirements, presetRequirements, unmet, zoneRequirements } from '
 import { budName, duration, itemName, number, speciesName } from './view-model.ts'
 import type { GamePanelProps } from './shared.tsx'
 import { EquipmentComparison } from './equipment-comparison.tsx'
+import { ChallengeScout } from './challenge-scout.tsx'
 
 export { BattleLog } from './battle-replay.tsx'
 
@@ -71,6 +72,7 @@ function ChallengesSection({ state, now, disabled, run }: GamePanelProps) {
         <div className="spread"><h3>{challenge.name}</h3>{cleared && <span className="tag live">Cleared · {challenge.title}</span>}</div>
         <small className="muted">{ZONES[challenge.zoneId].name} · {challenge.waves.length} {challenge.waves.length === 1 ? 'wave' : 'waves'}</small>
         <p>{challenge.question}</p>
+        <ChallengeScout challengeId={challenge.id} />
         <small>First clear{cleared ? ' (earned)' : ''}: {rewardText(challenge.firstClear)} and the title {challenge.title}</small>
         <small>Repeat clears: {rewardText(challenge.repeat)}</small>
         {blocked && <small className="shortfall">{blocked.label}</small>}
