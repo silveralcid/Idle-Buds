@@ -5,9 +5,9 @@ import { sourceViews, useViews } from './goals-model.ts'
 import type { SourceView, UseView } from './goals-model.ts'
 import { itemName } from './view-model.ts'
 
-function SourceLink({ source, itemId }: { source: SourceView; itemId: string }) {
+function SourceLink({ source, itemId, onNavigate }: { source: SourceView; itemId: string; onNavigate?: () => void }) {
   return <>
-    <a href={source.href} aria-label={`Get ${itemName(itemId)} from ${source.label}`}>{source.label}</a>
+    <a href={source.href} onClick={onNavigate} aria-label={`Get ${itemName(itemId)} from ${source.label}`}>{source.label}</a>
     {source.detail && <small className="muted"> {source.detail}</small>}
     {!source.available && source.requirement && <small className="attention"> {source.requirement}</small>}
   </>
@@ -22,8 +22,8 @@ export function GetLinks({ state, itemId }: { state: PlayerView; itemId: string 
   return <div className="item-links"><strong>{itemName(itemId)}</strong>{shown.map((source) => <span key={source.href + source.label}><SourceLink source={source} itemId={itemId} /></span>)}</div>
 }
 
-export function SourceList({ state, itemId, world }: { state: PlayerView; itemId: string; world?: WorldView | null }) {
-  return <ul className="clean-list item-links">{sourceViews(state, itemId, world).map((source) => <li key={source.href + source.label}><SourceLink source={source} itemId={itemId} /></li>)}</ul>
+export function SourceList({ state, itemId, world, onNavigate }: { state: PlayerView; itemId: string; world?: WorldView | null; onNavigate?: () => void }) {
+  return <ul className="clean-list item-links">{sourceViews(state, itemId, world).map((source) => <li key={source.href + source.label}><SourceLink source={source} itemId={itemId} onNavigate={onNavigate} /></li>)}</ul>
 }
 
 function UseItem({ view }: { view: UseView }) {

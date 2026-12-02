@@ -14,6 +14,7 @@ import { defaultPreferences, groupLabels, move } from './preferences.ts'
 import type { NavigationGroup, Preferences } from './preferences.ts'
 import { Modal } from './shared.tsx'
 import { AccountSettings } from './account.tsx'
+import { PendingProduction, ProductionRecovery } from './production-recovery.tsx'
 import type { GamePanelProps } from './shared.tsx'
 
 const skillIcons: Record<ProductionSkill, string> = {
@@ -121,9 +122,11 @@ export function ActiveWork({ state, now, disabled, run, close }: GamePanelProps 
         return <section className="work-peek" key={activity.workerId}>
           <div className="spread"><a href={`#${target}`} onClick={close}><strong>{budName(state, activity.workerId)}</strong> · {activityName(activity.order)}</a><small>{activity.nextAt === null ? activity.stopReason : duration(left)}</small></div>
           {activity.nextAt !== null && <progress aria-label={`${budName(state, activity.workerId)} cycle progress`} max={activity.durationMs} value={Math.max(0, activity.durationMs - left)} />}
+          <ProductionRecovery state={state} activity={activity} close={close} />
           <div className="row"><button className="small quiet" disabled={disabled} onClick={() => void run({ type: activity.nextAt === null ? 'resumeActivity' : 'pauseActivity', workerId: activity.workerId })}>{activity.nextAt === null ? 'Resume' : 'Pause'}</button><button className="small quiet" disabled={disabled} onClick={() => void run({ type: 'stopActivity', workerId: activity.workerId })}>Stop</button></div>
         </section>
       })}
+      <PendingProduction state={state} close={close} />
       <button onClick={close}>Close</button>
     </div>
   </Modal>
