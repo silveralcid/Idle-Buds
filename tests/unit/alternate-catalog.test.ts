@@ -14,6 +14,8 @@ vi.mock('../../src/data/catalog.ts', async (importOriginal) => {
   return {
     ...actual, ...alt,
     CATALOG: {
+      ...actual.CATALOG,
+      abilities: actual.ABILITIES, challenges: alt.CHALLENGES, clanGoals: [],
       items: alt.ITEM_DEFINITIONS, nodes: alt.NODES, recipes: alt.RECIPES, gear: alt.GEAR_DEFINITIONS, species: alt.SPECIES, zones: alt.ZONES,
       upgrades: alt.UPGRADES, captureItems: alt.CAPTURE_ITEMS, food: alt.FOOD_DURATION, gatherBonus: alt.GATHER_BONUS_DROP,
       patrolWin: alt.PATROL_WIN_DROP, discoveries: alt.DISCOVERIES, starting: alt.STARTING,

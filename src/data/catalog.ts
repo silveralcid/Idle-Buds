@@ -1,6 +1,7 @@
 import type {
   AbilityId, AbilityName, AbilityTrigger, Affinity, CombatSkill, GearSlot, ProductionSkill, Rarity, Skill, Species, Technique, Tier, Upgrade, ZoneId,
 } from '../game/types.ts'
+import { CLAN_GOALS } from '../game/clan-goals.ts'
 
 export const PRODUCTION_SKILLS: readonly ProductionSkill[] = [
   'Mining', 'Woodcutting', 'Fishing', 'Farming', 'Cooking', 'Crafting', 'Synthesis',
@@ -308,6 +309,8 @@ export const CATALOG = {
   items: ITEM_DEFINITIONS, nodes: NODES, recipes: RECIPES, gear: GEAR_DEFINITIONS,
   species: SPECIES, zones: ZONES, upgrades: UPGRADES, captureItems: CAPTURE_ITEMS, food: FOOD_DURATION,
   gatherBonus: GATHER_BONUS_DROP, patrolWin: PATROL_WIN_DROP, discoveries: DISCOVERIES, starting: STARTING,
+  abilities: ABILITIES, challenges: CHALLENGES, clanGoals: CLAN_GOALS,
+  affinities: AFFINITIES, skills: SKILLS, productionSkills: PRODUCTION_SKILLS, combatSkills: COMBAT_SKILLS,
 }
 export type ContentCatalog = typeof CATALOG
 
