@@ -4,11 +4,13 @@ import { migrate, assertTestDatabase } from './db-local.mjs'
 import { Pool } from 'pg'
 import { resolve } from 'node:path'
 import { assertNoInterruptedRestore, autoBackup, wantsAutoBackup } from './backup-lib.ts'
+import { playPreflight, worldCheck } from './world-check-core.ts'
 import { assertLanDatabase, assertLanDatabaseUrl, lanAddresses } from '../server/lan.ts'
 
 const fixtures = process.argv.includes('--fixtures')
 const reset = process.argv.includes('--reset')
 const lan = process.argv.includes('--lan')
+const skipWorldCheck = process.argv.includes('--skip-world-check')
 if (reset && !fixtures) throw new Error('--reset is only valid with --fixtures')
 if (lan && fixtures) throw new Error('LAN play cannot serve public fixture accounts')
 if (lan && !lanAddresses().length) throw new Error('No private LAN IPv4 address found. Connect to your home network and try again.')
@@ -52,7 +54,17 @@ try {
     try { await seedPlaytest(pool, url, reset) }
     finally { await pool.end() }
   }
-  if (!stopping) {
+  let start = !stopping
+  if (start && !fixtures) {
+    // Refuse to serve a world with a save that cannot load; --skip-world-check overrides.
+    const pool = new Pool({ connectionString: url, connectionTimeoutMillis: 5_000 })
+    const result = await worldCheck(pool).catch((error) => error instanceof Error ? error : new Error(String(error)))
+      .finally(() => pool.end())
+    const verdict = playPreflight(result, { skip: skipWorldCheck })
+    for (const line of verdict.lines) (verdict.start ? console.log : console.error)(line)
+    if (!verdict.start) { process.exitCode = 1; start = false }
+  }
+  if (start && !stopping) {
     child = spawn(process.execPath, ['server/index.ts', ...(lan ? ['--lan'] : [])], {
       stdio: ['inherit', 'inherit', 'inherit', 'ipc'],
       env: { ...process.env, DATABASE_URL: url },
