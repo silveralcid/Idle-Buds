@@ -338,7 +338,7 @@ export function journeyActions(view: PlayerView, _memory: JourneyMemory = {}, op
   // Emit in rule order: stop battle, free Buds from the formation, then assign, breed, hatch, equip, buy, start.
   if (filterChanged) {
     commands.push({ type: 'setCaptureFilters', filters })
-    decide('captureFilter', `new species with ${kit}`)
+    decide('captureFilter', `not currently owned species with ${kit}`)
   }
   if (stopTender) commands.push({ type: 'stopActivity' })
   commands.push(...stops)

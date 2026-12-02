@@ -34,6 +34,8 @@ Inspect each issue and [master #6](https://github.com/silveralcid/Idle-Buds/issu
 
 ## Prior gameplay delivery queue (November 30)
 
+The December 2 [capability and opportunity assessment](FOUNDATION-EXPANSION-OPPORTUNITIES.md) ranks the next wave without duplicating issue acceptance. The conditional small extra [F27 #112](https://github.com/silveralcid/Idle-Buds/issues/112) adds owned-roster aptitude/commitment filters. Proposed next packets are [F28 material planning #114](https://github.com/silveralcid/Idle-Buds/issues/114), [F29 actual-order worker comparison #115](https://github.com/silveralcid/Idle-Buds/issues/115), [F30 pinned goals #116](https://github.com/silveralcid/Idle-Buds/issues/116), and [F31 owned-gear comparison #117](https://github.com/silveralcid/Idle-Buds/issues/117). They are implementation-ready proposals, not silently selected work. Reconcile authorization and the concrete scope before starting one. The [program receipt](../evidence/tests/foundation-expansion-f26-2026-12-02.md) and [continuation](../prompts/foundation-expansion-continuation.md) distinguish integrated work from remaining acceptance.
+
 This table preserves the original dependency order and rationale. Do not treat it as a fresh to-do list. An issue already satisfied on current main should be verified and closed with evidence, not reimplemented. GitHub issue state is authoritative for completion; never infer completion from this static list.
 
 | Key | Priority | Delivery | Dependencies |

@@ -7,6 +7,7 @@ import type { GameState, PlayerView } from '../../src/game/types.ts'
 import { chooseDiscipline, DECISION_CATEGORIES, journeyActions } from './journey-policy.ts'
 import type { Decision } from './journey-policy.ts'
 import { digest } from './provenance.ts'
+import type { AssertionResult } from './report.ts'
 import type { ScenarioContext, ScenarioDefinition } from './types.ts'
 
 const SECOND = 1_000
@@ -36,6 +37,26 @@ const REACHED: Readonly<Record<Milestone, (view: PlayerView) => boolean>> = {
   firstHatch: view => view.stats.hatched > 0,
 }
 const MILESTONES = Object.keys(REACHED) as Milestone[]
+
+/** G01's declared numeric targets, separate from milestone reachability and evaluated for each seed. */
+export function g01PacingChecks(reached: Readonly<Partial<Record<Milestone, number | null>>>, variant: string, maxTenderLevelAt24h: number | null): AssertionResult[] {
+  if (variant !== 'frequent' && variant !== 'daily') throw new Error('Unknown journey return variant.')
+  const check = (id: string, actual: number | null | undefined, minimum: number, maximum: number, unit: string): AssertionResult => ({
+    id: `pacing-g01-${id}`,
+    passed: typeof actual === 'number' && Number.isFinite(actual) && actual >= minimum && actual <= maximum,
+    detail: `G01 target ${minimum}–${maximum} ${unit}, inclusive; observed ${actual ?? 'missing'} ${unit}.`,
+  })
+  return [
+    check('first-kit', reached.firstKit, 0, 3 * MINUTE, 'ms'),
+    check('first-catch', reached.firstCatch, 0, 6 * MINUTE, 'ms'),
+    check('first-worker', reached.firstAssignedWorker, 0, 8 * MINUTE, 'ms'),
+    check('glassreach', reached.glassreachUnlocked, 10 * MINUTE, 45 * MINUTE, 'ms'),
+    check('hollowtide', reached.hollowtideUnlocked, variant === 'frequent' ? 90 * MINUTE : 0, variant === 'frequent' ? 12 * HOUR : 24 * HOUR, 'ms'),
+    check('first-gear', reached.firstGearEquipped, 0, 20 * MINUTE, 'ms'),
+    check('first-breeding', reached.firstBreedingStarted, 0, 60 * MINUTE, 'ms'),
+    check('top-level-24h', maxTenderLevelAt24h, 1, 60, 'level'),
+  ]
+}
 
 /** G04 gear recipes whose acquisition path is observed (never acted on): when the level is met and when every input has a non-market source. */
 const GEAR_PROBE = ['mirror-sling', 'prism-cleaver', 'glass-carapace', 'tide-recurve', 'basalt-maul', 'tide-shell'] as const
@@ -123,7 +144,7 @@ function playSession(context: ScenarioContext, until: number): number {
 const journeyLimits = { maxActions: 1_500, maxEvents: 400_000, maxSimulatedMs: HORIZON_MS + HOUR, maxWallMs: 300_000 }
 
 const freshJourney: ScenarioDefinition = {
-  id: 'fresh-journey', version: 2, fixtureVersion: 1, policyVersion: 9,
+  id: 'fresh-journey', version: 3, fixtureVersion: 1, policyVersion: 9,
   description: 'A new Tender earns every kit, Bud, zone, gear piece and egg through normal commands and elapsed time, with no prepared fixture.',
   question: 'Does a legal public-view player reach the first kit, catch, worker, zones, gear, breeding and hatch, under frequent or daily returns?',
   variants: ['frequent', 'daily'], limits: journeyLimits,
@@ -144,6 +165,7 @@ const freshJourney: ScenarioDefinition = {
     let inputShortageObservations = 0
     let stoppedWork = 0
     let fishingBudCheckIns = 0
+    let maxTenderLevelAt24h: number | null = null
     const fishingBuds = new Set<string>()
     const observe = () => {
       const view = context.observe()
@@ -155,7 +177,10 @@ const freshJourney: ScenarioDefinition = {
     for (const { at, departing } of schedule(RETURN_MS[context.variant])) {
       if (at > 0 && at > context.observe().lastAt) context.advanceTo(at)
       checkIns += 1
-      for (const activity of Object.values(observe().activities)) {
+      const observed = observe()
+      // The final visit continues to 24 h + 2 min; sample this target before its first policy action.
+      if (at === HORIZON_MS && observed.lastAt === HORIZON_MS) maxTenderLevelAt24h = Math.max(...SKILLS.map(skill => levelForXp(observed.xp[skill])))
+      for (const activity of Object.values(observed.activities)) {
         if (activity.workerId !== TENDER_ID && activityAssigned(activity) && activity.order.kind === 'gather' && NODES[activity.order.nodeId].skill === 'Fishing') { fishingBudCheckIns += 1; fishingBuds.add(activity.workerId) }
         if (activity.status === 'blocked') {
           blockedObservations += 1
@@ -177,6 +202,11 @@ const freshJourney: ScenarioDefinition = {
       context.metric(`milestone.${id}Ms`, value)
       context.check(`milestone-${id}-reached`, value !== null, value === null ? `Not reached by ${HORIZON_MS / HOUR} h.` : `Observed at ${(value / MINUTE).toFixed(1)} min.`)
     }
+    const pacing = g01PacingChecks(reached, context.variant, maxTenderLevelAt24h)
+    for (const check of pacing) context.check(check.id, check.passed, check.detail)
+    context.metric('pacing.g01.targetsMet', pacing.every(check => check.passed))
+    context.metric('at24h.maxTenderLevel', maxTenderLevelAt24h)
+    context.metric('final.observedAtMs', view.lastAt)
     context.metric('actions', actions)
     context.metric('rejectedActions', rejectedActions)
     context.metric('checkIns', checkIns)
@@ -222,6 +252,7 @@ const freshJourney: ScenarioDefinition = {
       context.metric(`gear.${id}.bottleneck`, gearBottleneck(view, id))
     }
     context.note(`Schedule: a check-in every 30 s for ${SESSION_MS / MINUTE} min, then a ${VISIT_CHECK_INS}-check-in visit every ${RETURN_MS[context.variant] / HOUR} h until ${HORIZON_MS / HOUR} h. Milestone times are observed at check-in granularity (30 s inside visits), not exact event times.`)
+    context.note('The nine fresh-start/reachability checks and eight pacing-g01 numerical checks are separate. G01 targets: docs/evidence/tests/pacing-g01-2026-11-30.md. Final level.* metrics include the complete 24 h + 2 min visit; at24h.maxTenderLevel is sampled at exactly 24 h before policy actions. The analytic 3–8-week mastery estimate is not a journey assertion.')
     context.note(`Decisions: ${JSON.stringify(decisionLog.slice(0, 20))}`)
     context.note(`Rejected commands (kept in the trace): ${JSON.stringify([...rejections])}`)
     context.note(`Blocked reasons: ${JSON.stringify([...reasons])}`)

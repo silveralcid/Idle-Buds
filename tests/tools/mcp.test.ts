@@ -6,7 +6,7 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
 import { describe, expect, it } from 'vitest'
 import { decodeCommand } from '../../server/commands.ts'
-import { commandSchema, playerActSchema } from '../../tools/mcp-schemas.ts'
+import { commandSchema, playerActSchema, runSchema } from '../../tools/mcp-schemas.ts'
 import { runScenario, summarizeReport } from '../../tools/lab/runner.ts'
 
 const root = resolve('.')
@@ -49,6 +49,7 @@ describe('MCP protocol through an actual stdio client', () => {
       expect(resources.resources.map((resource) => resource.uri)).toContain('idle-buds://lab/scenarios')
       const catalog = await client.readResource({ uri: 'idle-buds://lab/scenarios' })
       expect(JSON.stringify(catalog)).toContain('activity-replacement')
+      expect(JSON.stringify(catalog)).toContain('300000')
       expect(JSON.stringify(catalog)).not.toContain('function')
 
       const request = { scenarioId: 'activity-replacement', seedSetId: 'smoke' }
@@ -78,6 +79,14 @@ describe('MCP protocol through an actual stdio client', () => {
       const limited = await client.callTool({ name: 'lab_run', arguments: { scenarioId: 'activity-replacement', seedSetId: 'smoke', limits: { maxActions: 1 } } })
       expect(structured(limited).outcome).toBe('budget_exhausted')
       expect(limited.isError).toBe(true)
+      // The advertised journey cap must be accepted explicitly, with a tiny action budget.
+      // This qualifies transport/runner agreement without running another balance sweep.
+      const journey = await client.callTool({ name: 'lab_run', arguments: { scenarioId: 'fresh-journey', limits: { maxWallMs: 300_000, maxActions: 1 } } })
+      expect(structured(journey).outcome).toBe('budget_exhausted')
+      expect(journey.isError).toBe(true)
+      const looser = await client.callTool({ name: 'lab_run', arguments: { scenarioId: 'activity-replacement', limits: { maxWallMs: 300_000 } } })
+      expect(structured(looser).outcome).toBe('invalid')
+      expect(structured(looser).data.message).toContain('no greater than the scenario limit')
       const unknown = await client.callTool({ name: 'lab_run', arguments: { scenarioId: 'not-a-scenario' } })
       expect(unknown.isError).toBe(true)
       expect(structured(unknown).outcome).toBe('invalid')
@@ -118,6 +127,15 @@ describe('MCP protocol through an actual stdio client', () => {
       finally { await fresh.client.close() }
     } finally { await client.close(); await rm(directory, { recursive: true, force: true }) }
   }, 60_000)
+})
+
+describe('Lab MCP wall-time bounds', () => {
+  it('accepts the registered journey limit and tighter positive integers, but rejects invalid or larger values', () => {
+    const request = (maxWallMs: number) => ({ scenarioId: 'fresh-journey', limits: { maxWallMs } })
+    expect(runSchema.safeParse({ scenarioId: 'fresh-journey' }).success).toBe(true)
+    for (const value of [1, 60_000, 120_000, 240_000, 300_000]) expect(runSchema.safeParse(request(value)).success, String(value)).toBe(true)
+    for (const value of [0, -1, 1.5, 300_001, Number.POSITIVE_INFINITY]) expect(runSchema.safeParse(request(value)).success, String(value)).toBe(false)
+  })
 })
 
 describe('player MCP contract uses current game commands', () => {
