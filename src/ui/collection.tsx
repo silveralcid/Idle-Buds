@@ -4,7 +4,7 @@ import { activityAssigned, BREEDING_MS, breedingPreview, isBudCommitted } from '
 import { compareBuds, defaultCompareSkill, filterOwnedBuds } from '../game/compare.ts'
 import type { RosterStatus } from '../game/compare.ts'
 import { budCombatStats } from '../game/battle.ts'
-import { budLevelForXp, budSlotsUsed } from '../game/progression.ts'
+import { budLevelForXp, budSlotsUsed, itemCount } from '../game/progression.ts'
 import { MAX_BUDS, MAX_EGGS, TENDER_ID } from '../game/limits.ts'
 import { techniqueRequirements, unmet } from '../game/requirements.ts'
 import type { Affinity, Bud, ProductionSkill, SpeciesRecord, ZoneId } from '../game/types.ts'
@@ -13,6 +13,8 @@ import { activityName, budName, budOptionLabel, duration, itemName, number, spec
 import type { GamePanelProps } from './shared.tsx'
 import { Assignment, BudWorkPicker } from './activities.tsx'
 import { hasDiscoveredSpecies, ownsSpecies } from '../game/collection.ts'
+import { BreedingPartners } from './breeding-partners.tsx'
+import { TONIC_REQUIRED } from './breeding-partners-model.ts'
 
 export function CollectionPanel(props: GamePanelProps) {
   const { state } = props
@@ -202,26 +204,40 @@ export function NurseryPanel({ state, now, disabled, run }: GamePanelProps) {
   const [primaryId, setPrimary] = useState('')
   const [secondaryId, setSecondary] = useState('')
   const [useTonic, setTonic] = useState(false)
-  const readyParents = state.buds.filter((bud) => !isBudCommitted(state, bud.id))
-  const preview = breedingPreview(state, primaryId, secondaryId)
-  const tonic = state.inventory['brood-tonic'] ?? 0
+  const [inspectedId, setInspected] = useState<string | null>(null)
+  const primary = state.buds.some(bud => bud.id === primaryId) ? primaryId : ''
+  const secondary = secondaryId !== primary && state.buds.some(bud => bud.id === secondaryId) ? secondaryId : ''
+  const preview = breedingPreview(state, primary, secondary)
+  const tonic = itemCount(state, 'brood-tonic')
+  const blocker = preview.reason ?? (useTonic && tonic < 1 ? TONIC_REQUIRED : null)
   const { breeding, eggs } = state
   return <div className="stack">
     <header className="section-heading"><h1 tabIndex={-1}>Nursery</h1><p>Pair compatible Buds, incubate their eggs, and inspect each hatchling in your collection.</p></header>
     <section className="surface stack">
       <h2>Breeding pair</h2>
-      {breeding ? <div className="surface subtle spread"><strong>{budName(state, breeding.primaryId)} × {budName(state, breeding.secondaryId)}</strong><span className="tag live">{breeding.readyAt > now ? `Egg in ${duration(breeding.readyAt - now)}` : 'Processing egg…'}</span></div> : readyParents.length < 2 ?
-        <Empty>Breeding requires two compatible Buds free from work and formation. <a href="#buds">View your Buds</a></Empty> : <form className="stack" onSubmit={(event) => { event.preventDefault(); void run({ type: 'breed', primaryId, secondaryId, enhanced: useTonic && tonic > 0 }) }}>
-          <div className="form-grid">{([['Primary parent', primaryId, setPrimary], ['Partner', secondaryId, setSecondary]] as const).map(([label, chosen, setChosen]) => <label key={label}>{label}<select value={chosen} required onChange={(event) => setChosen(event.target.value)}>
-            <option value="">Choose Bud</option>{readyParents.map((bud) => <option key={bud.id} value={bud.id}>{budOptionLabel(state, bud)} · {bud.sex} · {SPECIES[bud.speciesId].breedingGroup}</option>)}
-          </select></label>)}</div>
+      {breeding && <div className="surface subtle spread"><strong>{budName(state, breeding.primaryId)} × {budName(state, breeding.secondaryId)}</strong><span className="tag live">{breeding.readyAt > now ? `Egg in ${duration(breeding.readyAt - now)}` : 'Processing egg…'}</span></div>}
+      {state.buds.length < 2 && <Empty>Breeding requires two compatible Buds free from work and formation. <a href="#buds">View your Buds</a></Empty>}
+      {state.buds.length > 0 && <form className="stack" onSubmit={(event) => { event.preventDefault(); if (!disabled && !blocker) void run({ type: 'breed', primaryId: primary, secondaryId: secondary, enhanced: useTonic }) }}>
+          <div className="form-grid">
+            <label>Primary parent<select value={primary} required onChange={event => { setPrimary(event.target.value); setSecondary(''); setInspected(null) }}>
+              <option value="">Choose Bud</option>{state.buds.map(bud => <option key={bud.id} value={bud.id}>{budOptionLabel(state, bud)} · {bud.sex} · {SPECIES[bud.speciesId].breedingGroup}</option>)}
+            </select></label>
+            <label>Partner<select value={secondary} required onChange={event => setSecondary(event.target.value)}>
+              <option value="">Choose Bud</option>{state.buds.filter(bud => bud.id !== primary).map(bud => <option key={bud.id} value={bud.id}>{budOptionLabel(state, bud)} · {bud.sex} · {SPECIES[bud.speciesId].breedingGroup}</option>)}
+            </select></label>
+          </div>
+          {primaryId && !primary && <p className="attention">The selected primary parent is no longer owned. Choose another primary parent.</p>}
+          {secondaryId && !secondary && <p className="attention">The selected partner is no longer available in your owned roster. Choose another partner.</p>}
           {preview.speciesId && <p>Offspring species · <strong>{speciesName(preview.speciesId)}</strong></p>}
-          {preview.reason && <p className="muted">{preview.reason}</p>}
-          <label className="check"><input type="checkbox" checked={useTonic && tonic > 0} disabled={!tonic} onChange={(event) => setTonic(event.target.checked)} /> Use one Brood Tonic ({tonic} available)</label>
+          {blocker && <p className="muted">{blocker}</p>}
+          <label className="check"><input type="checkbox" checked={useTonic} onChange={(event) => setTonic(event.target.checked)} /> Use one Brood Tonic ({tonic} available)</label>
           <small>Each IV may come from either parent or be rolled anew. {itemName('brood-tonic')} increases the odds of inheriting an IV.</small>
-          <div className="row"><button className="primary" disabled={disabled || Boolean(preview.reason)}>Begin breeding</button><small>{duration(BREEDING_MS)} · {useTonic && tonic > 0 ? '1 Brood Tonic' : 'No materials required'}</small></div>
+          <BreedingPartners key={state.name} state={state} primaryId={primary} partnerId={secondary} enhanced={useTonic} choose={setSecondary} inspect={setInspected} />
+          <div className="row"><button className="primary" disabled={disabled || Boolean(blocker)}>Begin breeding</button><small>{duration(BREEDING_MS)} · {useTonic ? '1 Brood Tonic' : 'No materials required'}</small></div>
         </form>}
     </section>
+    {inspectedId && primary && inspectedId !== primary && state.buds.some(bud => bud.id === inspectedId)
+      && <ComparePanel key={`${primary}:${inspectedId}`} state={state} aId={primary} bId={inspectedId} close={() => setInspected(null)} />}
     <section className="surface stack">
       <div className="spread"><h2>Incubator</h2><span className="tag">{eggs.length}/{MAX_EGGS} eggs</span></div>
       {eggs.length === 0 && <Empty>No eggs incubating. Breed a pair or look for wild eggs on patrol after your first catch.</Empty>}
