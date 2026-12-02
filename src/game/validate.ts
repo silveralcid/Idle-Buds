@@ -1,5 +1,5 @@
 import { AFFINITIES, CAPTURE_ITEMS, CHALLENGES, FOOD_DURATION, NODES, RECIPES, SPECIES, UPGRADES, ZONES } from '../data/catalog.ts'
-import { MAX_CAPTURE_RULES, MAX_ORDER_COUNT, MAX_PRESETS, MAX_QUEUE, PRESET_NAME_MAX, requireRule } from './limits.ts'
+import { MAX_CAPTURE_RULES, MAX_ORDER_COUNT, MAX_PRESETS, MAX_PRODUCTION_PLANS, MAX_QUEUE, PRESET_NAME_MAX, PRODUCTION_PLAN_NAME_MAX, requireRule } from './limits.ts'
 import type { GameCommand } from './types.ts'
 
 const TECHNIQUES = ['Guard', 'Strike', 'Mend']
@@ -46,6 +46,10 @@ function position(value: unknown): boolean {
 
 function presetSlot(value: unknown): boolean {
   return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 && value < MAX_PRESETS
+}
+
+function productionPlanSlot(value: unknown): boolean {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 && value < MAX_PRODUCTION_PLANS
 }
 
 function captureFilter(value: unknown): boolean {
@@ -99,6 +103,12 @@ function command(value: Record<string, unknown>): boolean {
     case 'attemptChallenge': return matches('challengeId') && definedId(CHALLENGES, value.challengeId)
     case 'applyPreset':
     case 'clearPreset': return matches('slot') && presetSlot(value.slot)
+    case 'saveProductionPlan': return matches('slot', 'name', 'workerId') && worker && productionPlanSlot(value.slot)
+      && typeof value.name === 'string' && value.name.length >= 1 && value.name.length <= PRODUCTION_PLAN_NAME_MAX
+    case 'renameProductionPlan': return matches('slot', 'name') && productionPlanSlot(value.slot)
+      && typeof value.name === 'string' && value.name.length >= 1 && value.name.length <= PRODUCTION_PLAN_NAME_MAX
+    case 'applyProductionPlan': return matches('slot', 'workerId') && worker && productionPlanSlot(value.slot)
+    case 'clearProductionPlan': return matches('slot') && productionPlanSlot(value.slot)
     default: return false
   }
 }

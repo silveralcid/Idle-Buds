@@ -96,7 +96,7 @@ export function hasItems(state: PlayerView, inputs: Readonly<Record<string, numb
   return Object.entries(inputs).every(([item, amount]) => itemCount(state, item) >= amount)
 }
 
-export function takeItems(state: GameState, inputs: Readonly<Record<string, number>>): void {
+export function takeItems(state: PlayerView, inputs: Readonly<Record<string, number>>): void {
   requireRule(hasItems(state, inputs), 'Missing required inputs.')
   for (const [item, amount] of Object.entries(inputs)) {
     const remainder = itemCount(state, item) - amount

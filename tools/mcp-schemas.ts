@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { AFFINITIES, CAPTURE_ITEMS, CHALLENGES, FOOD_DURATION, NODES, RECIPES, SPECIES, UPGRADES, ZONES } from '../src/data/catalog.ts'
-import { MAX_CAPTURE_RULES, MAX_ORDER_COUNT, MAX_PRESETS, MAX_QUEUE, PRESET_NAME_MAX } from '../src/game/limits.ts'
+import { MAX_CAPTURE_RULES, MAX_ORDER_COUNT, MAX_PRESETS, MAX_PRODUCTION_PLANS, MAX_QUEUE, PRESET_NAME_MAX, PRODUCTION_PLAN_NAME_MAX } from '../src/game/limits.ts'
 
 const identifier = z.string().regex(/^[A-Za-z0-9_-]{1,128}$/)
 const uuid = z.string().regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i)
@@ -45,6 +45,10 @@ export const commandSchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('eat'), itemId: defined(FOOD_DURATION) }),
   z.strictObject({ type: z.enum(['savePreset', 'renamePreset']), slot: z.number().int().min(0).max(MAX_PRESETS - 1), name: z.string().min(1).max(PRESET_NAME_MAX) }),
   z.strictObject({ type: z.enum(['applyPreset', 'clearPreset']), slot: z.number().int().min(0).max(MAX_PRESETS - 1) }),
+  z.strictObject({ type: z.literal('saveProductionPlan'), slot: z.number().int().min(0).max(MAX_PRODUCTION_PLANS - 1), name: z.string().min(1).max(PRODUCTION_PLAN_NAME_MAX), workerId }),
+  z.strictObject({ type: z.literal('renameProductionPlan'), slot: z.number().int().min(0).max(MAX_PRODUCTION_PLANS - 1), name: z.string().min(1).max(PRODUCTION_PLAN_NAME_MAX) }),
+  z.strictObject({ type: z.literal('applyProductionPlan'), slot: z.number().int().min(0).max(MAX_PRODUCTION_PLANS - 1), workerId }),
+  z.strictObject({ type: z.literal('clearProductionPlan'), slot: z.number().int().min(0).max(MAX_PRODUCTION_PLANS - 1) }),
   z.strictObject({ type: z.literal('attemptChallenge'), challengeId: defined(CHALLENGES) }),
   z.strictObject({ type: z.literal('setMealPlan'), itemId: defined(FOOD_DURATION).nullable(), reserve: z.number().int().min(0).max(10_000).optional() }),
   z.strictObject({ type: z.literal('market.list'), asset, quantity: amount(1000), unitPrice: amount(1_000_000) }),

@@ -12,6 +12,7 @@ import { activityName, budName, budOptionLabel, duration, itemName, number } fro
 import { GetLinks, UsedIn } from './item-links.tsx'
 import { ItemMark } from './production-elements.tsx'
 import { productionOptions, sameOrder } from './production-model.ts'
+import { ProductionPlans } from './production-plans.tsx'
 import type { ProductionOption } from './production-model.ts'
 import type { GamePanelProps } from './shared.tsx'
 import './production.css'
@@ -142,6 +143,7 @@ export function ProductionPanel({ skill, focus, ...props }: GamePanelProps & { s
         })}</div>
       </section>
     </div>
+    <ProductionPlans {...props} />
   </div>
 }
 

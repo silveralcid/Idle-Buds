@@ -5,6 +5,7 @@ import { activityAssigned, hatchEgg, isBudCommitted, startBreeding } from './bre
 import { requireRule, TENDER_ID } from './limits.ts'
 import { canReceiveGear, spendCoins, takeItems, upgradeRequirement } from './progression.ts'
 import { applyPreset, clearPreset, renamePreset, savePreset } from './presets.ts'
+import { applyProductionPlan, clearProductionPlan, renameProductionPlan, saveProductionPlan } from './production-plans.ts'
 import { BATTLE_IDLE_MESSAGE, equipRequirements, requireMet, techniqueRequirements, UNEQUIP_STORAGE_MESSAGE, unlockEligibleZones, upgradeRequirements } from './requirements.ts'
 import type { GameCommand, GameState, ZoneId } from './types.ts'
 
@@ -113,6 +114,10 @@ export function executeCommand(state: GameState, command: GameCommand, now: numb
     case 'renamePreset': return renamePreset(state, command.slot, command.name)
     case 'applyPreset': return applyPreset(state, command.slot)
     case 'clearPreset': return clearPreset(state, command.slot)
+    case 'saveProductionPlan': return saveProductionPlan(state, command.slot, command.name, command.workerId ?? TENDER_ID)
+    case 'renameProductionPlan': return renameProductionPlan(state, command.slot, command.name)
+    case 'clearProductionPlan': return clearProductionPlan(state, command.slot)
+    case 'applyProductionPlan': return applyProductionPlan(state, command.slot, command.workerId ?? TENDER_ID, now)
     case 'attemptChallenge': return attemptChallenge(state, command.challengeId)
     case 'eat':
       requireRule(state.foodUntil <= now, 'A food bonus is already active.')
