@@ -82,7 +82,7 @@ function GameView({ state, game }: { state: PlayerView; game: Game }) {
   const worldPanel = ['market', 'community', 'ranked'].includes(destination)
   let panel
   switch (destination) {
-    case 'overview': panel = <OverviewGuidance state={state} guide={preferences.guide} />; break
+    case 'overview': panel = <OverviewGuidance state={state} guide={preferences.guide} stored={stored} pins={preferences.pins} setPins={(pins) => update({ pins })} />; break
     case 'combat': panel = <CombatPanel {...props} />; break
     case 'buds': panel = <CollectionPanel {...props} />; break
     case 'formation': panel = <FormationPanel {...props} />; break
@@ -91,7 +91,7 @@ function GameView({ state, game }: { state: PlayerView; game: Game }) {
     case 'journal': panel = <JournalPanel state={state} seen={preferences.journalSeen} update={update} />; break
     case 'market': panel = game.world && <MarketPanel world={game.world} {...worldProps} />; break
     case 'community': panel = game.world && <CommunityPanel world={game.world} openChat={() => setChatMode('expanded')} {...worldProps} />; break
-    case 'statistics': panel = <StatisticsPanel state={state} />; break
+    case 'statistics': panel = <StatisticsPanel state={state} pins={preferences.pins} setPins={(pins) => update({ pins })} />; break
     case 'ranked': panel = game.world && <RankedPanel world={game.world} {...worldProps} />; break
     default: panel = PRODUCTION_SKILLS.includes(destination as ProductionSkill)
       ? <ProductionPanel key={`${destination}/${focus ?? ''}`} focus={focus} skill={destination as ProductionSkill} {...props} /> : null

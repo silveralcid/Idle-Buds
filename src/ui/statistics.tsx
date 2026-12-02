@@ -3,8 +3,10 @@ import type { PlayerView } from '../game/types.ts'
 import { clearedChallenges, completionLog, lifetimeTotals, MASTERY_CAP_LEVEL, skillRows, totalLevel } from './statistics-model.ts'
 import { number } from './view-model.ts'
 import { objectiveMilestones } from './objectives-model.ts'
+import { PinButton, type PinControls } from './pins.tsx'
+import { MAX_PINS } from './pins-model.ts'
 
-export function StatisticsPanel({ state }: { state: PlayerView }) {
+export function StatisticsPanel({ state, ...controls }: { state: PlayerView } & PinControls) {
   const log = completionLog(state)
   const titles = clearedChallenges(state).map((id) => CHALLENGES[id].title)
   return <div className="stack">
@@ -23,6 +25,7 @@ export function StatisticsPanel({ state }: { state: PlayerView }) {
     <section className="stack" aria-labelledby="milestones-heading">
       <h2 id="milestones-heading">Milestones</h2>
       <p className="muted">Optional collection and challenge goals. Recorded discoveries stay counted after a Bud leaves your collection. Discoveries missing from older saves are unknown; currently owned species still count.</p>
+      <p className="muted">Pin up to {MAX_PINS} goals or milestones to your Outpost. {controls.pins.length}/{MAX_PINS} pinned for this account in this browser.{controls.pins.length >= MAX_PINS && <> Unpin one to choose another.</>}</p>
       <div className="grid">{objectiveMilestones(state).map((objective) => <article className="surface stack" key={objective.id} aria-label={objective.title}>
         <div className="spread"><h3>{objective.title}</h3><span className={objective.complete ? 'tag live' : 'tag'}>{objective.complete ? 'Complete' : 'In progress'}</span></div>
         <strong>Progress: {objective.done} / {objective.total}</strong>
@@ -30,6 +33,7 @@ export function StatisticsPanel({ state }: { state: PlayerView }) {
         {objective.missing.length > 0 && <div className="stack tight"><strong>Still needed</strong><ul className="clean-list">{objective.missing.map(target => <li key={target.id}><a href={target.href}>{target.label}</a></li>)}</ul></div>}
         {objective.requirements.length > 0 && <p className="shortfall">Preparation needed: {objective.requirements.join('; ')}.</p>}
         <a href={objective.action.href}>{objective.action.label}</a>
+        <PinButton id={`objective:${objective.id}`} title={objective.title} {...controls} />
       </article>)}</div>
       <p className="muted">Milestones recognize known progress. They add no separate rewards or claims; challenge rewards are earned through the challenge itself.</p>
     </section>

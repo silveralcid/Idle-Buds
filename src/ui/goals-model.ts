@@ -136,10 +136,10 @@ const nodesFor = (skill: ProductionSkill) => Object.entries(NODES).filter(([id, 
 const recipesFor = (skill: ProductionSkill) => Object.entries(RECIPES).filter(([, recipe]) => recipe.skill === skill)
 
 /** The nearest level that opens something new, across the production skills. */
-function unlockGoal(state: PlayerView): Goal | undefined {
-  let best: { skill: ProductionSkill; level: number } | undefined
+function unlockGoal(state: PlayerView, selected?: { skill: ProductionSkill; level: number }): Goal | undefined {
+  let best = selected
   let gap = Infinity
-  for (const skill of PRODUCTION_SKILLS) {
+  for (const skill of selected ? [] : PRODUCTION_SKILLS) {
     const current = levelForXp(state.xp[skill])
     const next = Math.min(...[...nodesFor(skill), ...recipesFor(skill)].map(([, entry]) => entry.level).filter((level) => level > current))
     if (next - current < gap) { gap = next - current; best = { skill, level: next } }
@@ -150,30 +150,35 @@ function unlockGoal(state: PlayerView): Goal | undefined {
   const recipes = recipesFor(skill).filter(([, recipe]) => recipe.level === level)
   const order = nodes.length ? { kind: 'gather', nodeId: nodes[0][0] } as const : { kind: 'craft', recipeId: recipes[0][0] } as const
   const names = [...nodes.map(([, node]) => itemName(node.itemId)), ...recipes.map(([, recipe]) => recipe.name)].join(', ')
-  return goal(state, `unlock:${skill}:${level}`, `${skill} Lv ${level}`, `Unlocks ${names}`, workRequirements(state, order), { href: `#${skill.toLowerCase()}`, label: `Go to ${skill}` })
+  return goal(state, `unlock:${skill}:${level}`, `${skill} Lv ${level}`, `Level unlocks include ${names}. Zone access and blueprint requirements still apply.`, workRequirements(state, order), { href: `#${skill.toLowerCase()}`, label: `Go to ${skill}` })
 }
 
 /** The upgrade closest to affordable: all requirements met, else fewest unmet; ties by catalog order. */
-function upgradeGoal(state: PlayerView): Goal | undefined {
+function upgradeGoal(state: PlayerView, selected?: { id: Upgrade; rank: number }): Goal | undefined {
   const options = (Object.keys(UPGRADES) as Upgrade[]).filter((id) => id !== 'remote' && state.upgrades[id] < UPGRADES[id].maxLevel)
     .map((id) => ({ id, requirements: upgradeRequirements(state, id), missing: upgradeRequirements(state, id).filter((entry) => !entry.met).length }))
-  const best = options.reduce<typeof options[number] | undefined>((chosen, option) => !chosen || option.missing < chosen.missing ? option : chosen, undefined)
+  const best = selected ? {
+    id: selected.id,
+    requirements: upgradeRequirements({ ...state, upgrades: { ...state.upgrades, [selected.id]: selected.rank - 1 } }, selected.id),
+  } : options.reduce<typeof options[number] | undefined>((chosen, option) => !chosen || option.missing < chosen.missing ? option : chosen, undefined)
   if (!best) return undefined
   const { name, description, maxLevel } = UPGRADES[best.id]
-  const rank = state.upgrades[best.id] + 1
+  const rank = selected?.rank ?? state.upgrades[best.id] + 1
+  if (state.upgrades[best.id] < rank - 1) best.requirements.unshift({ kind: 'limit', met: false, label: `First reach ${name} ${rank - 1}`, message: 'Earlier upgrade ranks are still required.' })
   return goal(state, `upgrade:${best.id}:${rank}`, `${name} ${rank}/${maxLevel}`, description, best.requirements, { href: '#inventory/upgrades', label: 'Open upgrades' })
 }
 
-function zoneGoal(state: PlayerView): Goal | undefined {
-  const next = (Object.keys(ZONES) as ZoneId[]).find((id) => !state.unlockedZones.includes(id) && state.unlockedZones.includes(ZONES[id].access?.previous ?? id))
+function zoneGoal(state: PlayerView, selected?: ZoneId): Goal | undefined {
+  const next = selected ?? (Object.keys(ZONES) as ZoneId[]).find((id) => !state.unlockedZones.includes(id) && state.unlockedZones.includes(ZONES[id].access?.previous ?? id))
   return next && goal(state, `zone:${next}`, `Open ${ZONES[next].name}`, ZONES[next].description, zoneRequirements(state, next), COMBAT)
 }
 
 /** A recipe whose level is met but whose blueprint is still missing. */
-function discoveryGoal(state: PlayerView): Goal | undefined {
+function discoveryGoal(state: PlayerView, selected?: string): Goal | undefined {
   for (const [recipeId, recipe] of Object.entries(RECIPES)) {
+    if (selected && recipeId !== selected) continue
     const requirements = workRequirements(state, { kind: 'craft', recipeId })
-    if (recipe.discovery && requirements[0].met && !requirements[1].met) {
+    if (recipe.discovery && (selected || requirements[0].met && !requirements[1].met)) {
       return goal(state, `discover:${recipeId}`, `Discover ${recipe.name}`, 'Unlock this recipe before you can craft it.', requirements, COMBAT)
     }
   }
@@ -197,8 +202,8 @@ function breedingGoal(state: PlayerView): Goal | undefined {
 }
 
 /** Current requirements decide attempt readiness; preparation advice is the authored encounter question. */
-function challengeGoal(state: PlayerView): Goal | undefined {
-  const candidates = Object.values(CHALLENGES).filter((challenge) => state.challenges?.[challenge.id]?.firstClearAt === undefined && !state.challenges?.[challenge.id]?.clears)
+function challengeGoal(state: PlayerView, selected?: string): Goal | undefined {
+  const candidates = Object.values(CHALLENGES).filter((challenge) => selected ? challenge.id === selected : state.challenges?.[challenge.id]?.firstClearAt === undefined && !state.challenges?.[challenge.id]?.clears)
     .map((challenge) => ({ challenge, requirements: challengeRequirements(state, challenge.id) }))
     .sort((left, right) => Number(!unmet(right.requirements)) - Number(!unmet(left.requirements))
       || Number(right.requirements[0].met) - Number(left.requirements[0].met))
@@ -213,17 +218,19 @@ function challengeGoal(state: PlayerView): Goal | undefined {
 }
 
 /** One missing species in an open encounter pool, with the same first-match capture semantics as patrols. */
-function collectionGoal(state: PlayerView): Goal | undefined {
+function collectionGoal(state: PlayerView, selected?: string): Goal | undefined {
   const discovered = Object.values(SPECIES).filter((species) => hasDiscoveredSpecies(state, species.id)).length
-  const candidates = Object.values(SPECIES).filter((species) => !hasDiscoveredSpecies(state, species.id)).flatMap((species) => {
+  const candidates = Object.values(SPECIES).filter((species) => selected ? species.id === selected : !hasDiscoveredSpecies(state, species.id)).flatMap((species) => {
     const zoneId = state.unlockedZones.find((id) => (ZONES[id].encounters[species.id] ?? 0) > 0)
+      ?? (selected ? (Object.keys(ZONES) as ZoneId[]).find((id) => (ZONES[id].encounters[species.id] ?? 0) > 0) : undefined)
     if (!zoneId) return []
     const zone = ZONES[zoneId]
     const rule = state.captureFilters.find((entry) => filterMatches(state, entry, species))
     const itemId = rule && rule.itemId !== 'skip' ? rule.itemId : Object.keys(CAPTURE_ITEMS)[0]
     const canCapture = Boolean(rule && rule.itemId !== 'skip')
     const requirements: GoalRequirement[] = [
-      { label: `${zone.name} patrol available`, met: true },
+      { label: `${zone.name} patrol available`, met: state.unlockedZones.includes(zoneId) },
+      ...state.unlockedZones.includes(zoneId) ? [] : expand(state, zoneRequirements(state, zoneId)),
       { label: 'Tender has no output waiting for space', met: !state.pendingRewards[TENDER_ID],
         ...state.pendingRewards[TENDER_ID] && { link: { href: '#inventory', label: 'Make room in inventory' } } },
       { label: canCapture ? 'First matching capture rule uses a device' : 'Set a capture rule that catches this species', met: canCapture, ...!canCapture && { link: COMBAT } },
@@ -236,6 +243,42 @@ function collectionGoal(state: PlayerView): Goal | undefined {
   })
   return candidates.sort((left, right) => Number(right.ready) - Number(left.ready)
     || left.requirements.filter((entry) => !entry.met).length - right.requirements.filter((entry) => !entry.met).length)[0]
+}
+
+/** Resolve stable selected targets even after a different goal becomes the next suggestion. */
+export function trackedGoal(state: PlayerView, id: string): { goal: Goal; complete: boolean } | undefined {
+  const [kind, target, rank, extra] = id.split(':')
+  if (!target || extra !== undefined) return undefined
+  let selected: Goal | undefined
+  let complete = false
+  if (kind === 'unlock' && PRODUCTION_SKILLS.includes(target as ProductionSkill) && rank !== undefined) {
+    const skill = target as ProductionSkill
+    const level = Number(rank)
+    if (!Number.isSafeInteger(level) || String(level) !== rank || ![...nodesFor(skill), ...recipesFor(skill)].some(([, entry]) => entry.level === level)) return undefined
+    selected = unlockGoal(state, { skill, level })
+    complete = levelForXp(state.xp[skill]) >= level
+  } else if (kind === 'upgrade' && Object.hasOwn(UPGRADES, target) && target !== 'remote' && rank !== undefined) {
+    const upgrade = target as Upgrade
+    const level = Number(rank)
+    if (!Number.isSafeInteger(level) || String(level) !== rank || level < 1 || level > UPGRADES[upgrade].maxLevel) return undefined
+    selected = upgradeGoal(state, { id: upgrade, rank: level })
+    complete = state.upgrades[upgrade] >= level
+  } else if (rank !== undefined) return undefined
+  else if (kind === 'zone' && Object.hasOwn(ZONES, target)) {
+    selected = zoneGoal(state, target as ZoneId)
+    complete = state.unlockedZones.includes(target as ZoneId)
+  } else if (kind === 'discover' && Object.hasOwn(RECIPES, target) && RECIPES[target].discovery) {
+    selected = discoveryGoal(state, target)
+    complete = state.discoveries.includes(RECIPES[target].discovery!)
+  } else if (kind === 'challenge' && Object.hasOwn(CHALLENGES, target)) {
+    selected = challengeGoal(state, target)
+    complete = state.challenges?.[target]?.firstClearAt !== undefined
+  } else if (kind === 'collection' && Object.hasOwn(SPECIES, target)) {
+    selected = collectionGoal(state, target)
+    complete = hasDiscoveredSpecies(state, target)
+  }
+  // Transient technique/breeding suggestions have no durable learned/bred history to track.
+  return selected && { goal: complete ? { ...selected, requirements: [], ready: true } : selected, complete }
 }
 
 /** At most one best candidate per kind; ready goals first, then kind order. Pure and deterministic. */

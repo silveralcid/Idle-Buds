@@ -1,5 +1,13 @@
 > Migrated source text, November 25, 2026. Approved intent, provisional choices and open questions retain their original status. Read the [current authority and scope](../AUTHORITY.md) before implementation.
 
+## Selected objective tracking (December 2, 2026)
+
+F30 adds up to three selected goals or existing milestones to the Outpost, matching the existing three-card goal shortlist and saved-configuration conventions. Pin from Next goals or Statistics, unpin from either surface, and follow the existing gameplay links. Pins persist for this account in this browser, including reload; they are presentation preferences, not new gameplay saves or reward claims. Resetting interface preferences clears them. Unavailable browser storage is disclosed.
+
+Only stable identifiers are stored. Progress and prerequisites are recalculated from current authoritative state. Level, upgrade-rank, zone, blueprint, species-discovery and challenge goals retain their selected targets when the next suggestion changes; earned milestones remain complete. A level target records reaching the stated skill level, with individual zone and blueprint requirements still applicable. Technique and first-egg suggestions remain available in Next goals but are not pinnable: existing saves lack durable technique-learning and breeding-completion history, and a wild hatch is not proof of breeding. Unknown or retired identifiers show an unavailable card that can be removed, never an inferred completion. Duplicate identifiers and malformed preferences cannot add duplicate cards or exceed the three-pin limit.
+
+Reuse owners: `src/ui/goals-model.ts`, `src/ui/objectives-model.ts`, and the existing account-scoped preference hook. F30 adds no commands, quests, rewards, timers, saves or balance values. Browser verification remains separate from physical-device and human-usefulness acceptance.
+
 ## Current owner decision: Experience MVP interface (November 26, 2026)
 
 Apply the supplied Idle Clans functional sidebar, topbar and inventory layout closely, with the H · NEON FRONTIER identity integrated during implementation. The later creature-assisted production references inform a compact resource list plus Tender/output/helper panels. These are layout references, not permission to copy third-party art or code.
