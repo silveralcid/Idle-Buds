@@ -38,8 +38,8 @@ export function challengeRequirements(state: PlayerView, id: string, now = state
   ]
 }
 
-/** Foes use base species stats times the challenge's multipliers; the last species leads as commander. */
-function foeTeam(challenge: Challenge, species: readonly string[]): BattleTeam {
+/** Fixed species stats, without levels or XP, scaled for this challenge; the last species is commander. Shared with scouting. */
+export function challengeFoeTeam(challenge: Challenge, species: readonly string[]): BattleTeam {
   const unit = (speciesId: string, id: string): BattleUnit => {
     const base = wildUnit(SPECIES[speciesId], id)
     return {
@@ -77,7 +77,7 @@ function carryOver(team: BattleTeam, result: BattleResult): BattleTeam {
 export function fightWaves(team: BattleTeam, challenge: Challenge, nextSeed: () => string): BattleResult[] {
   const waves: BattleResult[] = []
   for (const species of challenge.waves) {
-    const result = resolveBattle(team, foeTeam(challenge, species), nextSeed())
+    const result = resolveBattle(team, challengeFoeTeam(challenge, species), nextSeed())
     waves.push(result)
     if (result.winner !== 'left') break
     team = carryOver(team, result)

@@ -13,6 +13,7 @@ import { activityName, budName, budOptionLabel, duration, itemName, number, spec
 import type { GamePanelProps } from './shared.tsx'
 import { Assignment, BudWorkPicker } from './activities.tsx'
 import { hasDiscoveredSpecies, ownsSpecies } from '../game/collection.ts'
+import { abilityDescription } from './ability-view.ts'
 import { BreedingPartners } from './breeding-partners.tsx'
 import { TONIC_REQUIRED } from './breeding-partners-model.ts'
 
@@ -93,7 +94,7 @@ export function CollectionPanel(props: GamePanelProps) {
       <div className="row"><span className={ownedCounts.has(species.id) ? 'tag live' : 'tag'}>{ownedCounts.has(species.id) ? `Owned ×${ownedCounts.get(species.id)}` : state.speciesLog[species.id] ? 'Discovered · none owned' : 'Undiscovered'}</span><span className="tag">{species.breedingGroup} group</span></div>
       {state.speciesLog[species.id] && <small>{recordText(state.speciesLog[species.id])}</small>}
       <p>{species.aptitudes.join(', ')}</p>
-      <p><strong>{ABILITIES[species.signature].name}</strong> · {ABILITIES[species.signature].description}</p>
+      <p><strong>{ABILITIES[species.signature].name}</strong> · {abilityDescription(species.signature)}</p>
       <p className="muted">{species.ability} technique</p>
       <div className="row">{(Object.keys(ZONES) as ZoneId[]).filter((zoneId) => (ZONES[zoneId].encounters[species.id] ?? 0) > 0).map((zoneId) => state.unlockedZones.includes(zoneId)
         ? <a href="#combat" key={zoneId}>Find in {ZONES[zoneId].name}</a>
@@ -164,7 +165,7 @@ function BudCard({ bud, compared, toggleCompare, ...props }: GamePanelProps & { 
     <div className="row"><button aria-pressed={compared} onClick={toggleCompare}>{compared ? 'Selected to compare' : 'Compare'}</button></div>
     <div className="row"><span className="tag">Lv {trainedLevel}</span><span className="tag">{bud.trait}</span>{bud.protected && <span className="tag live">Protected</span>}{occupied && <span className="tag live">{working ? 'Assigned' : state.formation.includes(bud.id) ? 'In formation' : 'Breeding'}</span>}</div>
     <dl className="stat-line bud-stats"><div><dt>Attack</dt><dd>{stats.attack}</dd></div><div><dt>Health</dt><dd>{stats.health}</dd></div><div><dt>Signature</dt><dd>{ABILITIES[species.signature].name}</dd></div><div><dt>Technique</dt><dd>{species.ability}</dd></div></dl>
-    <small>{ABILITIES[species.signature].name} · {ABILITIES[species.signature].description}</small>
+    <small>{ABILITIES[species.signature].name} · {abilityDescription(species.signature)}</small>
     <small>Aptitudes · {species.aptitudes.join(', ')}</small>
     {working && <><p className="muted">Assigned to {activityName(state.activities[bud.id].order)}.</p><Assignment {...props} activity={state.activities[bud.id]} /></>}
     {(!occupied || working) && <details className="bud-assignment" open={!working}><summary>{working ? 'Change assignment' : 'Assign work'}</summary><BudWorkPicker {...props} bud={bud} /></details>}

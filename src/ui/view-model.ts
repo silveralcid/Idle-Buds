@@ -31,6 +31,7 @@ export const destinations = [
   ['overview', 'Outpost', '⌂'], ['combat', 'Combat', '✦'], ['buds', 'Collection', '⬢'],
   ['formation', 'Formation', '▦'], ['nursery', 'Nursery', '◇'], ['inventory', 'Inventory', '▣'],
   ['journal', 'Journal', '✎'], ['market', 'Market', '⇄'], ['community', 'Community', '◎'], ['ranked', 'Ranked', '△'], ['statistics', 'Statistics', '≣'],
+  ['encyclopedia', 'Encyclopedia', '▤'],
 ] as const
 
 export type Destination = typeof destinations[number][0] | ProductionSkill
