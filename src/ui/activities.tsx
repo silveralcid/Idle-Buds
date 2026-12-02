@@ -14,6 +14,8 @@ import { ItemMark } from './production-elements.tsx'
 import { productionOptions, sameOrder } from './production-model.ts'
 import { ProductionPlans } from './production-plans.tsx'
 import { MaterialPlanner } from './material-plan.tsx'
+import { WorkerComparison } from './worker-comparison.tsx'
+import { compareProductionWorker } from './worker-model.ts'
 import type { ProductionOption } from './production-model.ts'
 import type { GamePanelProps } from './shared.tsx'
 import './production.css'
@@ -85,16 +87,22 @@ export function OrderControls({ state, disabled, run, order, startLabel, locked,
   const [count, setCount] = useState(1)
   const [continuous, setContinuous] = useState(false)
   const [markMaker, setMarkMaker] = useState(false)
-  const workerId = worker === TENDER_ID || workers?.some((bud) => bud.id === worker) ? worker : TENDER_ID
+  const candidates = workers ?? state.buds
+  const workerId = worker
+  const unavailable = worker !== TENDER_ID && !candidates.some(bud => bud.id === worker)
   const current = state.activities[workerId]
   const active = current?.nextAt !== null && sameOrder(current?.order, order)
   const namedAction: ActivityOrder = order.kind === 'craft' ? { ...order, count: continuous ? null : count, ...(maker ? { markMaker } : {}) } : order
+  const workerPreview = namedAction.kind !== 'battle' ? compareProductionWorker(state, workerId, [namedAction], 'order') : undefined
   return <div className="action-area stack tight">
-    {workers && workers.length > 0 && <label>Worker<select value={workerId} onChange={(event) => setWorker(event.target.value)}><option value={TENDER_ID}>Tender</option>{workers.map((bud) => <option key={bud.id} value={bud.id}>{budOptionLabel(state, bud)}</option>)}</select></label>}
+    {(candidates.length > 0 || unavailable) && <label>Worker<select value={workerId} onChange={(event) => setWorker(event.target.value)}><option value={TENDER_ID}>Tender</option>{unavailable && <option value={workerId} disabled>Unavailable worker</option>}{candidates.map((bud) => <option key={bud.id} value={bud.id}>{budOptionLabel(state, bud)}</option>)}</select></label>}
     {order.kind === 'craft' && <CraftQuantity {...{ continuous, setContinuous, count, setCount }} />}
     {maker && <label className="check"><input type="checkbox" checked={markMaker} onChange={(event) => setMarkMaker(event.target.checked)} /> Maker signature</label>}
     {namedAction.kind !== 'battle' && <MaterialPlanner state={state} order={namedAction} />}
-    <button className="primary" aria-label={startLabel} disabled={disabled || Boolean(locked) || (active && order.kind !== 'craft')} onClick={() => void run({ type: 'startActivity', order: namedAction, workerId })}>{active && order.kind !== 'craft' ? 'Active' : startLabel}</button>
+    {namedAction.kind !== 'battle' && <WorkerComparison state={state} orders={[namedAction]} mode="order" selectedId={workerId} onSelect={setWorker} disabled={disabled} />}
+    {workerPreview?.error && <small className="attention">{workerPreview.error}</small>}
+    {workerPreview?.displaced.length ? <small className="attention">Starting also unassigns {workerPreview.displaced.map(id => budName(state, id)).join(', ')}.</small> : null}
+    <button className="primary" aria-label={startLabel} disabled={disabled || Boolean(locked) || Boolean(workerPreview?.error) || (active && order.kind !== 'craft')} onClick={() => void run({ type: 'startActivity', order: namedAction, workerId })}>{active && order.kind !== 'craft' ? 'Active' : startLabel}</button>
     {!locked && <QueueButton {...{ state, disabled, run, workerId }} order={namedAction} />}
     {order.kind === 'craft' && activityAssigned(current) && <small>Make now replaces the current order and its queue.</small>}
     {(locked || startBlocked) && <small className="attention">{locked ?? startBlocked}</small>}
@@ -168,13 +176,13 @@ function SkillBudPanel({ skill, options, ...props }: GamePanelProps & { skill: P
   const assigned = Object.values(state.activities).find((activity) => activity.workerId !== TENDER_ID && orderSkill(activity.order) === skill && activityAssigned(activity))
   const candidates = state.buds.filter((bud) => SPECIES[bud.speciesId].aptitudes.includes(skill) && !state.formation.includes(bud.id) && state.breeding?.primaryId !== bud.id && state.breeding?.secondaryId !== bud.id)
   const [selectedBud, setSelectedBud] = useState('')
-  const budId = candidates.some((bud) => bud.id === selectedBud) ? selectedBud : assigned?.workerId ?? candidates[0]?.id ?? ''
-  const bud = state.buds.find((candidate) => candidate.id === budId)
+  const budId = selectedBud || assigned?.workerId || candidates[0]?.id || ''
+  const bud = candidates.find((candidate) => candidate.id === budId)
   return <section className="surface skill-bud stack" aria-label={`${skill} Bud`}>
     <div className="spread"><h2>{skill} Bud</h2><small>{assigned ? '1 / 1' : '0 / 1'}</small></div>
-    {candidates.length ? <>
-      <div className="bud-slot"><BudMark speciesId={bud!.speciesId} large /><label>Bud<select value={budId} disabled={disabled} onChange={(event) => setSelectedBud(event.target.value)}>{candidates.map((candidate) => <option key={candidate.id} value={candidate.id}>{budOptionLabel(state, candidate)}</option>)}</select></label></div>
-      <BudWorkPicker {...props} bud={bud!} options={options} compact />
+    {candidates.length || selectedBud ? <>
+      <div className="bud-slot">{bud && <BudMark speciesId={bud.speciesId} large />}<label>Bud<select value={budId} disabled={disabled} onChange={(event) => setSelectedBud(event.target.value)}>{!bud && <option value={budId} disabled>Unavailable or committed worker</option>}{candidates.map((candidate) => <option key={candidate.id} value={candidate.id}>{budOptionLabel(state, candidate)}</option>)}</select></label></div>
+      {bud ? <BudWorkPicker {...props} bud={bud} options={options} compact onSelectWorker={setSelectedBud} /> : <p className="attention">Selected worker is unavailable or committed. Choose another worker explicitly.</p>}
       {assigned && <Assignment {...props} activity={assigned} />}
       {assigned && assigned.workerId !== budId && <small>Replaces {budName(state, assigned.workerId)}.</small>}
       {!assigned && workerCapacity(state) === 0 && <small>Catch a Bud to unlock your first work slot.</small>}
@@ -183,7 +191,7 @@ function SkillBudPanel({ skill, options, ...props }: GamePanelProps & { skill: P
   </section>
 }
 
-export function BudWorkPicker({ bud, options, compact = false, ...props }: GamePanelProps & { bud: Bud; options?: ProductionOption[]; compact?: boolean }) {
+export function BudWorkPicker({ bud, options, compact = false, onSelectWorker, ...props }: GamePanelProps & { bud: Bud; options?: ProductionOption[]; compact?: boolean; onSelectWorker?: (id: string) => void }) {
   const { state, disabled, run } = props
   const choices = options ?? SPECIES[bud.speciesId].aptitudes.flatMap((skill) => productionOptions(state, skill))
   const available = choices.filter((option) => !option.requirement)
@@ -205,6 +213,7 @@ export function BudWorkPicker({ bud, options, compact = false, ...props }: GameP
     <label>{compact ? 'Activity' : 'Work assignment'}<select value={selected!.key} disabled={disabled || occupied} onChange={(event) => setChoice(event.target.value)}>{available.map((option) => <option value={option.key} key={option.key}>{compact ? '' : `${option.skill} · `}{option.label}</option>)}</select></label>
     {selected?.order.kind === 'craft' && <CraftQuantity {...{ continuous, setContinuous, count, setCount }} />}
     {selected && <small className="bud-efficiency">{duration(activityDuration(state, bud.id, selected.order))} per cycle · +{selected.xp} Bud XP</small>}
+    {order && order.kind !== 'battle' && <WorkerComparison state={state} orders={[order]} mode="order" selectedId={bud.id} onSelect={onSelectWorker ? id => { setChoice(selected!.key); onSelectWorker(id) } : undefined} selectTender={false} disabled={disabled} />}
     <button className="primary" disabled={disabled || occupied || noSlot || Boolean(active)} onClick={() => { if (order) void run({ type: 'startActivity', workerId: bud.id, order }) }}>{active ? 'Assigned' : `Assign ${budName(state, bud.id)}`}</button>
     {order && <QueueButton {...{ state, disabled: disabled || occupied, run }} workerId={bud.id} order={order} />}
     {occupied && <small>In {state.formation.includes(bud.id) ? 'formation' : 'breeding'}.</small>}
