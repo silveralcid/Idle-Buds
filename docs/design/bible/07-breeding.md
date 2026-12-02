@@ -1,10 +1,10 @@
 > Migrated source text, November 25, 2026. Approved intent, provisional choices and open questions retain their original status. Read the [current authority and scope](../AUTHORITY.md) before implementation.
 
-## Breeding
-
 ### Implemented provisional inheritance (B01, November 30)
 
 The current optional Brood Tonic changes each IV's first-parent/second-parent/random selection from 40/40/20 to 45/45/10. It increases inheritance reliability; it does not guarantee a stronger offspring, and weak parents can lower expected IVs by replacing random rolls. Both parents remain relevant. These are implemented provisional semantics, qualified in the [B01 evidence](../../evidence/tests/breeding-b01-2026-11-30.md), not an adoption of the earlier better-random-roll proposal. The historical design exploration below retains its original approval status.
+
+## Breeding
 
 Breeding is a reliable, measurable route to desirable creatures, not a universally superior route. Wild hunting and breeding should both be capable of exceptional results. Hunters supply fresh specimens and discoveries; breeders refine traits and offer more consistent results; battlers, producers and collectors create demand. Breeders should continue to find value in the wider ecosystem rather than making catching irrelevant through perfect, infinitely reproducible lines.
 

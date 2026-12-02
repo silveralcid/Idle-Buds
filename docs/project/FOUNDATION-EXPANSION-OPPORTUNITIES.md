@@ -4,17 +4,16 @@
 
 ## Source and integration checkpoint
 
-This assessment began at `76cf9bd`, after F20. It also inspected the actual F21 validator, F22 relationships, F23 discovery/guidance working tree, F24 plans and F25 objectives to avoid recommending work already being delivered. Branch inspection establishes implementation shape, not merge status or acceptance.
+This assessment began after F20, then was reconciled against the integrated F21–F25 and F27 source. The integrated gameplay checkpoint is `067889211e7f8bdb1abcce51f83f843236d75827`. F26 closes the Lab contract, this assessment and the program receipt in [PR #118](https://github.com/silveralcid/Idle-Buds/pull/118). The [program receipt](../evidence/tests/foundation-expansion-f26-2026-12-02.md) records exact tested source, actual results and remaining human acceptance; live GitHub owns later status.
 
-| Packet | Inspected source | Capability included in this assessment |
+| Packet | Integrated PR | Capability included in this assessment |
 |---|---|---|
-| F21 | `fnd/f21-content-validation`, implementation `690b16e` | Existing catalog validation extended across signatures, consumables, challenges, rewards, requirements and clan definitions |
-| F22 | `fnd/f22-item-relationships`, working tree based on `a5ec2a6` | Challenge rewards, clan uses and truthful purchase/source availability |
-| F23 | `fnd/f23-discovery-guidance`, working tree based on `d8027d6` | Shared ownership/discovery predicates, Field Guide filters, challenge/collection goals |
-| F24 | `fnd/f24-production-plans`, `76141e2` | Three saved per-worker production plans through existing commands/scheduler |
-| F25 | `fnd/f25-objectives`, `95936a5` | Eight derived collection/challenge milestones in Statistics |
-
-**Final integration receipt:** TODO: integration writer records final `main` SHA, merged PRs, unmerged packets and links to their exact-head acceptance evidence before treating this as a completed-program checkpoint. "Delivered" below means implemented in the baseline or these inspected packets; that word does not supersede this receipt.
+| F21 | [#108](https://github.com/silveralcid/Idle-Buds/pull/108) | Existing catalog validation extended across signatures, consumables, challenges, rewards, requirements and clan definitions |
+| F22 | [#110](https://github.com/silveralcid/Idle-Buds/pull/110) | Challenge rewards, clan uses and truthful purchase/source availability |
+| F23 | [#111](https://github.com/silveralcid/Idle-Buds/pull/111) | Shared ownership/discovery predicates, Field Guide filters, challenge/collection goals |
+| F24 | [#109](https://github.com/silveralcid/Idle-Buds/pull/109) | Three saved per-worker production plans through existing commands/scheduler |
+| F25 | [#113](https://github.com/silveralcid/Idle-Buds/pull/113) | Eight derived collection/challenge milestones with fixed v1 completion conditions |
+| F27 | [#119](https://github.com/silveralcid/Idle-Buds/pull/119) | Combined roster affinity, aptitude and live commitment filters |
 
 Source owners checked include [catalog](../../src/data/catalog.ts), [item relationships](../../src/data/item-index.ts), [activities](../../src/game/activities.ts), [requirements](../../src/game/requirements.ts), [Bud comparison](../../src/game/compare.ts), [breeding](../../src/game/breeding.ts), [collection records](../../src/game/collection.ts), [statistics](../../src/ui/statistics-model.ts), [goals](../../src/ui/goals-model.ts), [preferences](../../src/ui/preferences.ts), [market views](../../src/ui/market-model.ts), [community transactions](../../server/social.ts), [challenge rules](../../src/game/challenges.ts), and [Lab contracts](../engineering/EXPERIMENT-LAB.md). New packet paths are named in the capability matrix where they were not present in the starting checkout.
 
@@ -24,10 +23,10 @@ Source owners checked include [catalog](../../src/data/catalog.ts), [item relati
 |---|---|---|---|---|---|
 | Authority and saves | Authenticated Fastify commands, PostgreSQL player/world transactions, command receipts, additive migrations | F20 reconciles current owners; F24 uses existing receipt/validation paths | Reliable saved configurations and transactional features | No permission to infer owner saves, bypass protections or deploy publicly | Extend existing commands only for a selected concrete consumer |
 | Production | Same online/offline advancement; Tender and Bud work; finite/continuous orders; five waiting orders; recoverable input/storage blocks; optional meal reserves | F24: three named plans, configured gathering/crafting intent, worker preflight, explicit replacement, atomic invalid rejection. Owners: `src/game/production-plans.ts`, `src/ui/production-plans.tsx` | Repeatable setups, material previews, order-specific worker comparison | One worker per plan, six configured orders maximum; no purchasing or workflow language | Transitive material preview for one finite target |
-| Collection and capture | Durable species log; Field Guide; first-match capture rules; protection, release and condensation | F23 distinguishes currently owned, previously discovered and never recorded; accessible missing-species filters and guidance | Optional discovery routes and useful roster organization | Removed specimens predating discovery tracking remain unknown; availability does not guarantee a catch | Aptitude and commitment filters on the existing owned roster |
+| Collection and capture | Durable species log; Field Guide; first-match capture rules; protection, release and condensation | F23 distinguishes currently owned, previously discovered and never recorded; accessible missing-species filters and guidance. F27 adds combined aptitude/commitment filters | Optional discovery routes and useful roster organization | Removed specimens predating discovery tracking remain unknown; availability does not guarantee a catch | Compare workers for the selected order; compatible-partner shortlist |
 | Breeding and Bud comparison | Primary-parent species, compatibility/commitment preview, four IVs, actual combat/work comparison, base/enhanced inheritance odds | F23 keeps first-egg guidance; F25 counts known discoveries from hatching | Compatible partner selection and deliberate specialization | Random offspring outcomes; no exhaustive individual history | Filter compatible partners in the existing Nursery if player feedback warrants it |
 | Guided progression | Opening guide, shared unlock/upgrade/technique requirements, optional next goals | F23 adds actionable challenge and collection candidates | Player-selected tracking and contextual preparation | Suggestions are a bounded shortlist, not quests or guaranteed victory | Pin selected existing goals or objectives |
-| Persistent objectives | Species records, challenge first-clear records, known statistics | F25: first discovery, each zone roster, each challenge first clear, all challenges. Owner: `src/ui/objectives-model.ts` | A small achievement collection based on reliable facts | No reward claims, invented dates, lifetime event replay or counters for unknown history | Reuse stable objective IDs in a tracked-goals view |
+| Persistent objectives | Species records, challenge first-clear records, known statistics | F25: first discovery, each fixed v1 zone roster, each challenge first clear, the fixed v1 challenge ladder. Owner: `src/ui/objectives-model.ts` | A small achievement collection based on reliable facts | No reward claims, invented dates, lifetime event replay or counters for unknown history | Reuse stable objective IDs in a tracked-goals view |
 | Exploration and combat | Three zones; three authored multi-wave challenges; first/repeat rewards; formation/gear presets; immutable battle snapshots; async ranked | F22 exposes reward relationships; F23 explains current access/preparation; F25 gives completion targets | Further authored encounters and preparation views | Battle rules version 2; replay compatibility; C05 candidate remains unintegrated | Explain existing formation facts before adding strength recommendations |
 | Equipment and mastery | Two gear slots, rolled bonuses/techniques, mastery odds, three saved formation/loadout presets | F21 checks authoring references; F22 completes gear reward sources | Exact owned-gear comparison and material wishlists | Mastery derives from skill level; no per-recipe lifetime mastery log | Compare candidate gear with the equipped slot using existing stat helpers |
 | Economy | Finite store stock; player buy/sell orders; escrow; tax; current listing and material-price comparisons | F22 separates purchase, production, one-time and player-dependent sources | Optional watchlists and truthful current demand views | Current order book does not establish historical sales, future liquidity or acquisition time | Small presentation-only watchlist after the higher-ranked planning work |
@@ -43,7 +42,7 @@ Assessment columns: **V/R** = player value / existing foundation reuse; **I/T** 
 
 Status meanings:
 
-- **Delivered:** baseline or F20-F26 implementation within approved scope; verify the final receipt before starting more work. Any outstanding acceptance/integration in those packets is the immediate implement-now work.
+- **Delivered:** baseline or F20–F27 implementation within approved scope; verify the final receipt before starting more work. Reopen only a reproduced defect or explicitly recorded remaining acceptance.
 - **Ready:** a bounded next packet is specified sufficiently to request explicit scope approval; not silently selected by this document.
 - **Design:** specification direction is clear, but the named product/authority decision must be settled before implementation.
 - **Human:** useful next evidence is human play, not another synthetic coefficient sweep.
@@ -56,7 +55,7 @@ The owner's conditional authorization for small additive foundations remains in 
 ### Production and automation
 
 | Candidate | V/R | I/T | Save | Author | B/H | Chat/M | Status and reason |
-|---|---|---|---|---|---|---|
+|---|---|---|---|---|---|---|---|
 | Reusable multi-worker setups | H/H | H/H | A | L | L/M | Y/H | Design: extend F24 only after defining conflict/replacement behavior across all workers; no independent scheduler |
 | Production chain planning and recipe dependency previews | H/H | M/M | 0 | L | L/L | Y/L | Ready, rank 1: explain one finite target through existing recipes and sources; never execute the graph |
 | Resource shortage forecasting | H/H | M/H | 0 | L | M/M | Y/M | Direct queue input shortfalls are delivered. Design for forecasts over time: shared inventory, blocks, randomness and offline timing prevent unconditional completion estimates |
@@ -69,7 +68,7 @@ The owner's conditional authorization for small additive foundations remains in 
 
 | Candidate | V/R | I/T | Save | Author | B/H | Chat/M | Status and reason |
 |---|---|---|---|---|---|---|---|
-| Advanced roster organization and role-based filters | H/H | L/M | 0 | L | L/L | Y/L | Ready, rank 3: use existing aptitudes, protection and commitment facts; no new roster entity |
+| Advanced roster organization and role-based filters | H/H | L/M | 0 | L | L/L | Y/L | Delivered by F27 [#112](https://github.com/silveralcid/Idle-Buds/issues/112), [PR #119](https://github.com/silveralcid/Idle-Buds/pull/119): combined aptitude, protection and canonical commitment facts; no new roster entity |
 | Favorites and protected Buds | M/H | L/M | UI | L | L/L | Y/L | Protection delivered. Reject duplicate safety flag; a separate cosmetic favorite needs an explicit purpose and semantics |
 | Collection milestones | H/H | L/M | 0 | L | L/L | Y/L | Delivered by F25; derive from known permanent discovery, not current ownership |
 | Breeding pair planning | M/H | M/M | 0 | L | L/M | Y/L | Eligibility/species preview and genetic comparison delivered. Ready for a compatible-partner shortlist, without guaranteed offspring scores |
@@ -85,7 +84,7 @@ The owner's conditional authorization for small additive foundations remains in 
 | Persistent objectives and achievement collections | H/H | L/M | 0 | L | L/L | Y/L | Initial collection/challenge family delivered. Ready for another family only when its authoritative facts are reliable; rewards require a separate decision |
 | Unlock trees | M/H | M/M | 0 | L | L/M | Y/M | Ready as a read-only view of current requirements; do not invent new prerequisites or another unlock store |
 | Mastery milestones | M/H | L/M | 0 | L | L/M | Y/L | Quality odds/breakpoints already displayed. Ready to guide toward those existing skill thresholds; no new mastery currency |
-| Long-term player goals and user-selected tracking | H/H | L/M | UI | L | L/L | Y/L | Ready, rank 4: pin existing stable objective/goal IDs in Outpost |
+| Long-term player goals and user-selected tracking | H/H | L/M | UI | L | L/L | Y/L | Ready, next rank 3: pin existing stable objective/goal IDs in Outpost |
 | Completion tracking | H/H | L/M | 0 | L | L/L | Y/L | Delivered: Statistics and F25. Keep authored-content progress separate from level-99 completion |
 | Optional prestige | L/L | H/H | A | H | H/H | Y/H | Reject for this program: the approved progression direction excludes resets; a new proposal would need an explicit owner reversal |
 | Progression beyond authored requirements | H/M | H/H | A | H | H/H | Y/H | Defer: requires content scope, meaningful rewards/unlocks and human pacing evidence; higher existing levels alone are not new gameplay |
@@ -107,7 +106,7 @@ The owner's conditional authorization for small additive foundations remains in 
 
 | Candidate | V/R | I/T | Save | Author | B/H | Chat/M | Status and reason |
 |---|---|---|---|---|---|---|---|
-| Gear comparison and loadouts | H/H | M/M | 0 | L | L/M | Y/L | Loadouts delivered in formation presets. Ready, rank 5, for exact comparison of an owned candidate with the equipped slot |
+| Gear comparison and loadouts | H/H | M/M | 0 | L | L/M | Y/L | Loadouts delivered in formation presets. Ready, next rank 4, for exact comparison of an owned candidate with the equipped slot |
 | Equipment wishlists | M/H | L/M | UI | L | L/L | Y/L | Ready after rank 1: bounded saved definition IDs and existing source/material views, never automatic purchases |
 | Crafting material planning | H/H | M/M | 0 | L | L/L | Y/L | Same rank-1 consumer as recipe dependency preview; one implementation, not another planner |
 | Market watchlists | M/H | L/M | UI | L | L/M | Y/L | Ready as current listing snapshots; no unattended trading, guaranteed availability or price prediction |
@@ -135,10 +134,10 @@ The owner's conditional authorization for small additive foundations remains in 
 | First-session guidance | H/H | L/M | 0 | L | L/H | Y/L | Delivered opening guide; Human for actual first-session comprehension before adding more steps |
 | Contextual tutorials | M/H | M/M | UI | M | L/H | Y/M | Ready for a specific observed misunderstanding using current requirements/help; reject a tutorial engine without that consumer |
 | Searchable game encyclopedia | H/H | M/M | UI | L | L/M | Y/M | Ready after relationships settle: search canonical item/species/challenge names and navigate to existing views; no duplicated descriptions |
-| Useful dashboard customization | H/H | M/M | UI | L | L/M | Y/M | Navigation ordering delivered; rank-4 tracking supplies a bounded Outpost consumer. Defer a generic widget framework |
+| Useful dashboard customization | H/H | M/M | UI | L | L/M | Y/M | Navigation ordering delivered; rank-3 tracking supplies a bounded Outpost consumer. Defer a generic widget framework |
 | Configurable notifications | M/H | L/M | UI | L | L/M | Y/L | Journal-category muting delivered. Design new production alerts around observed transitions, without replaying old events or requiring attendance |
 | Expanded statistics | M/H | M/M | A | L | L/M | Y/M | Known counters and completion delivered. Design only the specific new forward counter needed; mark older unknown totals explicitly |
-| User-selected tracking goals | H/H | L/M | UI | L | L/L | Y/L | Rank 4, shared with progression; one implementation |
+| User-selected tracking goals | H/H | L/M | UI | L | L/L | Y/L | Rank 3, shared with progression; one implementation |
 | Accessible, consistent navigation | H/H | M/H | UI | L | L/H | Y/M | Existing routes/focus/browser suites are reusable. Runtime/Human for real touch/controller/LAN acceptance not exercised here; do not call desktop automation that evidence |
 
 ## Content expansion: authoring versus cross-layer change
@@ -164,11 +163,11 @@ The current envelope remains **15 species, 3 zones, 4 affinities, 3 resource tie
 
 F21 static reachability answers whether known acquisition paths exist. A one-time reward can seed a path without making it indefinitely farmable. It cannot prove sufficient supply, numeric pacing, strategy quality or enjoyable progression. Content expansion requiring those claims needs separately approved quantitative questions and human play evidence.
 
-## Five issue-ready next packets
+## Bounded proposal specifications and the selected extra
 
-These are proposed issue bodies, not new issue numbers or selected milestones. The owner/integration writer should deduplicate live GitHub, choose scope and assign the next available F number only after checking the final receipt. Each proposal preserves current rules, prices, content counts, accounts and progress.
+GitHub owns selection and acceptance. Four next-wave proposals were created and linked to the master: [F28 #114](https://github.com/silveralcid/Idle-Buds/issues/114), [F29 #115](https://github.com/silveralcid/Idle-Buds/issues/115), [F30 #116](https://github.com/silveralcid/Idle-Buds/issues/116) and [F31 #117](https://github.com/silveralcid/Idle-Buds/issues/117). These are implementation-ready proposals, not work already selected or delivered. Reuse those issues instead of creating duplicates. The smaller roster-filter proposal became the selected conditional F27 and is integrated; its retained specification below explains that decision. Each proposal preserves current rules, prices, content counts, accounts and progress.
 
-### 1. Preview materials for one finite production target
+### Next rank 1 — F28 #114: Preview materials for one finite production target
 
 **Player benefit:** understand the missing upstream materials before configuring or applying production. **Consumer:** one selected finite recipe order, including a crafting order inspected inside an F24 plan. The existing queue already totals its direct inputs; this adds the bounded upstream explanation.
 
@@ -178,7 +177,7 @@ These are proposed issue bodies, not new issue numbers or selected milestones. T
 
 **Limits:** no promised completion time, market-price optimization, multi-worker execution or automatic chain expansion into queues. Implementation M, tests M, no save migration. Additional use: equipment wishlist material preview.
 
-### 2. Compare workers for the actual selected production order
+### Next rank 2 — F29 #115: Compare workers for the actual selected production order
 
 **Player benefit:** select an appropriate owned worker without manually comparing every pair. **Consumer:** the current production worker picker and F24 plan application. Existing `compareBuds` chooses an unlocked order for a skill; this view answers a specific order/plan choice.
 
@@ -188,7 +187,7 @@ These are proposed issue bodies, not new issue numbers or selected milestones. T
 
 **Limits:** no automatic assignment optimizer, asset shopping or new worker stats. Implementation M, tests M, no save migration. Additional use: compare candidates for a saved plan.
 
-### 3. Filter the owned roster by aptitude and commitment
+### Delivered F27 #112: Filter the owned roster by aptitude and commitment
 
 **Player benefit:** find useful, free or protected Buds among a large collection. **Consumer:** existing Collection panel; F23 Field Guide filters remain species-discovery filters.
 
@@ -198,7 +197,7 @@ These are proposed issue bodies, not new issue numbers or selected milestones. T
 
 **Limits:** no tags database, new favorites safety flag or per-Bud history. Implementation L, tests M, no game-save migration. Additional use: a concrete shortlist before comparison or Nursery selection.
 
-### 4. Pin existing goals and milestones in Outpost
+### Next rank 3 — F30 #116: Pin existing goals and milestones in Outpost
 
 **Player benefit:** keep a personally chosen long-term target visible while ready suggestions change. **Consumer:** existing Outpost and Statistics milestone links.
 
@@ -208,7 +207,7 @@ These are proposed issue bodies, not new issue numbers or selected milestones. T
 
 **Limits:** no new quest engine, manual progress, claim state or mandatory daily tasks. Implementation L, tests M, UI preference only. Additional use: a future known mastery target without another dashboard system.
 
-### 5. Compare owned equipment with the equipped slot
+### Next rank 4 — F31 #117: Compare owned equipment with the equipped slot
 
 **Player benefit:** understand an existing gear choice before applying it. **Consumer:** Formation equipment selector. Formation presets already provide reusable loadouts.
 
@@ -220,7 +219,7 @@ These are proposed issue bodies, not new issue numbers or selected milestones. T
 
 ## Recommended sequence and remaining evidence
 
-First finish and verify the mandatory packets in the live tracker. Then seek selection of rank 1 or rank 2 for the largest new planning/choice benefit; rank 3 is the smallest independent player feature. Rank 4 connects two completed foundations with little persistence risk. Rank 5 follows when equipment choice is the observed friction. Encyclopedia search and compatible-partner filtering are credible next alternatives, but the existing index and comparison already answer much of their initial need.
+The mandatory foundations and the selected small roster addition are complete through the program receipt. F28 or F29 offers the largest next planning/choice benefit. F30 connects two completed foundations with little persistence risk. F31 follows when equipment choice is the observed friction. These proposals need explicit selection and a confirmed fit to current authorization; a proposal within all existing conditional limits does not require asking the owner to repeat permission. Multi-worker conflict semantics, new persistent history, broader content, rewards and balance changes still require their own decisions. Encyclopedia search and compatible-partner filtering are credible next alternatives, but the existing index and comparison already answer much of their initial need.
 
 C05 remains a separate investigation with the accepted direction **stances over the same owned assets**. Preserve failed candidate evidence and its unintegrated status. This assessment does not justify another balance sweep, revive acquisition-budget targets or change game rules to improve a simulated policy.
 

@@ -21,13 +21,14 @@ instructions within `python tools/repo.py docs budget --strict`. GitHub Actions 
 
 A clean Claude Cloud checkout qualified every registered check except LAN browser verification, which stays an explicit `BLOCKED` rig gate. Apply the [Cloud setup](DEVELOPMENT.md#claude-cloud-verification-environment) before running checks there.
 
+Use `VITEST_MAX_WORKERS=1` to bound the combined gate; see the [December 2 receipt](../evidence/tests/foundation-expansion-f26-2026-12-02.md) for the reproduced override.
+
 ## Register a project's real checks
 
 After selecting the stack, edit `.repo/project.json` to invoke existing native
 scripts and tests. Set applicable command slots to reviewed `argv` objects;
 keep a required but unavailable check `null` and explain the gap. Omit genuinely
-inapplicable slots and record why in project notes. No stack is preselected in
-the template. Do not substitute `tools/tests` for application tests or add a
+inapplicable slots and record why in project notes. Do not substitute `tools/tests` for application tests or add a
 command that only prints success.
 
 Example `commands.test` value for an existing Node project's `test:ci` script:
@@ -41,10 +42,9 @@ Example `commands.test` value for an existing Node project's `test:ci` script:
 }
 ```
 
-Use the actual project command. Examples for already existing suites include
+Use the actual project command. Examples:
 `["{python}", "-m", "unittest", "discover", "-s", "app_tests", "-v"]`
-or `["cargo", "test", "--locked"]`. These examples do not install a framework
-or ensure tests were discovered. Register separate integration/smoke commands
+or `["cargo", "test", "--locked"]`. These examples do not prove test discovery. Register separate integration/smoke commands
 when the project's acceptance needs them; use its real working directory and
 reasonable timeout. Keep credentials out of the registry.
 
