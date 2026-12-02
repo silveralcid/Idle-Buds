@@ -42,6 +42,8 @@ A stopped or incomplete run is not a pass. CLI exit codes are `0` for a passed r
 | `first-bud-working` | Can normal resource acquisition, crafting and combat lead to an independently working first Bud? |
 | `policy-progression` | What do casual, generalist, producer and battler policies accomplish under explicit schedules and budgets? |
 | `action-sequences` | Do bounded seeded combinations preserve core activity and ownership invariants? |
+| `queued-batch` | Do finite crafting orders complete in the arranged order with exact input conservation under single or frequent returns? |
+| `meal-plan` | Does optional stocked meal renewal consume the planned meals, preserve the reserve and stop its bonus when supplies run out? |
 | `fresh-journey` | From `createPlayer`, does a public-view player earn the first kit, Bud, worker, zones, gear, breeding and hatch with `frequent` (4 h) or `daily` returns? |
 | `advancement-parity` | Do one-shot and partitioned background advancement agree under, over and with a renewing foreground return of the 24 h cap? |
 
@@ -69,7 +71,9 @@ node --env-file-if-exists=.env tools/mcp.ts
 
 Use `node` directly in the client configuration. An npm wrapper may print banners to stdout, which must contain only MCP protocol messages. Diagnostic output goes to stderr. The server uses local stdio; this does not publish an endpoint a remote chat service can reach.
 
-Restart a persistent MCP process after changing runtime source or installing different dependencies. The runner records the source loaded at startup and refuses to attribute cached old modules to changed files. For long lab requests, configure the host's tool timeout above the scenario's wall-time cap plus startup/report overhead (150 seconds covers the largest current cap, `fresh-journey`'s 120 seconds). Cancellation is cooperative between synchronous cases; wall-time checks also occur between engine steps.
+Restart a persistent MCP process after changing runtime source or installing different dependencies. The runner records the source loaded at startup and refuses to attribute cached old modules to changed files. Journey scenarios currently allow 300 seconds of wall time; configure the host above that cap plus startup/report overhead, for example 330 seconds. This is a host safety bound, not a pacing target. Cancellation is cooperative between synchronous cases; wall-time checks also occur between engine steps.
+
+Known explicit-parameter mismatch at the December 2 baseline: `tools/mcp-schemas.ts` caps an explicitly supplied `limits.maxWallMs` at 120,000 even though omitted limits use the journey's 300,000 ms default. [F26 #106](https://github.com/silveralcid/Idle-Buds/issues/106) owns alignment and boundary tests. Until that code change is verified, omitting the override and explicitly requesting 300,000 are not equivalent MCP requests.
 
 | Environment variable | Purpose |
 |---|---|
@@ -104,6 +108,22 @@ Reports record source/content identity, fixture/policy/scenario versions, initia
 Material-graph validation checks references, numeric definitions, obtainable ingredients and prerequisite chains. Its scope explicitly excludes combat feasibility, actual progression costs, inventory management, fun and economic equilibrium. Cycles with an obtainable external input are valid. The retired Remote Relay remains excluded from active upgrade validation.
 
 ## Evidence and next experiments
+
+### What journey results establish
+
+The current `fresh-journey` assertions are one exact fresh-start check plus eight non-null milestone checks per seed. Five seeds therefore produce 45 **fresh-start and milestone-reachability assertions**. A 45/45 pass does not assert all numerical G01 pacing ranges. Dated reports retain their original wording and measured tables; interpret any shorthand such as "pacing assertions" using this contract.
+
+| Evidence | Required interpretation |
+| --- | --- |
+| Milestone reached | A non-null first observation by the scenario horizon. It can be late relative to a separate pacing target. |
+| Numerical pacing acceptance | Name metric/unit, return variant, seed population, threshold, missing-value handling and aggregation. [G01's declared targets](../evidence/tests/pacing-g01-2026-11-30.md#declared-targets) require every seed, not an average. Missing observations cannot pass as zero. |
+| Behavioral correctness | Independent expected effects, ordering and ownership checks in rules, database or browser tests; reachability alone is insufficient. |
+| Policy performance | The particular public-view policy, source, seeds and schedule. Changing the instrument can change results without changing rules. |
+| Human experience | Requires observed players; neither simulation throughput nor a successful journey proves comprehension, enjoyment or retention. |
+
+`milestone.*Ms` is first observation time at a scripted check-in, not an exact event timestamp. `fishingBudXp` totals XP of Buds observed fishing, not XP earned solely from Fishing; `fishingBudCheckIns` counts assignment observations, not duration. `gear.craftedTier2plus` is a current-holdings estimate adjusted for selected rewards, not a lifetime craft counter. Current ownership, permanent discovery, sampled activity and durable history must remain distinct when building new objectives.
+
+Keep consumed holdouts identified with the measured policy. A future selected experiment must declare a new unconsumed seed set before tuning and use that same identifier for selection, run and report. Existing `holdout-4` results are historical F18 evidence, not a fresh holdout for a new candidate. The December 2 foundation program does not authorize another balance sweep.
 
 The legacy `npm run experiments` and `npm run experiments:world` entrypoints remain available. Their reports describe their specific synthetic policies. The world experiment uses real Fastify injection and PostgreSQL with prescribed trades; it is not a live network or endogenous market-demand model.
 

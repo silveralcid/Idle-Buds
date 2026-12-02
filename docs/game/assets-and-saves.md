@@ -20,9 +20,9 @@ Use stable content IDs and simple project-relative asset paths. Keep editable so
 
 The preserved H / Neon Frontier board supplies the selected palette and typography direction. Reference-game screenshots supply functional layout guidance. Their original art, logos, renderer and code remain outside the runtime build. Final species artwork and audio remain separate follow-up work.
 
-## Save boundaries when implemented
+## Current save boundaries
 
-Define one owning save contract when the first approved persistent behavior is built. Use an explicit schema version, stable IDs and a data-only payload. Validate untrusted saved data before changing live state: shape, supported versions, identifiers, finite values and relevant bounds. Choose actual limits from the contract, not copied starter constants.
+The owning contract is `src/game/types.ts`, with save version 4 and independent battle rules version 2 in `src/game/limits.ts`. `src/game/migrate.ts` preserves v1 assets through v2 shared storage/refunds, v3 earned progression/access and v4 collection discovery. V4 seeds only knowable currently owned species; already removed specimens do not acquire invented history. PostgreSQL validates and commits the migrated copy transactionally. Continue using stable IDs and data-only payloads; validate shape, supported versions, identifiers, finite values and relevant bounds before changing live state.
 
 Version migrations deliberately. Test supported older saves and explicit handling of future/unsupported versions. Preserve recoverable data during migration; do not overwrite a user's only copy before a new payload is validated and persistence succeeds. Where transactions or atomic replacement are available, use them proportionally. Keep corrupt-save recovery and reset scope clear to the player.
 

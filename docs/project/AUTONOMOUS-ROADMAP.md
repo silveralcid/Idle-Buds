@@ -16,9 +16,25 @@ The existing game is the starting point. Do not restart the architecture, UI, da
 
 Functional depth is the objective. This bounded queue does not promise either reference game's content volume, tuning history or commercial outcomes. The primary publisher descriptions are [Melvor Idle](https://store.steampowered.com/app/1267910/Melvor_Idle/) and [Super Auto Pets](https://store.steampowered.com/app/1714040/Super_Auto_Pets/); the attributed research snapshot supplies additional historical study, not implementation assets or current requirements.
 
-## Ordered delivery queue
+## Current foundation sequence (December 2)
 
-Choose the first open dependency-ready row. P0 establishes the ability to measure and integrate; P1 delivers the core player loop; P2 extends asynchronous cooperation and demonstrates reuse. Dependency order takes precedence over priority when Q01 needs P2 gameplay. An issue already satisfied on current main should be verified and closed with evidence, not reimplemented. GitHub issue state is authoritative for completion; never infer completion from this static list.
+The earlier gameplay queue and F1–F19 are integrated at baseline `d8027d6`. Live issues/PRs remain authoritative. C05's direction is already selected: stances over the same owned assets. Its candidate failed and remains unintegrated; do not resume tuning or ask the retired direction question during this program.
+
+| Packet | Outcome | Dependency |
+| --- | --- | --- |
+| [F20 #100](https://github.com/silveralcid/Idle-Buds/issues/100) | Reconcile current owners/backlog and repair the portable repository-helper fixture | Live-state inspection |
+| [F21 #101](https://github.com/silveralcid/Idle-Buds/issues/101) | Complete existing content-authoring validation | F20 checkpoint; independent backend verification |
+| [F22 #102](https://github.com/silveralcid/Idle-Buds/issues/102) | Complete canonical item sources and uses, with accurate reward/availability labels | Current content/index contracts; browser acceptance for UI |
+| [F23 #103](https://github.com/silveralcid/Idle-Buds/issues/103) | Extend actionable challenge/collection goals and clarify ownership versus discovery | F22 relationships and permanent collection facts |
+| [F24 #104](https://github.com/silveralcid/Idle-Buds/issues/104) | Save and apply bounded per-worker production plans | Existing orders, queue, worker requirements and receipts; real DB/browser acceptance |
+| [F25 #105](https://github.com/silveralcid/Idle-Buds/issues/105) | Derive persistent collection/challenge objectives from reliable facts | Reconciled discovery semantics; no invented historical counters |
+| [F26 #106](https://github.com/silveralcid/Idle-Buds/issues/106) | Reconcile Lab contracts and rank next capability/content opportunities | Implemented feature contracts and available checks |
+
+Inspect each issue and [master #6](https://github.com/silveralcid/Idle-Buds/issues/6) before writing; this table defines sequence, not completion. Backend/tooling packets may continue when unrelated browser acceptance is blocked. Preserve blocked UI work in a reviewable branch or draft PR. Do not merge it until required acceptance passes. The [current scope](CURRENT-RELEASE.md#december-2-selected-foundations) owns bounds; no balance retuning, extra content or general refactoring joins this queue.
+
+## Prior gameplay delivery queue (November 30)
+
+This table preserves the original dependency order and rationale. Do not treat it as a fresh to-do list. An issue already satisfied on current main should be verified and closed with evidence, not reimplemented. GitHub issue state is authoritative for completion; never infer completion from this static list.
 
 | Key | Priority | Delivery | Dependencies |
 | --- | --- | --- | --- |
@@ -57,7 +73,7 @@ Use the [full Cloud execution prompt](../prompts/cloud-autonomous-build.md). Sta
 
 Use Sonnet by default for ordinary implementation and focused tests if the subscribed product exposes it; reserve stronger reasoning/Opus for difficult save migrations, coupled rule design or a concrete failed approach. One focused independent review is useful for these changes; a standing multi-agent swarm wastes the shared allowance. Model availability and limits must be checked in the actual Claude session.
 
-The budget target is 50 percentage points of the account's weekly allowance, provisionally 45 for implementation and five for finishing/checkpointing. Usage is shared with other Claude work and there is no assumed native per-project cap. Record observed weekly usage deltas and reset boundaries when exposed; missing telemetry is unknown, never zero. A dollar-cost estimate or turn count cannot certify the percentage. Stop starting new work when the budget is reached, and retain an exact checkpoint. The prompt defines conservative bounded operation if usage cannot be read.
+For Claude subscription runs, the budget target is 50 percentage points of weekly allowance, provisionally 45 for implementation and five for finishing/checkpointing. Usage is shared with other Claude work and there is no assumed native per-project cap. Record observed deltas and reset boundaries; missing telemetry is unknown, never zero. A dollar-cost estimate or turn count cannot certify the percentage. The prompt defines conservative bounded operation for that environment. The December 2 Chat Mode program continues authorized independent packets within actual session capacity and its scope/verification stop conditions.
 
 ## End of this iteration
 

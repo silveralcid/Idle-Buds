@@ -4,6 +4,7 @@ import contextlib
 import hashlib
 import io
 import json
+import ntpath
 import os
 from pathlib import Path
 import shutil
@@ -491,11 +492,14 @@ class FixtureTests(unittest.TestCase):
         self.assertEqual(receipt['checks'][0]['status'],'BLOCKED')
 
     def test_windows_resolves_bare_command_through_pathext(self):
+        # os.name alone does not switch os.path on a POSIX test host.
         with unittest.mock.patch.object(workflow.os, 'name', 'nt'), \
+                unittest.mock.patch.object(workflow.os, 'path', ntpath), \
                 unittest.mock.patch.object(workflow.shutil, 'which', return_value=r'C:\node\npm.CMD') as which:
             self.assertEqual(workflow.resolve_executable(['npm', 'run', 'lint']), [r'C:\node\npm.CMD', 'run', 'lint'])
             which.assert_called_once_with('npm')
             self.assertEqual(workflow.resolve_executable([r'C:\py\python.exe', '-V']), [r'C:\py\python.exe', '-V'])
+            which.assert_called_once_with('npm')
         with unittest.mock.patch.object(workflow.os, 'name', 'nt'), unittest.mock.patch.object(workflow.shutil, 'which', return_value=None):
             self.assertEqual(workflow.resolve_executable(['missing-tool']), ['missing-tool'])
         with unittest.mock.patch.object(workflow.os, 'name', 'posix'):

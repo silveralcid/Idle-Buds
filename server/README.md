@@ -15,6 +15,11 @@ The browser uses the same origin as its API. The server listens on loopback by d
 | `GET /api/state` | Session cookie | `{username,state,summary}` |
 | `GET /api/world` | Session cookie | Marketplace, general store, community and ranked view |
 | `POST /api/command` | Session cookie and `{id,command}` | Authoritative state, return summary and result message |
+| `POST /api/account/password` | Session cookie and `{currentPassword,newPassword}` | Password changed; other sessions revoked |
+| `POST /api/account/sign-out-others` | Session cookie and `{currentPassword}` | Other sessions revoked; current session retained |
+| `GET /api/account/export` | Session cookie | Downloadable account-data JSON without credentials |
+| `POST /api/account/delete` | Session cookie and `{currentPassword,confirmation}` | Account tombstoned and session cookie cleared; required confirmation comes from `server/account.ts` |
+| `POST /api/feedback` | Session cookie and validated report/context | Stored bug, feedback or crash report; see limits below |
 
 POST requests require JSON and an allowed browser `Origin`. The server uses bcrypt password hashes and stores SHA-256 digests of randomly generated session tokens. Cookies are HTTP-only and SameSite Strict, and are Secure for HTTPS origins. Session tokens expire after 14 days. Credentials use IP-based request limits. Chat also enforces its cooldown per account in PostgreSQL.
 

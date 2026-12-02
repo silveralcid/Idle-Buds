@@ -6,7 +6,7 @@ The confirmed follow-up closes geography-as-a-required-action, manual eligible u
 
 Still open: exact slot costs and deployment pacing, unlimited-stack economic consequences, final Bud-efficiency curves, broad combat balance, equipment expansion/loadouts, final roster art/audio, and physical-device qualification. Do not reopen the confirmed interface/model interview to implement this bounded pass.
 
-> Reconciliation: this section retains chronological interview checkpoints. Later explicit owner decisions supersede earlier statements that content counts, all type counts, or Tender combat skill structure are still unapproved. Current planning targets and remaining uncertainty are owned by [progression/production](06-progression-and-production.md), [presentation/content](10-presentation.md) and [release direction](12-release-direction.md). The finalized release specification and gameplay authorization remain absent.
+> Reconciliation, December 2, 2026: this section retains chronological interview checkpoints. Later explicit owner decisions supersede earlier statements that content counts, type counts, Tender combat skills or gameplay authorization are absent. The implemented local/private envelope is owned by the [current release specification](../../project/CURRENT-RELEASE.md), with later scoped implementation authority in [AUTHORITY](../AUTHORITY.md). Current design and remaining uncertainty are owned by [progression/production](06-progression-and-production.md), [presentation/content](10-presentation.md) and [release direction](12-release-direction.md). Historical open formulas may have provisional implemented defaults; that does not make them individually owner-selected or finally balanced.
 
 # 8\. Open decisions and next design work
 

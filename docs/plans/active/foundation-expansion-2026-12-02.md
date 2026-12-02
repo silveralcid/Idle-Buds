@@ -36,8 +36,8 @@ Rollback uses normal revert commits, preserving histories and save data. Product
 
 - Worktree: `fnd/f20-reconcile`, based on the starting main above; independent F21 worktree uses the same base.
 - Source constants: save schema **4**, battle rules **2**; inspect again if a packet changes the save contract.
-- Fresh environment: Node **24.22.3**, npm **11.19.1**; dependency lock installed successfully. PostgreSQL and browser execution are not yet qualified in this session.
-- `/usr/bin/chromium` exists only as a launcher and its binary is missing. One bounded task-local browser alternative is under investigation. Do not repeat the previous blocked browser download loop.
+- Fresh environment: Node **24.22.3**, npm **11.19.1**; dependency lock installed successfully. Disposable PostgreSQL **18.7** starts/migrates/stops; task-local Chromium **158.0.8127.0** passes a Playwright input probe. Application suites remain feature-specific receipts.
+- `/usr/bin/chromium` is incomplete; use the task-local browser identified in [F20 evidence](../../evidence/tests/foundation-reconciliation-f20-2026-12-02.md). The previous browser installation block is resolved for this host without a project dependency change.
 - Audit located and read: `Idle-Buds-Full-Audit-2026-12-02.md` (dated external evidence). Its findings remain hypotheses until checked against live source; historical counts are not current receipts.
 - Initial next actions: finish F20 owner corrections/fixture verification; finish F21 catalog-negative fixtures; implement F22 relationships while browser capability is investigated.
 

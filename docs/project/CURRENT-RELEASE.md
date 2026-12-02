@@ -1,8 +1,8 @@
-# Current scope: autonomous gameplay buildout
+# Current scope: additive foundation expansion
 
 ## Authority and endpoint
 
-Silver's November 30, 2026 instruction requests cleanup/reconciliation, a GitHub execution queue and hands-off Claude Cloud development with continuous integration and self-testing. [Authority](../design/AUTHORITY.md) records the instruction and its relationship to earlier approvals. The endpoint is a stronger, integrated local/private Idle Buds candidate with meaningful production, preparation, creature choice and repeatable challenges. Public launch is a separate decision.
+Silver's December 2, 2026 instruction extends the November 30 autonomous gameplay buildout and December 1 foundations with bounded additive capabilities, reconciliation and verified integration. [Authority](../design/AUTHORITY.md) records these scoped exceptions. The endpoint is a stronger local/private Idle Buds candidate with reusable production configurations, discoverable existing systems and trustworthy persistent progress. Public launch is a separate decision.
 
 The [autonomous roadmap](AUTONOMOUS-ROADMAP.md) owns ordered work and links to issue acceptance. [Issue #6](https://github.com/silveralcid/Idle-Buds/issues/6) is the live master tracker. The [Cloud prompt](../prompts/cloud-autonomous-build.md) owns execution mechanics. Historical MVP plans and the November 29 audit provide baseline/evidence, not a competing queue.
 
@@ -12,9 +12,23 @@ Retain React/TypeScript/Vite, one Fastify authority, PostgreSQL and one determin
 
 Keep 15 species, three zones, four affinities, three resource tiers, seven production skills, four Tender combat skills and level caps of 99. This iteration deepens the current ecosystem. It does not promise full level-99 content or either reference game's content volume.
 
-## Selected outcomes and bounded implementation defaults
+## December 2 selected foundations
 
-These are implementation choices for the owner's broad direction, subject to the linked issues' tests. They may be tuned reversibly with evidence inside this envelope; they are not individually owner-selected formulas or measured outcomes.
+Existing gameplay A01–T01 and F1–F19 are the starting point, not tasks to rebuild. C05 remains open with a failed, unintegrated stance candidate and is outside this implementation pass. Keep current balance values, release content counts and architecture unchanged. Small local integration changes are permitted; general refactoring and speculative abstractions are not.
+
+| Capability | Authorized bound and acceptance |
+| --- | --- |
+| Trustworthy authoring and navigation | Extend the current content validator and item index. Reject demonstrated invalid references/values; expose existing challenge rewards, clan costs and other canonical sources/uses with accurate one-time, repeatable and conditional labels. |
+| Guided progression and collection | Extend the existing next-goal projection for useful challenges and accessible missing species. Preserve the saved capture `new` predicate as current-ownership behavior with an accurate label; a separate never-discovered predicate uses permanent discovery. No parallel quest engine or mandatory chores. |
+| Saved production plans | Named per-worker production intent, inspect/rename/delete and worker selection on apply. Reuse orders, queues, requirements, scheduler and authoritative command receipts. Revalidate all current restrictions atomically; invalid application preserves work, retries cannot duplicate orders, and save/reload plus online/offline parity must pass. No scripting language, automatic purchasing or independent scheduler. |
+| Persistent objectives | Start with collection/challenge milestones using reliable durable facts. Derive progress when possible, preserve historically unknown progress and add only necessary persistent state. No new economy rewards are required; any authorized reward claims must use transactional exactly-once semantics. |
+| Verification and continuation | Repair the portable helper fixture, reconcile Lab limits and evidence terminology, add relevant independent regressions, and preserve exact continuation evidence. Browser-dependent acceptance must pass before merge. Research broader capabilities and prepare bounded issues without silently adding release content. |
+
+Each feature needs an immediate player consumer, canonical owner and executable acceptance. Additional small capabilities qualify only within these limits, with available verification and no consequential new design decision. Preserve prior historical evidence as dated observations.
+
+## November 30 selected outcomes and bounded implementation defaults
+
+The following table preserves the prior iteration's selected outcomes and implementation defaults. They were not individually owner-selected formulas or measured outcomes. Their delivered state is recorded in the live tracker and Q01 evidence; the December 2 pass does not reopen their balance experiments.
 
 | Area | Deliverable and bound |
 | --- | --- |
@@ -41,7 +55,7 @@ The previous Experience MVP behavior remains required: direct valid activity rep
 
 ## Boundaries and completion
 
-The intended weekly allocation is approximately 50% of Claude's subscription allowance, with a practical 45-point work allowance and five-point finish/checkpoint reserve. These are policy targets, not a native per-project quota. Use observed account usage only when actually available; never convert an API-dollar estimate into a subscription percentage. The Cloud prompt defines conservative behavior when telemetry is unavailable.
+For Claude subscription runs, the intended weekly allocation is approximately 50%, with a practical 45-point work allowance and five-point finish/checkpoint reserve. These are policy targets, not a native per-project quota. Use observed account usage only when actually available; never convert an API-dollar estimate into a subscription percentage. The Cloud prompt defines that environment's conservative fallback. The December 2 Chat Mode instruction separately authorizes continued independent packets within actual capacity and its stated stop conditions.
 
 Do not add monetization, paid services, hosted deployment, extra species/zones/tiers, live PvP, raids/wars, a native shell, microservices, Redis, ECS, a generic engine or copied reference-game code/data/art. Changes outside this selected envelope require a specific new owner decision; keep that question from blocking independent accepted work. Small supporting subissues may be captured within accepted scope.
 
