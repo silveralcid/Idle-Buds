@@ -16,7 +16,8 @@ export type JourneyMemory = Record<string, never>
 export interface JourneyOptions { departing?: boolean }
 
 const ZONE_ORDER: readonly ZoneId[] = ['earth', 'glassreach', 'hollowtide']
-const WORKER_SKILLS: readonly ProductionSkill[] = ['Mining', 'Crafting', 'Woodcutting', 'Farming', 'Synthesis', 'Fishing']
+/** Policy 9a: Fishing comes right after the staples the gear chain needs (Mining, Crafting, Woodcutting), ahead of Farming and Synthesis, so a free slot reaches it. */
+const WORKER_SKILLS: readonly ProductionSkill[] = ['Mining', 'Crafting', 'Woodcutting', 'Fishing', 'Farming', 'Synthesis']
 /** Worn until the discipline's own first weapon exists, so no account fights unarmed. */
 const STARTER_WEAPON = 'scrap-blade'
 /** Policy 8: a staple at this stock needs no worker; a Bud on it may be reassigned. */

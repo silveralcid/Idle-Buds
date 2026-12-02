@@ -29,8 +29,10 @@ export const SEED_SETS: Readonly<Record<string, readonly string[]>> = {
   'holdout-2': Array.from({ length: 5 }, (_, index) => `idle-buds-lab-holdout2-${index}`),
   /** Fresh holdout declared for the F13 policy 8 re-baseline (#85); never run before its declaration commit. */
   'holdout-3': Array.from({ length: 5 }, (_, index) => `idle-buds-lab-holdout3-${index}`),
+  /** Fresh holdout declared for the F18 policy 9 re-baseline (#96); never run before its declaration commit. */
+  'holdout-4': Array.from({ length: 5 }, (_, index) => `idle-buds-lab-holdout4-${index}`),
 }
-const isHoldout = (seedSetId: string) => seedSetId === 'holdout' || seedSetId === 'holdout-2' || seedSetId === 'holdout-3'
+const isHoldout = (seedSetId: string) => seedSetId === 'holdout' || seedSetId === 'holdout-2' || seedSetId === 'holdout-3' || seedSetId === 'holdout-4'
 /** `baseline` is the declared tuning set. `holdout` is produced only for a candidate selected on baseline. */
 export function listSeedSets() { return Object.entries(SEED_SETS).map(([id, seeds]) => ({ id, count: seeds.length })) }
 
@@ -46,7 +48,7 @@ function validateRequest(request: RunRequest) {
     || Object.keys(request).some(key => !['scenarioId', 'seedSetId', 'variant', 'limits'].includes(key))) throw new Error('Invalid lab run request.')
   const definition = getScenario(request.scenarioId)
   const seedSetId = request.seedSetId ?? 'smoke'
-  if (!Object.hasOwn(SEED_SETS, seedSetId)) throw new Error('Unknown seed set. Use smoke, baseline, holdout, holdout-2, or holdout-3.')
+  if (!Object.hasOwn(SEED_SETS, seedSetId)) throw new Error('Unknown seed set. Use smoke, baseline, holdout, holdout-2, holdout-3, or holdout-4.')
   const variant = request.variant ?? definition.variants[0]
   if (!definition.variants.includes(variant)) throw new Error(`Unknown variant for ${definition.id}.`)
   const limits = { ...definition.limits }
