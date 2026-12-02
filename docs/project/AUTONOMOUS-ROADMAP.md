@@ -16,21 +16,24 @@ The existing game is the starting point. Do not restart the architecture, UI, da
 
 Functional depth is the objective. This bounded queue does not promise either reference game's content volume, tuning history or commercial outcomes. The primary publisher descriptions are [Melvor Idle](https://store.steampowered.com/app/1267910/Melvor_Idle/) and [Super Auto Pets](https://store.steampowered.com/app/1714040/Super_Auto_Pets/); the attributed research snapshot supplies additional historical study, not implementation assets or current requirements.
 
-## Current foundation sequence (December 2)
+## Completed foundation sequence (December 2)
 
-The earlier gameplay queue and F1–F19 are integrated at baseline `d8027d6`. Live issues/PRs remain authoritative. C05's direction is already selected: stances over the same owned assets. Its candidate failed and remains unintegrated; do not resume tuning or ask the retired direction question during this program.
+The earlier gameplay queue and F1–F19 were integrated at baseline `d8027d6`; F20–F25 and F27 are now integrated through `067889211e7f8bdb1abcce51f83f843236d75827`. F26 completes the sequence through [PR #118](https://github.com/silveralcid/Idle-Buds/pull/118) and the [program receipt](../evidence/tests/foundation-expansion-f26-2026-12-02.md). Their receipt distinguishes the tested runtime from final documentation checks; inspect live status before selecting more work. C05's selected direction is stances over the same owned assets; its candidate failed and remains unintegrated. Do not restart that experiment or the retired acquisition-budget question.
 
-| Packet | Outcome | Dependency |
+| Packet | Delivered outcome | Integration checkpoint |
 | --- | --- | --- |
-| [F20 #100](https://github.com/silveralcid/Idle-Buds/issues/100) | Reconcile current owners/backlog and repair the portable repository-helper fixture | Live-state inspection |
-| [F21 #101](https://github.com/silveralcid/Idle-Buds/issues/101) | Complete existing content-authoring validation | F20 checkpoint; independent backend verification |
-| [F22 #102](https://github.com/silveralcid/Idle-Buds/issues/102) | Complete canonical item sources and uses, with accurate reward/availability labels | Current content/index contracts; browser acceptance for UI |
-| [F23 #103](https://github.com/silveralcid/Idle-Buds/issues/103) | Extend actionable challenge/collection goals and clarify ownership versus discovery | F22 relationships and permanent collection facts |
-| [F24 #104](https://github.com/silveralcid/Idle-Buds/issues/104) | Save and apply bounded per-worker production plans | Existing orders, queue, worker requirements and receipts; real DB/browser acceptance |
-| [F25 #105](https://github.com/silveralcid/Idle-Buds/issues/105) | Derive persistent collection/challenge objectives from reliable facts | Reconciled discovery semantics; no invented historical counters |
-| [F26 #106](https://github.com/silveralcid/Idle-Buds/issues/106) | Reconcile Lab contracts and rank next capability/content opportunities | Implemented feature contracts and available checks |
+| [F20 #100](https://github.com/silveralcid/Idle-Buds/issues/100) | Current-owner reconciliation and portable helper fixture | Merged [PR #107](https://github.com/silveralcid/Idle-Buds/pull/107) |
+| [F21 #101](https://github.com/silveralcid/Idle-Buds/issues/101) | Complete existing content-authoring validation | Merged [PR #108](https://github.com/silveralcid/Idle-Buds/pull/108) |
+| [F22 #102](https://github.com/silveralcid/Idle-Buds/issues/102) | Canonical item sources/uses with accurate reward and availability labels | Merged [PR #110](https://github.com/silveralcid/Idle-Buds/pull/110) |
+| [F23 #103](https://github.com/silveralcid/Idle-Buds/issues/103) | Challenge/collection goals and distinct ownership/discovery semantics | Merged [PR #111](https://github.com/silveralcid/Idle-Buds/pull/111) |
+| [F24 #104](https://github.com/silveralcid/Idle-Buds/issues/104) | Saved per-worker production plans using existing orders and receipts | Merged [PR #109](https://github.com/silveralcid/Idle-Buds/pull/109) |
+| [F25 #105](https://github.com/silveralcid/Idle-Buds/issues/105) | Derived collection/challenge milestones with fixed v1 criteria | Merged [PR #113](https://github.com/silveralcid/Idle-Buds/pull/113) |
+| [F26 #106](https://github.com/silveralcid/Idle-Buds/issues/106) | Lab contracts, numerical pacing assertions, capability assessment and final receipt | Completed through [PR #118](https://github.com/silveralcid/Idle-Buds/pull/118); exact source/results in the program receipt |
+| [F27 #112](https://github.com/silveralcid/Idle-Buds/issues/112) | Owned-roster aptitude and commitment filters | Merged [PR #119](https://github.com/silveralcid/Idle-Buds/pull/119) |
 
-Inspect each issue and [master #6](https://github.com/silveralcid/Idle-Buds/issues/6) before writing; this table defines sequence, not completion. Backend/tooling packets may continue when unrelated browser acceptance is blocked. Preserve blocked UI work in a reviewable branch or draft PR. Do not merge it until required acceptance passes. The [current scope](CURRENT-RELEASE.md#december-2-selected-foundations) owns bounds; no balance retuning, extra content or general refactoring joins this queue.
+Inspect each issue and [master #6](https://github.com/silveralcid/Idle-Buds/issues/6) before writing; reopen delivered work only for a reproduced defect or specifically recorded remaining acceptance. The [completed plan](../plans/completed/foundation-expansion-2026-12-02.md) retains the original dependency sequence, and the [continuation](../prompts/foundation-expansion-continuation.md) owns the next exact action. The [current scope](CURRENT-RELEASE.md#december-2-selected-foundations) still excludes balance retuning, extra content and general refactoring. Required browser acceptance must pass before any affected change is merged.
+
+The December 2 [capability and opportunity assessment](FOUNDATION-EXPANSION-OPPORTUNITIES.md) ranks the next wave without duplicating issue acceptance. Proposed next packets are [F28 material planning #114](https://github.com/silveralcid/Idle-Buds/issues/114), [F29 actual-order worker comparison #115](https://github.com/silveralcid/Idle-Buds/issues/115), [F30 pinned goals #116](https://github.com/silveralcid/Idle-Buds/issues/116), and [F31 owned-gear comparison #117](https://github.com/silveralcid/Idle-Buds/issues/117). They are implementation-ready proposals, not silently selected work. Reconcile authorization and the concrete scope before starting one. The [program receipt](../evidence/tests/foundation-expansion-f26-2026-12-02.md) and [continuation](../prompts/foundation-expansion-continuation.md) distinguish integrated work from remaining acceptance.
 
 ## Prior gameplay delivery queue (November 30)
 
@@ -77,4 +80,4 @@ For Claude subscription runs, the budget target is 50 percentage points of weekl
 
 ## End of this iteration
 
-Q01 delivers a verified integrated candidate with source-specific evidence, exact remaining limitations and a short optional human/physical-device packet. T01 then proves only a tiny second content fixture. Close the master only after the selected issues meet their acceptance, or explicitly record which have been deferred by a new owner decision. A merged docs/backlog PR is setup completion, not completion of these gameplay features. Public hosting, spending and commercial release remain separate work.
+Q01/T01 and the delivered foundations are completed engineering work, not the next queue. No mandatory foundation implementation remains; the program receipt separates blocked [automated LAN acceptance #120](https://github.com/silveralcid/Idle-Buds/issues/120) from remaining human/device observations. The [opportunity assessment](FOUNDATION-EXPANSION-OPPORTUNITIES.md) ranks future packets; select one only after establishing its concrete fit to current authorization. Keep human/physical-device observations separate from automated qualification, and close tracker work only when its actual acceptance and integration are satisfied. Public hosting, spending and commercial release remain separate decisions.

@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { AFFINITIES, CAPTURE_ITEMS, CHALLENGES, FOOD_DURATION, NODES, RECIPES, SPECIES, UPGRADES, ZONES } from '../src/data/catalog.ts'
 import { MAX_CAPTURE_RULES, MAX_ORDER_COUNT, MAX_PRESETS, MAX_PRODUCTION_PLANS, MAX_QUEUE, PRESET_NAME_MAX, PRODUCTION_PLAN_NAME_MAX } from '../src/game/limits.ts'
+import { SCENARIOS } from './lab/scenarios.ts'
 
 const identifier = z.string().regex(/^[A-Za-z0-9_-]{1,128}$/)
 const uuid = z.string().regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i)
@@ -69,7 +70,9 @@ export const playerActSchema = z.strictObject({ commandId: uuid.describe('Game c
 export const runSchema = z.strictObject({
   scenarioId: identifier, seedSetId: identifier.optional(), variant: identifier.optional(),
   limits: z.strictObject({ maxActions: amount(100_000).optional(), maxEvents: amount(1_000_000).optional(),
-    maxSimulatedMs: amount(31 * 86_400_000).optional(), maxWallMs: amount(120_000).optional() }).optional(),
+    maxSimulatedMs: amount(31 * 86_400_000).optional(),
+    // The runner still enforces each selected scenario's stricter bound.
+    maxWallMs: amount(Math.max(...SCENARIOS.map(scenario => scenario.limits.maxWallMs))).optional() }).optional(),
 })
 export const reportSchema = z.strictObject({ runId: identifier, section: z.enum(['summary', 'metrics', 'failures', 'manifest']).optional() })
 export const replaySchema = z.strictObject({ runId: identifier })

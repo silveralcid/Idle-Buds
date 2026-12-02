@@ -73,7 +73,7 @@ Use `node` directly in the client configuration. An npm wrapper may print banner
 
 Restart a persistent MCP process after changing runtime source or installing different dependencies. The runner records the source loaded at startup and refuses to attribute cached old modules to changed files. Journey scenarios currently allow 300 seconds of wall time; configure the host above that cap plus startup/report overhead, for example 330 seconds. This is a host safety bound, not a pacing target. Cancellation is cooperative between synchronous cases; wall-time checks also occur between engine steps.
 
-Known explicit-parameter mismatch at the December 2 baseline: `tools/mcp-schemas.ts` caps an explicitly supplied `limits.maxWallMs` at 120,000 even though omitted limits use the journey's 300,000 ms default. [F26 #106](https://github.com/silveralcid/Idle-Buds/issues/106) owns alignment and boundary tests. Until that code change is verified, omitting the override and explicitly requesting 300,000 are not equivalent MCP requests.
+The MCP wall-time parameter ceiling derives from the registered scenarios, currently 300,000 ms. Omitting the override or explicitly requesting 300,000 uses the same journey bound. The runner still rejects any override larger than the selected scenario's own cap: for example, `activity-replacement` remains limited to 60,000 ms. Protocol tests exercise both boundaries with a one-action journey budget; they do not claim that an exhausted run passed.
 
 | Environment variable | Purpose |
 |---|---|
@@ -111,7 +111,11 @@ Material-graph validation checks references, numeric definitions, obtainable ing
 
 ### What journey results establish
 
-The current `fresh-journey` assertions are one exact fresh-start check plus eight non-null milestone checks per seed. Five seeds therefore produce 45 **fresh-start and milestone-reachability assertions**. A 45/45 pass does not assert all numerical G01 pacing ranges. Dated reports retain their original wording and measured tables; interpret any shorthand such as "pacing assertions" using this contract.
+Historical scenario version 2 `fresh-journey` assertions were one exact fresh-start check plus eight non-null milestone checks per seed. Five seeds therefore produced 45 **fresh-start and milestone-reachability assertions**. A historical 45/45 pass does not assert all numerical G01 pacing ranges. Dated reports retain their original wording and measured tables; interpret any shorthand such as "pacing assertions" using this contract.
+
+Scenario version 3 preserves those nine checks and adds eight separately named `pacing-g01-*` checks per seed: first kit, catch, worker, Glassreach, Hollowtide, equipped gear, breeding start, and highest Tender level at exactly 24 hours. These use G01's declared inclusive ranges and distinct frequent/daily Hollowtide bounds; missing or nonfinite observations fail. There is no invented numeric hatch target. `pacing.g01.targetsMet` reports the numeric group separately from reachability's `goalReached`. A smoke seed proves only that seed, and adding assertions does not requalify an old report or authorize tuning.
+
+The existing final visit ends at 24 hours and 2 minutes. `final.observedAtMs` identifies that time, while `at24h.maxTenderLevel` samples the existing 24-hour observation before the visit's actions. Existing `level.*` endpoint metrics remain unchanged. G01's separate 3–8-week eligible-time estimate is analytic and assumption-dependent, not a journey assertion: base gathering and winning-patrol XP rates exclude supply acquisition, failed combat and player decisions. It must not be described as a measured fastest complete strategy.
 
 | Evidence | Required interpretation |
 | --- | --- |

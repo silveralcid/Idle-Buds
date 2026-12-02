@@ -7,6 +7,7 @@ Use `python tools/repo.py prompt list` or `python tools/repo.py prompt show <nam
 | Prompt | Best use |
 |---|---|
 | [Idle Buds Cloud autonomous build](cloud-autonomous-build.md) | Current owner-authorized continuous useful development through the [autonomous roadmap](../project/AUTONOMOUS-ROADMAP.md) and [master issue #6](https://github.com/silveralcid/Idle-Buds/issues/6) |
+| [Foundation program continuation](foundation-expansion-continuation.md) | Resume the December 2 integrated capabilities, exact remaining acceptance and selected next scope without repeating completed packets |
 | [Investigate](investigate.md) | A bounded evidence-gathering pass before choosing an implementation |
 | [Implement](implement.md) | One settled vertical feature or fix |
 | [Autonomous sequential build](sequential-build.md) | A long but scoped build with reversible decisions and recoverable blockers |

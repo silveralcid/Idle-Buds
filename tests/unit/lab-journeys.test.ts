@@ -74,6 +74,22 @@ describe('fresh journey', () => {
     expect(journey.notes.join(' ')).toContain('check-in granularity')
   })
 
+  it('reports G01 numerical acceptance separately and samples the skill target before the final visit ends', () => {
+    expect(report).toMatchObject({ scenarioVersion: 3, fixtureVersion: 1, policyVersion: 9 })
+    const pacing = journey.assertions.filter(check => check.id.startsWith('pacing-g01-'))
+    expect(pacing.map(check => check.id)).toEqual([
+      'pacing-g01-first-kit', 'pacing-g01-first-catch', 'pacing-g01-first-worker', 'pacing-g01-glassreach',
+      'pacing-g01-hollowtide', 'pacing-g01-first-gear', 'pacing-g01-first-breeding', 'pacing-g01-top-level-24h',
+    ])
+    expect(pacing.every(check => check.passed), JSON.stringify(pacing)).toBe(true)
+    expect(journey.assertions.filter(check => !check.id.startsWith('pacing-g01-'))).toHaveLength(9)
+    expect(journey.metrics['pacing.g01.targetsMet']).toBe(true)
+    expect(journey.metrics['at24h.maxTenderLevel']).toBeGreaterThanOrEqual(1)
+    expect(journey.metrics['at24h.maxTenderLevel']).toBeLessThanOrEqual(60)
+    expect(journey.metrics['final.observedAtMs']).toBe(86_520_000)
+    expect(journey.trace.filter(entry => entry.kind === 'advance').at(-1)?.target).toBe(86_520_000)
+  })
+
   it('replays the actual trace and complete resulting state', async () => {
     expect(report.status).toBe('passed')
     expect(report.seedSetId).toBe('smoke')
