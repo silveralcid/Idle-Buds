@@ -11,6 +11,7 @@ import { Empty } from './shared.tsx'
 import { equipRequirements, presetRequirements, unmet, zoneRequirements } from '../game/requirements.ts'
 import { budName, duration, itemName, number, speciesName } from './view-model.ts'
 import type { GamePanelProps } from './shared.tsx'
+import { EquipmentComparison } from './equipment-comparison.tsx'
 
 export { BattleLog } from './battle-replay.tsx'
 
@@ -188,6 +189,7 @@ export function FormationPanel({ state, disabled, run }: GamePanelProps) {
             return <option key={gear.id} value={gear.id} disabled={Boolean(locked)}>{definition.name} +{gear.bonus}{gear.technique && ` · ${gear.technique}`}{gear.maker && ` · Made by ${gear.maker}`}{locked && ` · Requires ${locked.label}`}</option>
           })}
         </select></label>
+        <EquipmentComparison key={`${state.name}:${slot}`} state={state} slot={slot} />
       </div>)}
       <a href="#crafting">See equipment recipes</a>
     </section>
