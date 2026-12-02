@@ -120,3 +120,6 @@ export function applyProductionPlan(state: GameState, slot: number, workerId: st
 export function productionOrderCount(order: ProductionOrder): number | null {
   return order.count === null ? null : order.count ?? (order.kind === 'craft' ? 1 : null)
 }
+
+// Multi-worker setups capture and validate the same configured intent as individual plans.
+export { capture as captureProductionPlan, validatePlan as validateProductionPlan }

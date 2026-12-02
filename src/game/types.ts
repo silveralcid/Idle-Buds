@@ -89,6 +89,12 @@ export interface ProductionPlan {
   orders: ProductionOrder[]
 }
 
+/** Named production intent with explicit default workers; application may explicitly remap every entry. */
+export interface ProductionSetup {
+  name: string
+  workers: { workerId: string; orders: ProductionOrder[] }[]
+}
+
 export interface Activity {
   workerId: string
   status: 'running' | 'paused' | 'blocked' | 'complete'
@@ -248,6 +254,8 @@ export interface PlayerView {
   presets?: (FormationPreset | null)[]
   /** Up to three reusable per-worker production configurations; absent means none. */
   productionPlans?: (ProductionPlan | null)[]
+  /** Up to three reusable multi-worker configurations; absent means none. */
+  productionSetups?: (ProductionSetup | null)[]
   /** Challenge ladder records by challenge id; absent until the first attempt. */
   challenges?: Record<string, ChallengeRecord>
   /** Newest-last event journal, capped; absent means empty. */
@@ -301,4 +309,8 @@ export type GameCommand =
   | { type: 'renameProductionPlan'; slot: number; name: string }
   | { type: 'applyProductionPlan'; slot: number; workerId?: string }
   | { type: 'clearProductionPlan'; slot: number }
+  | { type: 'saveProductionSetup'; slot: number; name: string; workerIds: string[] }
+  | { type: 'renameProductionSetup'; slot: number; name: string }
+  | { type: 'applyProductionSetup'; slot: number; workerIds: string[] }
+  | { type: 'clearProductionSetup'; slot: number }
   | { type: 'attemptChallenge'; challengeId: string }

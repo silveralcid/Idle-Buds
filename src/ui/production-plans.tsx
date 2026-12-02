@@ -4,6 +4,7 @@ import { productionOrderCount, productionPlanPreview, productionPlanSaveReason }
 import type { ProductionOrder } from '../game/types.ts'
 import { activityName, budName, budOptionLabel, number } from './view-model.ts'
 import { Modal } from './shared.tsx'
+import { ProductionSetups } from './production-setups.tsx'
 import { MaterialPlanner } from './material-plan.tsx'
 import { WorkerComparison } from './worker-comparison.tsx'
 import type { GamePanelProps } from './shared.tsx'
@@ -34,7 +35,7 @@ export function ProductionPlans({ state, disabled, run }: Pick<GamePanelProps, '
   const replacing = dialog?.kind === 'apply' ? state.activities[dialog.workerId] : undefined
   const dialogSaveReason = dialog?.kind === 'save' ? productionPlanSaveReason(state, dialog.workerId) : undefined
 
-  return <section className="surface stack" aria-label="Production plans">
+  return <><section className="surface stack" aria-label="Production plans">
     <div className="spread"><h2>Production plans</h2><small>Reusable work for one worker</small></div>
     <p className="muted">Save the selected worker’s configured gathering or crafting orders, then apply them to an eligible worker. Saved quantities restart from the beginning.</p>
     <label>Plan worker<select value={workerId} disabled={disabled} onChange={(event) => setWorker(event.target.value)}>
@@ -94,5 +95,5 @@ export function ProductionPlans({ state, disabled, run }: Pick<GamePanelProps, '
         </div>
       </form>
     </Modal>}
-  </section>
+  </section><ProductionSetups state={state} disabled={disabled} run={run} /></>
 }
