@@ -5,6 +5,7 @@ import type { ProductionOrder } from '../game/types.ts'
 import { activityName, budName, budOptionLabel, number } from './view-model.ts'
 import { Modal } from './shared.tsx'
 import { MaterialPlanner } from './material-plan.tsx'
+import { WorkerComparison } from './worker-comparison.tsx'
 import type { GamePanelProps } from './shared.tsx'
 
 interface PlanDialog {
@@ -24,7 +25,8 @@ function Orders({ orders, state }: { orders: ProductionOrder[]; state: GamePanel
 export function ProductionPlans({ state, disabled, run }: Pick<GamePanelProps, 'state' | 'disabled' | 'run'>) {
   const [worker, setWorker] = useState(TENDER_ID)
   const [dialog, setDialog] = useState<PlanDialog | null>(null)
-  const workerId = worker === TENDER_ID || state.buds.some((bud) => bud.id === worker) ? worker : TENDER_ID
+  const workerId = worker
+  const unavailable = worker !== TENDER_ID && !state.buds.some(bud => bud.id === worker)
   const saveReason = productionPlanSaveReason(state, workerId)
   const editing = dialog?.kind === 'save' || dialog?.kind === 'rename'
   const saved = dialog ? state.productionPlans?.[dialog.slot] : null
@@ -37,6 +39,7 @@ export function ProductionPlans({ state, disabled, run }: Pick<GamePanelProps, '
     <p className="muted">Save the selected worker’s configured gathering or crafting orders, then apply them to an eligible worker. Saved quantities restart from the beginning.</p>
     <label>Plan worker<select value={workerId} disabled={disabled} onChange={(event) => setWorker(event.target.value)}>
       <option value={TENDER_ID}>Tender</option>
+      {unavailable && <option value={workerId} disabled>Unavailable worker</option>}
       {state.buds.map((bud) => <option key={bud.id} value={bud.id}>{budOptionLabel(state, bud)}</option>)}
     </select></label>
     {saveReason ? <small className="muted">To save: {saveReason}</small>
@@ -48,6 +51,7 @@ export function ProductionPlans({ state, disabled, run }: Pick<GamePanelProps, '
       return <article className="surface subtle stack tight production-plan-slot" key={slot} aria-label={`Production plan ${slot + 1}`}>
         <h3>{plan?.name ?? `Slot ${slot + 1} · Empty`}</h3>
         {plan && <Orders orders={plan.orders} state={state} />}
+        {plan && <WorkerComparison state={state} orders={plan.orders} mode="plan" selectedId={workerId} onSelect={setWorker} disabled={disabled} />}
         <div className="row">
           <button className="small" disabled={disabled || Boolean(saveReason)} onClick={() => open('save')}>{plan ? 'Replace saved plan' : 'Save current work'}</button>
           {plan && <>
