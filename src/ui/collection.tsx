@@ -1,12 +1,13 @@
 import { useState } from 'react'
 import { ABILITIES, AFFINITIES, PRODUCTION_SKILLS, SPECIES, ZONES } from '../data/index.ts'
 import { activityAssigned, BREEDING_MS, breedingPreview, isBudCommitted } from '../game/breeding.ts'
-import { compareBuds, defaultCompareSkill } from '../game/compare.ts'
+import { compareBuds, defaultCompareSkill, filterOwnedBuds } from '../game/compare.ts'
+import type { RosterStatus } from '../game/compare.ts'
 import { budCombatStats } from '../game/battle.ts'
 import { budLevelForXp, budSlotsUsed } from '../game/progression.ts'
 import { MAX_BUDS, MAX_EGGS, TENDER_ID } from '../game/limits.ts'
 import { techniqueRequirements, unmet } from '../game/requirements.ts'
-import type { Bud, ProductionSkill, SpeciesRecord, ZoneId } from '../game/types.ts'
+import type { Affinity, Bud, ProductionSkill, SpeciesRecord, ZoneId } from '../game/types.ts'
 import { BudMark, Empty, Modal } from './shared.tsx'
 import { activityName, budName, budOptionLabel, duration, itemName, number, speciesName } from './view-model.ts'
 import type { GamePanelProps } from './shared.tsx'
@@ -15,12 +16,14 @@ import { hasDiscoveredSpecies, ownsSpecies } from '../game/collection.ts'
 
 export function CollectionPanel(props: GamePanelProps) {
   const { state } = props
-  const [filter, setFilter] = useState('')
+  const [filter, setFilter] = useState<Affinity | ''>('')
+  const [aptitude, setAptitude] = useState<ProductionSkill | ''>('')
+  const [status, setStatus] = useState<RosterStatus>('all')
   const [sort, setSort] = useState('recent')
   const [view, setView] = useState<'owned' | 'field'>('owned')
   const [speciesFilter, setSpeciesFilter] = useState('all')
   const [speciesSort, setSpeciesSort] = useState('catalog')
-  const collection = state.buds.filter((bud) => !filter || SPECIES[bud.speciesId].affinity === filter)
+  const collection = filterOwnedBuds(state, { affinity: filter, aptitude, status })
   const fieldGuide = Object.values(SPECIES).filter((species) => {
     if (filter && species.affinity !== filter) return false
     const owned = ownsSpecies(state, species.id)
@@ -55,8 +58,16 @@ export function CollectionPanel(props: GamePanelProps) {
         <button aria-pressed={view === 'field'} onClick={() => setView('field')}>Species catalog</button>
       </div>
       <div className="row">
-        <label>Affinity<select value={filter} onChange={(event) => setFilter(event.target.value)}><option value="">All affinities</option>{AFFINITIES.map((affinity) => <option key={affinity}>{affinity}</option>)}</select></label>
-        {view === 'owned' && <label>Sort Buds<select value={sort} onChange={(event) => setSort(event.target.value)}><option value="recent">Newest first</option><option value="level">Highest XP</option><option value="name">Species name</option></select></label>}
+        <label>Affinity<select value={filter} onChange={(event) => setFilter(event.target.value as Affinity | '')}><option value="">All affinities</option>{AFFINITIES.map((affinity) => <option key={affinity}>{affinity}</option>)}</select></label>
+        {view === 'owned' && <>
+          <label>Work aptitude<select value={aptitude} onChange={(event) => setAptitude(event.target.value as ProductionSkill | '')}><option value="">All aptitudes</option>{PRODUCTION_SKILLS.map((skill) => <option key={skill}>{skill}</option>)}</select></label>
+          <label>Bud status<select value={status} onChange={(event) => setStatus(event.target.value as RosterStatus)}>
+            <option value="all">All statuses</option><option value="available">Available</option><option value="working">Working</option>
+            <option value="formation">In formation</option><option value="breeding">Breeding</option><option value="protected">Protected</option>
+          </select></label>
+          <label>Sort Buds<select value={sort} onChange={(event) => setSort(event.target.value)}><option value="recent">Newest first</option><option value="level">Highest XP</option><option value="name">Species name</option></select></label>
+          {(filter || aptitude || status !== 'all') && <button onClick={() => { setFilter(''); setAptitude(''); setStatus('all') }}>Clear filters</button>}
+        </>}
         {view === 'field' && <>
           <label>Species status<select value={speciesFilter} onChange={(event) => setSpeciesFilter(event.target.value)}>
             <option value="all">All species</option><option value="owned">Currently owned</option><option value="missing">Not currently owned</option>
@@ -67,7 +78,8 @@ export function CollectionPanel(props: GamePanelProps) {
       </div>
     </div>
     {view === 'owned' ? <>
-      {state.buds.length === 0 ? <Empty>Craft a Capture Kit and win an Earth patrol to earn your first Bud. <a href="#combat">Go to Combat</a></Empty> : collection.length === 0 && <Empty>No owned Buds match this affinity.</Empty>}
+      <small>Available means free from work, formation and breeding. Working includes paused or blocked assignments. Protection is independent of availability.</small>
+      {state.buds.length === 0 ? <Empty>Craft a Capture Kit and win an Earth patrol to earn your first Bud. <a href="#combat">Go to Combat</a></Empty> : collection.length === 0 && <Empty>No owned Buds match these filters. Clear filters to see your roster.</Empty>}
       {selection.length > 0 && <output className="surface spread"><span>Compare: {selection.map((id) => budName(state, id)).join(' vs ')}{selection.length < 2 && ' · choose one more Bud'}</span><span className="row"><button className="primary" disabled={selection.length < 2} onClick={() => setComparing(true)}>Compare Buds</button><button onClick={() => setSelected([])}>Clear</button></span></output>}
       <div className="grid">{collection.map((bud) => <BudCard key={bud.id} bud={bud} compared={selection.includes(bud.id)} toggleCompare={() => toggle(bud.id)} {...props} />)}</div>
       {comparing && selection.length === 2 && <ComparePanel state={state} aId={selection[0]} bId={selection[1]} close={() => setComparing(false)} />}

@@ -1,11 +1,29 @@
 import { NODES, PRODUCTION_SKILLS, RECIPES, SPECIES } from '../data/catalog.ts'
-import { activityAssigned, breedingPreview, ENHANCED_PARENT_IV_WEIGHT, IV_KEYS, MAX_IV, PARENT_IV_WEIGHT, PARENT_TRAIT_WEIGHT } from './breeding.ts'
+import { activityAssigned, breedingPreview, ENHANCED_PARENT_IV_WEIGHT, isBudCommitted, IV_KEYS, MAX_IV, PARENT_IV_WEIGHT, PARENT_TRAIT_WEIGHT } from './breeding.ts'
 import { activityDuration } from './activities.ts'
 import { budCombatStats } from './battle.ts'
 import { unmet, workRequirements } from './requirements.ts'
-import type { ActivityOrder, Bud, ProductionSkill, PlayerView, Sex, Technique, Trait, AbilityId } from './types.ts'
+import type { ActivityOrder, Affinity, Bud, ProductionSkill, PlayerView, Sex, Technique, Trait, AbilityId } from './types.ts'
 
 export type BudStatus = 'formation' | 'working' | 'breeding' | 'protected' | 'free'
+export type RosterStatus = 'all' | 'available' | 'working' | 'formation' | 'breeding' | 'protected'
+
+/** Presentation-only filters; protection is independent of work, formation and breeding commitments. */
+export function filterOwnedBuds(state: PlayerView, filters: { affinity?: Affinity | ''; aptitude?: ProductionSkill | ''; status?: RosterStatus }): Bud[] {
+  return state.buds.filter((bud) => {
+    const species = SPECIES[bud.speciesId]
+    if (filters.affinity && species.affinity !== filters.affinity) return false
+    if (filters.aptitude && !species.aptitudes.includes(filters.aptitude)) return false
+    switch (filters.status) {
+      case 'available': return !isBudCommitted(state, bud.id)
+      case 'working': return activityAssigned(state.activities[bud.id])
+      case 'formation': return state.formation.includes(bud.id)
+      case 'breeding': return state.breeding?.primaryId === bud.id || state.breeding?.secondaryId === bud.id
+      case 'protected': return bud.protected
+      default: return true
+    }
+  })
+}
 
 export interface BudWork {
   aptitude: boolean
