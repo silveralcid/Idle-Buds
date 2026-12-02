@@ -89,7 +89,8 @@ function ChallengesSection({ state, now, disabled, run }: GamePanelProps) {
 }
 
 const filterConditions: { value: CaptureFilter['condition']; label: string }[] = [
-  { value: 'new', label: 'New species' }, { value: 'rarity', label: 'Rarity' }, { value: 'species', label: 'Species' },
+  { value: 'new', label: 'Not currently owned' }, { value: 'undiscovered', label: 'Never discovered' },
+  { value: 'rarity', label: 'Rarity' }, { value: 'species', label: 'Species' },
   { value: 'affinity', label: 'Affinity' }, { value: 'any', label: 'All encounters' },
 ]
 const filterValues = {
@@ -113,6 +114,7 @@ function CapturePanel({ state, disabled, run }: GamePanelProps) {
   return <section className="surface stack" aria-label="Automatic capture">
     <div className="spread"><h2>Automatic capture</h2><a href="#crafting">Craft capture devices</a></div>
     <p className="muted">After a victory the first matching rule decides whether to use one device or skip. A failed attempt still uses its device.</p>
+    <small>Not currently owned includes species you previously sold or released. Never discovered uses your permanent discovery record; specimens removed before that record existed have unknown history.</small>
     <ul className="amounts">{Object.keys(CAPTURE_ITEMS).map((id) => <li key={id}>{itemName(id)} <strong>{number(state.inventory[id] ?? 0)}</strong></li>)}</ul>
     {filters.length === 0 && <Empty>No capture rules set. Add a rule to catch Buds.</Empty>}
     <ol className="clean-list stack">{filters.map((rule, index) => <li key={index} className="stack tight">

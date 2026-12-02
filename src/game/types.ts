@@ -72,7 +72,7 @@ export interface EggGenetics {
 }
 
 export interface CaptureFilter {
-  condition: 'new' | 'rarity' | 'species' | 'affinity' | 'any'
+  condition: 'new' | 'undiscovered' | 'rarity' | 'species' | 'affinity' | 'any'
   value?: string
   itemId: string | 'skip'
 }

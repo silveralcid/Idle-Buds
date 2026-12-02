@@ -58,11 +58,13 @@ function GoalCard({ goal }: { goal: Goal }) {
 }
 
 export function NextGoals({ state }: { state: PlayerView }) {
-  const goals = nextGoals(state)
+  const [expanded, setExpanded] = useState(false)
+  const goals = nextGoals(state, 8)
   if (!goals.length) return null
   return <section className="surface stack" aria-label="Next goals">
     <h2>Next goals</h2>
-    <div className="grid">{goals.map((goal) => <GoalCard key={goal.id} goal={goal} />)}</div>
+    <div className="grid">{(expanded ? goals : goals.slice(0, 3)).map((goal) => <GoalCard key={goal.id} goal={goal} />)}</div>
+    {goals.length > 3 && <button className="quiet" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>{expanded ? 'Show fewer goals' : `Show more goals (${goals.length - 3})`}</button>}
   </section>
 }
 

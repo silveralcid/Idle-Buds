@@ -1,4 +1,4 @@
-import { CHALLENGES, GEAR_DEFINITIONS, ITEM_DEFINITIONS, NODES, PRODUCTION_SKILLS, RECIPES, UPGRADES, ZONES } from '../data/index.ts'
+import { CAPTURE_ITEMS, CHALLENGES, GEAR_DEFINITIONS, ITEM_DEFINITIONS, NODES, PRODUCTION_SKILLS, RECIPES, SPECIES, UPGRADES, ZONES } from '../data/index.ts'
 import { isRedundantNode, itemSources, itemUses } from '../data/item-index.ts'
 import { activityAssigned, breedingPreview } from '../game/breeding.ts'
 import { challengeRequirements } from '../game/challenges.ts'
@@ -10,6 +10,10 @@ import { sourceShortfall, techniqueRequirements, unmet, upgradeRequirements, wor
 import type { Requirement } from '../game/requirements.ts'
 import type { PlayerView, ProductionSkill, Upgrade, ZoneId } from '../game/types.ts'
 import { itemName } from './view-model.ts'
+import { hasDiscoveredSpecies } from '../game/collection.ts'
+import { filterMatches } from '../game/encounters.ts'
+import { budSlotsUsed } from '../game/progression.ts'
+import { MAX_BUDS } from '../game/limits.ts'
 
 export interface Link { href: string; label: string }
 export interface SourceView { label: string; href: string; available: boolean; requirement?: string; detail?: string }
@@ -192,8 +196,50 @@ function breedingGoal(state: PlayerView): Goal | undefined {
   return { id: 'breeding', title: 'Breed your first egg', detail: 'Pair two compatible Buds in the Nursery.', ready, requirements: [requirement], action: { href: '#nursery', label: 'Go to Nursery' } }
 }
 
+/** Current requirements decide attempt readiness; preparation advice is the authored encounter question. */
+function challengeGoal(state: PlayerView): Goal | undefined {
+  const candidates = Object.values(CHALLENGES).filter((challenge) => state.challenges?.[challenge.id]?.firstClearAt === undefined && !state.challenges?.[challenge.id]?.clears)
+    .map((challenge) => ({ challenge, requirements: challengeRequirements(state, challenge.id) }))
+    .sort((left, right) => Number(!unmet(right.requirements)) - Number(!unmet(left.requirements))
+      || Number(right.requirements[0].met) - Number(left.requirements[0].met))
+  const next = candidates[0]
+  if (!next) return undefined
+  const { challenge, requirements } = next
+  const result = goal(state, `challenge:${challenge.id}`, `Clear ${challenge.name}`, `${challenge.question} First clear earns the ${challenge.title} title. Ready means you can attempt it; victory depends on your lineup.`, requirements, { href: '#combat', label: `View ${challenge.name}` })
+  if (!requirements[0].met) result.requirements.splice(1, 0, ...expand(state, zoneRequirements(state, challenge.zoneId)))
+  const formation = result.requirements.find((entry) => entry.label === 'Add a Bud to your formation')
+  if (formation && !formation.met) formation.link = { href: '#formation', label: 'Manage formation' }
+  return result
+}
+
+/** One missing species in an open encounter pool, with the same first-match capture semantics as patrols. */
+function collectionGoal(state: PlayerView): Goal | undefined {
+  const discovered = Object.values(SPECIES).filter((species) => hasDiscoveredSpecies(state, species.id)).length
+  const candidates = Object.values(SPECIES).filter((species) => !hasDiscoveredSpecies(state, species.id)).flatMap((species) => {
+    const zoneId = state.unlockedZones.find((id) => (ZONES[id].encounters[species.id] ?? 0) > 0)
+    if (!zoneId) return []
+    const zone = ZONES[zoneId]
+    const rule = state.captureFilters.find((entry) => filterMatches(state, entry, species))
+    const itemId = rule && rule.itemId !== 'skip' ? rule.itemId : Object.keys(CAPTURE_ITEMS)[0]
+    const canCapture = Boolean(rule && rule.itemId !== 'skip')
+    const requirements: GoalRequirement[] = [
+      { label: `${zone.name} patrol available`, met: true },
+      { label: 'Tender has no output waiting for space', met: !state.pendingRewards[TENDER_ID],
+        ...state.pendingRewards[TENDER_ID] && { link: { href: '#inventory', label: 'Make room in inventory' } } },
+      { label: canCapture ? 'First matching capture rule uses a device' : 'Set a capture rule that catches this species', met: canCapture, ...!canCapture && { link: COMBAT } },
+      { label: `${itemName(itemId)} in inventory`, met: itemCount(state, itemId) > 0,
+        ...itemCount(state, itemId) === 0 && { link: { href: `#inventory/${itemId}`, label: `Find ${itemName(itemId)}` } } },
+      { label: 'A free collection space', met: budSlotsUsed(state) < MAX_BUDS,
+        ...budSlotsUsed(state) >= MAX_BUDS && { link: { href: '#buds', label: 'Manage collection' } } },
+    ]
+    return [{ id: `collection:${species.id}`, title: `Discover ${species.name}`, detail: `${discovered}/${Object.keys(SPECIES).length} species recorded. Win a ${zone.name} patrol for a chance to encounter and catch ${species.name}; encounters and captures are not guaranteed.`, ready: requirements.every((entry) => entry.met), requirements, action: { href: '#combat', label: `View ${zone.name} patrol` } }]
+  })
+  return candidates.sort((left, right) => Number(right.ready) - Number(left.ready)
+    || left.requirements.filter((entry) => !entry.met).length - right.requirements.filter((entry) => !entry.met).length)[0]
+}
+
 /** At most one best candidate per kind; ready goals first, then kind order. Pure and deterministic. */
 export function nextGoals(state: PlayerView, limit = 3): Goal[] {
-  const goals = [unlockGoal, upgradeGoal, zoneGoal, discoveryGoal, techniqueGoal, breedingGoal].flatMap((build) => build(state) ?? [])
+  const goals = [unlockGoal, upgradeGoal, zoneGoal, discoveryGoal, techniqueGoal, breedingGoal, challengeGoal, collectionGoal].flatMap((build) => build(state) ?? [])
   return goals.sort((left, right) => Number(right.ready) - Number(left.ready)).slice(0, limit)
 }

@@ -15,7 +15,7 @@ const order = z.discriminatedUnion('kind', [
 ])
 const captureItem = z.enum(['skip', ...Object.keys(CAPTURE_ITEMS)])
 const filter = z.discriminatedUnion('condition', [
-  z.strictObject({ condition: z.enum(['new', 'any']), itemId: captureItem }),
+  z.strictObject({ condition: z.enum(['new', 'undiscovered', 'any']).describe('new: not currently owned; undiscovered: never recorded as discovered; any: all encounters.'), itemId: captureItem }),
   z.strictObject({ condition: z.literal('rarity'), itemId: captureItem, value: z.enum(['Common', 'Uncommon', 'Rare']) }),
   z.strictObject({ condition: z.literal('affinity'), itemId: captureItem, value: z.enum(AFFINITIES) }),
   z.strictObject({ condition: z.literal('species'), itemId: captureItem, value: defined(SPECIES) }),

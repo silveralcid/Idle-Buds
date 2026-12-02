@@ -1,5 +1,6 @@
 import { CHALLENGES, CRAFT_MASTERY, DISCOVERIES, GEAR_DEFINITIONS, NODES, RECIPES, SKILLS, SPECIES, UPGRADES, ZONES } from '../data/index.ts'
 import { levelForXp } from '../game/progression.ts'
+import { hasDiscoveredSpecies } from '../game/collection.ts'
 import type { PlayerView, Skill, ZoneId } from '../game/types.ts'
 
 /**
@@ -41,8 +42,7 @@ export function skillRows(state: PlayerView): SkillRow[] {
 
 /** Species discovered: a record in the log, or a Bud owned now. Counted once per catalog species. */
 export function discoveredSpecies(state: PlayerView): string[] {
-  const owned = new Set(state.buds.map((bud) => bud.speciesId))
-  return Object.keys(SPECIES).filter((id) => Object.hasOwn(state.speciesLog, id) || owned.has(id))
+  return Object.keys(SPECIES).filter((id) => hasDiscoveredSpecies(state, id))
 }
 
 /** Challenges with at least one clear. */

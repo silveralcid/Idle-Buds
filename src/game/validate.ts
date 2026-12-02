@@ -57,6 +57,7 @@ function captureFilter(value: unknown): boolean {
   if (value.itemId !== 'skip' && !definedId(CAPTURE_ITEMS, value.itemId)) return false
   switch (value.condition) {
     case 'new':
+    case 'undiscovered':
     case 'any': return value.value === undefined
     case 'rarity': return RARITIES.some((rarity) => rarity === value.value)
     case 'affinity': return AFFINITIES.some((affinity) => affinity === value.value)
