@@ -1,7 +1,7 @@
 import { Pool } from 'pg'
 import { afterAll, beforeEach, describe, expect, it } from 'vitest'
 import { createPlayer } from '../../src/game/index.ts'
-import { MESSAGE_LENGTH, renderWorldCheck, worldCheck } from '../../tools/world-check-core.ts'
+import { MESSAGE_LENGTH, playPreflight, renderWorldCheck, worldCheck } from '../../tools/world-check-core.ts'
 
 const testUrl = process.env.DATABASE_URL
 if (!testUrl || process.env.IDLE_BUDS_TEST_DATABASE !== '1') throw new Error('Run integration tests with npm run test:integration.')
@@ -61,5 +61,13 @@ describe('worldCheck', () => {
 
   it('reports an empty world', async () => {
     expect(renderWorldCheck(await worldCheck(pool, { now }))).toContain('Saves: 0 (none)')
+  })
+
+  it('feeds the play preflight: a corrupt save refuses, a clean world starts', async () => {
+    expect(playPreflight(await worldCheck(pool, { now })).lines).toEqual(['World check: 0 of 0 saves load.'])
+    await save(1, { version: 4, coins: 5, lastAt: 1 })
+    const verdict = playPreflight(await worldCheck(pool, { now }))
+    expect(verdict.start).toBe(false)
+    expect(verdict.lines.join(' ')).toContain('FAILED: 1')
   })
 })
