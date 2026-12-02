@@ -13,6 +13,7 @@ import { GetLinks, UsedIn } from './item-links.tsx'
 import { ItemMark } from './production-elements.tsx'
 import { productionOptions, sameOrder } from './production-model.ts'
 import { ProductionPlans } from './production-plans.tsx'
+import { MaterialPlanner } from './material-plan.tsx'
 import type { ProductionOption } from './production-model.ts'
 import type { GamePanelProps } from './shared.tsx'
 import './production.css'
@@ -92,6 +93,7 @@ export function OrderControls({ state, disabled, run, order, startLabel, locked,
     {workers && workers.length > 0 && <label>Worker<select value={workerId} onChange={(event) => setWorker(event.target.value)}><option value={TENDER_ID}>Tender</option>{workers.map((bud) => <option key={bud.id} value={bud.id}>{budOptionLabel(state, bud)}</option>)}</select></label>}
     {order.kind === 'craft' && <CraftQuantity {...{ continuous, setContinuous, count, setCount }} />}
     {maker && <label className="check"><input type="checkbox" checked={markMaker} onChange={(event) => setMarkMaker(event.target.checked)} /> Maker signature</label>}
+    {namedAction.kind !== 'battle' && <MaterialPlanner state={state} order={namedAction} />}
     <button className="primary" aria-label={startLabel} disabled={disabled || Boolean(locked) || (active && order.kind !== 'craft')} onClick={() => void run({ type: 'startActivity', order: namedAction, workerId })}>{active && order.kind !== 'craft' ? 'Active' : startLabel}</button>
     {!locked && <QueueButton {...{ state, disabled, run, workerId }} order={namedAction} />}
     {order.kind === 'craft' && activityAssigned(current) && <small>Make now replaces the current order and its queue.</small>}
@@ -133,7 +135,7 @@ export function ProductionPanel({ skill, focus, ...props }: GamePanelProps & { s
         <div className="spread"><h2>{gather ? 'Resources' : 'Recipes'}</h2><small>{options.filter((option) => !option.requirement).length}/{options.length}</small></div>
         <div className="resource-options">{options.map((option) => {
           const running = tender?.nextAt !== null && sameOrder(tender?.order, option.order)
-          return <button key={option.key} className="resource-option" data-selected={selected?.key === option.key} data-active={running} aria-label={`${option.order.kind === 'gather' ? 'Gather' : 'Select'} ${option.label}`} aria-pressed={running} disabled={disabled || Boolean(option.requirement)} onClick={() => {
+          return <button key={option.key} className="resource-option" data-selected={selected?.key === option.key} data-active={running} aria-label={`${option.order.kind === 'gather' ? 'Gather' : 'Select'} ${option.label}`} aria-pressed={running} disabled={disabled || (option.order.kind === 'gather' && Boolean(option.requirement))} onClick={() => {
             setSelection(option.key)
             if (option.order.kind === 'gather' && !running) void run({ type: 'startActivity', workerId: TENDER_ID, order: option.order })
           }}>

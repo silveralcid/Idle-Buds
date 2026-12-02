@@ -10,6 +10,12 @@
 
 The [Current Release Specification](../project/CURRENT-RELEASE.md) records the current local/private gameplay envelope. The [autonomous roadmap](../project/AUTONOMOUS-ROADMAP.md) and linked GitHub issues own execution order and acceptance. Implementation authorization and measured acceptance remain separate: merged code does not establish that every engineering gate has passed.
 
+## Owner-selected connected gameplay expansion (December 2, 2026)
+
+Following F20–F27 at `a38febe97f8c1374bb5311c998e8f04bac108a05`, Silver explicitly selected F28–F31: finite material planning, actual-order worker comparison, pinned existing goals/milestones and owned equipment comparison. The instruction authorizes implementation, real local verification, issues, isolated branches, commits, PRs and integration into `main` entirely through available Chat Mode tools, with one integration writer and no routine approval interruptions.
+
+After those packets, the owner selected bounded multi-worker production setups, compatible breeding partner planning, equipment wishlists, production recovery guidance, progression exploration, reliable mastery milestones, catalog search, current-market watchlists and durable clan recognition when existing foundations and executable acceptance suffice. [Current scope](../project/CURRENT-RELEASE.md#connected-gameplay-expansion) owns the limits; [the active plan](../plans/active/gameplay-expansion-2026-12-02.md) owns lane coordination. Wave D mechanics with consequential new semantics need implementation-ready issues and explicit remaining decisions, not speculative adoption. Existing content, balance, save integrity, C05 deferral, disabled Actions and release restrictions remain unchanged.
+
 ## Owner-directed foundations wave (December 1, 2026)
 
 After the balance-focused queue, Silver asked what can be done before playtesting and directed the work toward "expanding system foundations instead of balancing", with "go wide". This adds foundations work to the November 30 authorization, tracked in master issue #6. Later "continue" instructions extended it in further waves under the same limits:

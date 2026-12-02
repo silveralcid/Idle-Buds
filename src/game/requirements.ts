@@ -1,4 +1,5 @@
-import { DISCOVERIES, GEAR_DEFINITIONS, itemLabel, NODES, PRODUCTION_SKILLS, RECIPES, UPGRADES, ZONES } from '../data/catalog.ts'
+import { CATALOG, GEAR_DEFINITIONS, itemLabel, NODES, PRODUCTION_SKILLS, RECIPES, UPGRADES, ZONES } from '../data/catalog.ts'
+import type { ContentCatalog } from '../data/catalog.ts'
 import { note } from './journal.ts'
 import { LEARN_MIN_LEVEL, MAX_QUEUE, requireRule, TENDER_ID } from './limits.ts'
 import { budLevelForXp, inventoryCapacity, inventorySlotsUsed, itemCount, levelForXp, upgradeRequirement } from './progression.ts'
@@ -52,18 +53,18 @@ export function upgradeRequirements(state: PlayerView, id: Upgrade): Requirement
 }
 
 /** Tender eligibility for gathering or crafting, in command order: skill level first, then zone or discovery. */
-export function workRequirements(state: PlayerView, order: Extract<ActivityOrder, { kind: 'gather' | 'craft' }>): Requirement[] {
+export function workRequirements(state: PlayerView, order: Extract<ActivityOrder, { kind: 'gather' | 'craft' }>, catalog: ContentCatalog = CATALOG): Requirement[] {
   if (order.kind === 'gather') {
-    const node = NODES[order.nodeId]
+    const node = catalog.nodes[order.nodeId]
     return [skillLevel(state, node.skill, node.level), {
-      kind: 'zone', met: state.unlockedZones.includes(node.zoneId), label: `${ZONES[node.zoneId].name} access`,
+      kind: 'zone', met: state.unlockedZones.includes(node.zoneId), label: `${catalog.zones[node.zoneId].name} access`,
       message: 'Meet this area’s combat or production requirement first.', zoneId: node.zoneId,
     }]
   }
-  const recipe = RECIPES[order.recipeId]
+  const recipe = catalog.recipes[order.recipeId]
   const discovery = recipe.discovery
   return [skillLevel(state, recipe.skill, recipe.level), ...discovery ? [{
-    kind: 'discovery' as const, met: state.discoveries.includes(discovery), label: DISCOVERIES[discovery]?.label ?? 'Discover this recipe',
+    kind: 'discovery' as const, met: state.discoveries.includes(discovery), label: catalog.discoveries[discovery]?.label ?? 'Discover this recipe',
     message: 'Discover this recipe before crafting it.', discovery,
   }] : []]
 }
