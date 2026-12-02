@@ -3,11 +3,11 @@ import { SPECIES } from '../../src/data/catalog.ts'
 import { activityDuration, advance, applyCommand, budCombatStats, breedingPreview, createPlayer, publicState, SAVE_VERSION } from '../../src/game/index.ts'
 import { addBud, addEgg, ENHANCED_PARENT_IV_WEIGHT, hatchEgg, INCUBATION_MS, IV_KEYS, PARENT_IV_WEIGHT, PARENT_TRAIT_WEIGHT, rollGenetics } from '../../src/game/breeding.ts'
 import { recordSpecies } from '../../src/game/collection.ts'
-import { compareBuds, defaultCompareSkill } from '../../src/game/compare.ts'
+import { compareBuds, defaultCompareSkill, filterOwnedBuds } from '../../src/game/compare.ts'
 import { completeEncounter } from '../../src/game/encounters.ts'
 import { migrateState } from '../../src/game/migrate.ts'
 import { workRequirements } from '../../src/game/requirements.ts'
-import type { Bud, EggGenetics, GameCommand, GameState } from '../../src/game/types.ts'
+import type { Activity, Bud, EggGenetics, GameCommand, GameState } from '../../src/game/types.ts'
 
 const apply = (state: GameState, command: GameCommand, at = state.lastAt) => applyCommand(state, command, at).state
 const genes = (value: number, trait: EggGenetics['trait'] = 'Keen', sex: EggGenetics['sex'] = 'Female'): EggGenetics =>
@@ -181,3 +181,69 @@ function PRODUCTION_FIRST_SHARED(a: Bud, b: Bud) {
   const order = ['Mining', 'Woodcutting', 'Fishing', 'Farming', 'Cooking', 'Crafting', 'Synthesis'] as const
   return order.find((skill) => SPECIES[a.speciesId].aptitudes.includes(skill) && SPECIES[b.speciesId].aptitudes.includes(skill)) ?? 'Mining'
 }
+
+describe('owned roster filters', () => {
+  function roster() {
+    const state = createPlayer('Tester', 0, 'roster')
+    state.buds = [
+      ['free', 'pebbleback', true], ['paused', 'coilbit', true], ['blocked', 'spriglet', false],
+      ['running', 'tinwhisker', false], ['complete', 'breakwater', false], ['formation', 'whispermoth', true],
+      ['parent-a', 'pebbleback', true], ['parent-b', 'spriglet', false],
+    ].map(([id, speciesId, protectedBud]) => ({ id: id as string, speciesId: speciesId as string, protected: protectedBud as boolean, ...genes(4), xp: 0, bond: 0 }))
+    const work = (workerId: string, status: Activity['status'], nodeId: string, remainingCount: number | null): Activity =>
+      ({ workerId, status, order: { kind: 'gather', nodeId }, durationMs: 5_000, nextAt: status === 'running' ? 5_000 : null, remainingMs: 5_000, remainingCount, queue: [] })
+    state.activities = {
+      paused: work('paused', 'paused', 'earth-scrap', null),
+      blocked: work('blocked', 'blocked', 'earth-fiber', 2),
+      running: work('running', 'running', 'earth-minnow', 1),
+      complete: work('complete', 'complete', 'earth-scrap', 0),
+    }
+    state.formation = ['formation']
+    state.breeding = { primaryId: 'parent-a', secondaryId: 'parent-b', speciesId: 'pebbleback', readyAt: 90_000, enhanced: false }
+    return state
+  }
+  const ids = (buds: Bud[]) => buds.map((bud) => bud.id)
+
+  it('combines affinity and actual species aptitudes without changing roster order or state', () => {
+    const state = roster(), before = structuredClone(state)
+    expect(ids(filterOwnedBuds(state, { affinity: 'Core', aptitude: 'Mining' }))).toEqual(['free', 'running', 'complete', 'parent-a'])
+    expect(ids(filterOwnedBuds(state, { affinity: 'Core', aptitude: 'Cooking' }))).toEqual(['running'])
+    expect(filterOwnedBuds(state, { affinity: 'Bloom', aptitude: 'Mining' })).toEqual([])
+    expect(ids(filterOwnedBuds(state, { affinity: 'Core', aptitude: 'Mining', status: 'available' }))).toEqual(['free', 'complete'])
+    filterOwnedBuds(state, {}).reverse()
+    expect(state).toEqual(before)
+  })
+
+  it('keeps protection independent from availability and all commitment statuses', () => {
+    const state = roster()
+    expect(ids(filterOwnedBuds(state, { status: 'available' }))).toEqual(['free', 'complete'])
+    expect(ids(filterOwnedBuds(state, { status: 'working' }))).toEqual(['paused', 'blocked', 'running'])
+    expect(ids(filterOwnedBuds(state, { status: 'formation' }))).toEqual(['formation'])
+    expect(ids(filterOwnedBuds(state, { status: 'breeding' }))).toEqual(['parent-a', 'parent-b'])
+    expect(ids(filterOwnedBuds(state, { status: 'protected' }))).toEqual(['free', 'paused', 'formation', 'parent-a'])
+  })
+
+  it('counts queued work as a commitment after a finite order ends, until stopped', () => {
+    const state = roster()
+    state.activities.complete.status = 'paused'
+    state.activities.complete.queue = [{ kind: 'gather', nodeId: 'earth-scrap', count: 1 }]
+    expect(ids(filterOwnedBuds(state, { status: 'working' }))).toEqual(['paused', 'blocked', 'running', 'complete'])
+    expect(ids(filterOwnedBuds(state, { status: 'available' }))).toEqual(['free'])
+    const stopped = apply(state, { type: 'stopActivity', workerId: 'complete' })
+    expect(ids(filterOwnedBuds(stopped, { status: 'available' }))).toEqual(['free', 'complete'])
+    expect(state.activities.complete.queue).toHaveLength(1)
+  })
+
+  it('returns only currently owned Buds and reflects protection changes without changing discovery', () => {
+    let state = roster()
+    recordSpecies(state, 'pebbleback', 'caught', 0)
+    const discovered = structuredClone(state.speciesLog)
+    state = apply(state, { type: 'protectBud', budId: 'free', protected: false })
+    expect(ids(filterOwnedBuds(state, { status: 'protected' }))).toEqual(['paused', 'formation', 'parent-a'])
+    state = apply(state, { type: 'releaseBud', budId: 'free', confirm: true })
+    expect(ids(filterOwnedBuds(state, { status: 'available' }))).toEqual(['complete'])
+    expect(state.speciesLog).toEqual(discovered)
+    state.buds = []
+    expect(filterOwnedBuds(state, { aptitude: 'Mining', status: 'protected' })).toEqual([])
+  })
+})
