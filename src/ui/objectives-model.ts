@@ -1,7 +1,8 @@
 import { CHALLENGES, SPECIES, ZONES } from '../data/index.ts'
 import { challengeRequirements } from '../game/challenges.ts'
+import { levelForXp } from '../game/progression.ts'
 import { zoneRequirements } from '../game/requirements.ts'
-import type { PlayerView, ZoneId } from '../game/types.ts'
+import type { PlayerView, Skill, ZoneId } from '../game/types.ts'
 import { discoveredSpecies } from './statistics-model.ts'
 
 export interface ObjectiveTarget { id: string; label: string; href: string }
@@ -15,6 +16,8 @@ export interface Milestone {
   missing: ObjectiveTarget[]
   requirements: string[]
   action: { href: string; label: string }
+  /** Present only for the bounded mastery section in Statistics. */
+  masteryGroup?: 'progression' | 'production' | 'combat'
 }
 
 // V1 completion conditions stay fixed when new content is authored. Names, preparation and other
@@ -25,6 +28,40 @@ const COLLECTION_V1 = [
   ['hollowtide', ['mirrorgill', 'breakwater', 'voltrail', 'kelpkeeper', 'chantfin', 'roothalo']],
 ] as const satisfies readonly (readonly [ZoneId, readonly string[]])[]
 const CHALLENGE_V1 = ['bramble-warden', 'prism-swarm', 'tide-leviathan'] as const
+// These are fixed earned-level targets, not moving catalog caps. Future skills or changed mastery
+// rules require new objective versions; they cannot silently change the conditions of these IDs.
+const PRODUCTION_V1 = ['Mining', 'Woodcutting', 'Fishing', 'Farming', 'Crafting', 'Cooking', 'Synthesis'] as const satisfies readonly Skill[]
+const COMBAT_V1 = ['Melee', 'Ranged', 'Resonance', 'Vitality'] as const satisfies readonly Skill[]
+
+function skillMilestone(state: PlayerView, id: string, title: string, detail: string, skills: readonly Skill[], level: number, masteryGroup: Milestone['masteryGroup']): Milestone {
+  const current = skills.map(skill => ({ skill, level: levelForXp(state.xp[skill]) }))
+  const missing = current.filter(entry => entry.level < level).map(entry => ({
+    id: entry.skill, label: `${entry.skill} Lv ${entry.level} / ${level}`,
+    href: (PRODUCTION_V1 as readonly Skill[]).includes(entry.skill) ? `#${entry.skill.toLowerCase()}` : '#combat',
+  }))
+  return {
+    id, title, detail, masteryGroup,
+    done: skills.length === 1 ? Math.min(current[0].level, level) : skills.length - missing.length,
+    total: skills.length === 1 ? level : skills.length, complete: missing.length === 0,
+    missing, requirements: [],
+    action: { href: missing[0]?.href ?? '#statistics', label: missing.length ? skills.length === 1 ? `Train ${skills[0]}` : 'Train next skill' : 'View skills' },
+  }
+}
+
+function masteryMilestones(state: PlayerView): Milestone[] {
+  return [
+    skillMilestone(state, 'mastery:production:25:v1', 'Production skills · level 25',
+      'Reach level 25 in all seven production skills. Progress counts the skills that have reached this target.', PRODUCTION_V1, 25, 'progression'),
+    skillMilestone(state, 'mastery:combat:22:v1', 'Combat skills · level 22',
+      'Reach level 22 in Melee, Ranged, Resonance and Vitality. Progress counts the skills that have reached this target.', COMBAT_V1, 22, 'progression'),
+    skillMilestone(state, 'mastery:crafting:41:v1', 'Crafting mastery · level 41',
+      'Reach Crafting level 41 through earned Tender skill experience. View Crafting for current gear-roll odds.', ['Crafting'], 41, 'progression'),
+    ...PRODUCTION_V1.map(skill => skillMilestone(state, `mastery:skill:${skill}:99:v1`, `${skill} · level 99`,
+      `Reach ${skill} level 99 through earned Tender skill experience. Progress is your current level.`, [skill], 99, 'production')),
+    ...COMBAT_V1.map(skill => skillMilestone(state, `mastery:skill:${skill}:99:v1`, `${skill} · level 99`,
+      `Reach ${skill} level 99 through earned Tender skill experience. Progress is your current level.`, [skill], 99, 'combat')),
+  ]
+}
 
 /**
  * Optional milestones over durable facts already kept in saves. No journal scans, claims, rewards,
@@ -71,5 +108,5 @@ export function objectiveMilestones(state: PlayerView): Milestone[] {
     missing: challenges.filter(challenge => !cleared.has(challenge.id)).map(challenge => ({ id: challenge.id, label: challenge.name, href: '#combat' })),
     requirements: [], action: { href: '#combat', label: 'View challenge ladder' },
   })
-  return milestones
+  return [...milestones, ...masteryMilestones(state)]
 }

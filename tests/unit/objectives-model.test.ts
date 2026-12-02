@@ -13,7 +13,7 @@ const clear = { attempts: 3, clears: 1, firstClearAt: 0, lastAt: 900, last: { wo
 describe('durable collection and challenge milestones', () => {
   it('gives a fresh player the bounded versioned objectives and exact missing targets', () => {
     const state = fresh()
-    const milestones = objectiveMilestones(state)
+    const milestones = objectiveMilestones(state).filter(entry => !entry.masteryGroup)
     expect(milestones.map(entry => entry.id)).toEqual([
       'collection:first:v1', 'collection:zone:earth:v1', 'collection:zone:glassreach:v1', 'collection:zone:hollowtide:v1',
       'challenge:first-clear:bramble-warden:v1', 'challenge:first-clear:prism-swarm:v1', 'challenge:first-clear:tide-leviathan:v1', 'challenge:all:v1',
