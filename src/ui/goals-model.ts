@@ -1,6 +1,9 @@
-import { NODES, PRODUCTION_SKILLS, RECIPES, UPGRADES, ZONES } from '../data/index.ts'
+import { CHALLENGES, GEAR_DEFINITIONS, ITEM_DEFINITIONS, NODES, PRODUCTION_SKILLS, RECIPES, UPGRADES, ZONES } from '../data/index.ts'
 import { isRedundantNode, itemSources, itemUses } from '../data/item-index.ts'
 import { activityAssigned, breedingPreview } from '../game/breeding.ts'
+import { challengeRequirements } from '../game/challenges.ts'
+import { canReceiveGear, canReceiveItems } from '../game/progression.ts'
+import type { WorldView } from '../../server/world-types.ts'
 import { TENDER_ID } from '../game/limits.ts'
 import { itemCount, levelForXp } from '../game/progression.ts'
 import { sourceShortfall, techniqueRequirements, unmet, upgradeRequirements, workRequirements, zoneRequirements } from '../game/requirements.ts'
@@ -9,7 +12,7 @@ import type { PlayerView, ProductionSkill, Upgrade, ZoneId } from '../game/types
 import { itemName } from './view-model.ts'
 
 export interface Link { href: string; label: string }
-export interface SourceView { label: string; href: string; available: boolean; requirement?: string }
+export interface SourceView { label: string; href: string; available: boolean; requirement?: string; detail?: string }
 export interface UseView { label: string; href: string; detail: string }
 export interface GuideStep { title: string; detail: string; done: boolean; href: string; button: string }
 export interface GoalRequirement { label: string; met: boolean; link?: Link }
@@ -19,17 +22,42 @@ const route = (skill: string, id: string) => `#${skill.toLowerCase()}/${id}`
 const COMBAT: Link = { href: '#combat', label: 'Go to Combat' }
 
 /** Where an item comes from: obtainable sources first, then blocked ones, and the market always last. */
-export function sourceViews(state: PlayerView, itemId: string): SourceView[] {
+export function sourceViews(state: PlayerView, itemId: string, world?: Pick<WorldView, 'tradingUnlocked' | 'store' | 'listings'> | null): SourceView[] {
   const views = itemSources(itemId).map((source): SourceView => {
-    if (source.kind === 'gatherBonus') return { label: `Any gathering · ${Math.round(source.chance * 1_000) / 10}% bonus`, href: '#mining', available: true }
-    if (source.kind === 'patrolWin') return { label: 'Patrol wins', href: '#combat', available: true }
+    if (source.kind === 'gatherBonus') return { label: `Any gathering · ${Math.round(source.chance * 1_000) / 10}% bonus`, href: '#mining', available: true, detail: `Repeatable chance drop · ×${source.quantity}` }
+    if (source.kind === 'patrolWin') return { label: 'Patrol wins', href: '#combat', available: true, detail: `Repeatable victory reward · ×${source.quantityPerTier} per zone tier` }
+    if (source.kind === 'challenge') {
+      const first = source.reward === 'firstClear'
+      const cleared = state.challenges?.[source.challengeId]?.firstClearAt !== undefined
+      const missing = first && cleared ? 'First-clear reward already earned' : !first && !cleared ? 'Clear once before repeat rewards become available' : unmet(challengeRequirements(state, source.challengeId))?.label
+      return {
+        label: `${CHALLENGES[source.challengeId].name} · ${first ? 'First clear (one time)' : 'Repeat clears'}`,
+        href: '#combat', available: !missing,
+        detail: `×${source.quantity} · Victory required${first ? '' : ' · Attempt cooldown applies'}`,
+        ...missing && { requirement: missing },
+      }
+    }
     const node = source.kind === 'node'
     const id = node ? source.nodeId : source.recipeId
     const name = node ? NODES[id].name : RECIPES[id].name
     const missing = sourceShortfall(state, source)
-    return { label: `${source.skill} · ${name}`, href: route(source.skill, id), available: !missing, ...missing && { requirement: missing.label } }
+    return { label: `${source.skill} · ${name}`, href: route(source.skill, id), available: !missing, detail: node ? 'Repeatable gathering' : 'Repeatable production · Inputs required', ...missing && { requirement: missing.label } }
   })
-  return [...views.sort((left, right) => Number(right.available) - Number(left.available)), { label: 'Market', href: '#market', available: true }]
+  if (!Object.hasOwn(ITEM_DEFINITIONS, itemId) && !Object.hasOwn(GEAR_DEFINITIONS, itemId)) return views
+  const room = Object.hasOwn(ITEM_DEFINITIONS, itemId) ? canReceiveItems(state, { [itemId]: 1 }) : canReceiveGear(state)
+  const store = world?.store.find((line) => line.itemId === itemId)
+  if (store) {
+    const missing = store.quantity < 1 ? 'Out of stock' : state.coins < store.buyPrice ? `Need ${store.buyPrice} coins` : !room ? 'Free an inventory slot' : undefined
+    views.push({ label: 'General store', href: '#market', available: !missing, detail: `Purchase · ${store.quantity} in stock · ${store.buyPrice} coins each`, ...missing && { requirement: missing } })
+  }
+  const listings = world?.listings.filter((listing) => listing.side === 'sell' && listing.owner !== state.name && listing.remaining > 0
+    && (listing.asset.kind === 'item' ? listing.asset.itemId === itemId : listing.asset.kind === 'gear' && listing.gear?.definitionId === itemId)) ?? []
+  const cheapest = Math.min(...listings.map((listing) => listing.unitPrice))
+  const missing = !world ? 'Listings, stock and prices depend on other players' : !world.tradingUnlocked ? 'Gather five items or finish a recipe to unlock trading'
+    : !listings.length ? 'No matching player listings' : state.coins < cheapest ? `Need ${cheapest} coins` : !room ? 'Free an inventory slot' : undefined
+  return [...views.sort((left, right) => Number(right.available) - Number(left.available)), {
+    label: 'Market', href: '#market', available: !missing, detail: 'Purchase · Player-dependent supply', ...missing && { requirement: missing },
+  }]
 }
 
 export function useViews(_state: PlayerView, itemId: string): UseView[] {
@@ -40,6 +68,8 @@ export function useViews(_state: PlayerView, itemId: string): UseView[] {
       case 'capture': return { label: 'Capture device', href: '#combat', detail: use.bonus ? `+${use.bonus}% capture chance` : 'Basic capture' }
       case 'food': return { label: 'Meal', href: `#inventory/${itemId}`, detail: `${use.durationMs / 60_000} min gathering bonus` }
       case 'breeding': return { label: 'Enhanced breeding', href: '#nursery', detail: 'Optional' }
+      case 'clan': return { label: use.name, href: '#community', detail: `Optional clan contribution · ${use.target} total when this goal is active` }
+      case 'equip': return { label: `Equip ${use.slot}`, href: '#formation', detail: `Reusable equipment · ${use.skill} Lv ${use.level}` }
     }
   })
 }

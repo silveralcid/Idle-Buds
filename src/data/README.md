@@ -30,3 +30,9 @@ Run `npm run lab:content` after editing definitions. The existing validator chec
 Material reachability includes gathering, bonus drops, patrol wins, recipe inputs/outputs and challenge rewards. A first-clear grant can make a material reachable without providing repeatable supply. Zone prerequisite cycles and species absent from reachable encounters fail validation. These are static authoring checks, not proof of combat wins, sufficient quantities, progression pacing or human enjoyment. Duplicate declared IDs and registry-array entries are rejected; object keys overwritten before the validator runs cannot be recovered, so TypeScript's source-level duplicate-property checks still matter.
 
 The alternate fixture deliberately omits the game-specific challenge and clan content. It exercises the shared production loop; it is not qualification of those omitted feature families in another game.
+
+## Item relationships
+
+`item-index.ts` derives gathering, recipe inputs/outputs, challenge first-clear/repeat rewards, clan contributions, equipment requirements, upgrades, capture devices and food uses from their owning definitions. Enhanced breeding retains its existing explicit `brood-tonic` rule. New challenge or clan definitions participate without a second relationship list.
+
+The existing item detail view labels one-time rewards, repeatable production, victory/chance conditions and optional clan/breeding consumption. First-clear availability uses the permanent record, including timestamp zero. Purchases use the current world snapshot: General store stock is distinct from player offers, own listings are excluded, and affordability/storage/trading requirements remain visible. Without world data, market supply is unknown. These views explain options and link to existing gameplay pages; the authoritative commands still decide whether an action succeeds when submitted.

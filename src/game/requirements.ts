@@ -84,8 +84,8 @@ export function queueRequirements(state: PlayerView, workerId: string, order: Ac
   ]
 }
 
-/** The first unmet requirement of an item source, or undefined when it is usable now. Non-recipe grants are always usable. */
-export function sourceShortfall(state: PlayerView, source: ItemSource): Requirement | undefined {
+/** The first unmet production-source requirement. Gathering bonuses and patrol drops need no separate unlock. */
+export function sourceShortfall(state: PlayerView, source: Extract<ItemSource, { kind: 'node' | 'recipe' | 'gatherBonus' | 'patrolWin' }>): Requirement | undefined {
   if (source.kind === 'gatherBonus' || source.kind === 'patrolWin') return undefined
   return unmet(workRequirements(state, source.kind === 'node' ? { kind: 'gather', nodeId: source.nodeId } : { kind: 'craft', recipeId: source.recipeId }))
 }

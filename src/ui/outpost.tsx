@@ -160,7 +160,7 @@ export function InventoryPanel(props: GamePanelProps & { focus: string | null; w
               <a href="#market">Trade in market</a>
             </>}
             {props.world && <MarketStanding state={state} world={props.world} itemId={selected.itemId} gear={Boolean(selected.gear)} />}
-            <div className="stack tight"><h3>Sources</h3><SourceList state={state} itemId={selected.itemId} /></div>
+            <div className="stack tight"><h3>Sources</h3><SourceList state={state} itemId={selected.itemId} world={props.world} /></div>
             <div className="stack tight"><h3>Used in</h3><UsedIn state={state} itemId={selected.itemId} /></div>
           </> : <div className="empty-inspector"><span aria-hidden="true">▣</span><p>Select an item to inspect it.</p></div>}
         </section>
