@@ -87,7 +87,7 @@ try {
   assert.equal(check.total, 3)
   assert.equal(check.loaded, 3)
   assert.deepEqual(check.failures, [])
-  console.log('PASS: backup refused while running; corruption detected; restore (with pre-restore copy kept) returned identical rows for three accounts, full player states and migration history; world check loaded 3 of 3 restored saves with 0 failures.')
+  console.log('PASS: backup and restore refused while running; corruption detected; restore retained a pre-restore copy and returned identical usernames and complete player states for three accounts; the post-restore migration command succeeded and migration records were present; world check loaded 3 of 3 restored saves with 0 failures.')
 } finally {
   // Cleanup must always stop the cluster, even after a failure; each step is attempted regardless of the others.
   mark('cleanup')

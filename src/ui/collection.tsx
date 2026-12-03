@@ -51,6 +51,7 @@ export function CollectionPanel(props: GamePanelProps) {
   const discovered = Object.keys(SPECIES).filter((id) => hasDiscoveredSpecies(state, id)).length
   const [selected, setSelected] = useState<string[]>([])
   const [comparing, setComparing] = useState(false)
+  const [condensation, setCondensation] = useState<CondensationSelection | null>(null)
   const selection = selected.filter((id) => state.buds.some((bud) => bud.id === id))
   const toggle = (id: string) => setSelected(selection.includes(id) ? selection.filter((entry) => entry !== id) : [...selection, id].slice(-2))
   return <div className="stack">
@@ -84,7 +85,7 @@ export function CollectionPanel(props: GamePanelProps) {
       <small>Available means free from work, formation and breeding. Working includes paused or blocked assignments. Protection is independent of availability.</small>
       {state.buds.length === 0 ? <Empty>Craft a Capture Kit and win an Earth patrol to earn your first Bud. <a href="#combat">Go to Combat</a></Empty> : collection.length === 0 && <Empty>No owned Buds match these filters. Clear filters to see your roster.</Empty>}
       {selection.length > 0 && <output className="surface spread"><span>Compare: {selection.map((id) => budName(state, id)).join(' vs ')}{selection.length < 2 && ' · choose one more Bud'}</span><span className="row"><button className="primary" disabled={selection.length < 2} onClick={() => setComparing(true)}>Compare Buds</button><button onClick={() => setSelected([])}>Clear</button></span></output>}
-      <div className="grid">{collection.map((bud) => <BudCard key={bud.id} bud={bud} compared={selection.includes(bud.id)} toggleCompare={() => toggle(bud.id)} {...props} />)}</div>
+      <div className="grid">{collection.map((bud) => <BudCard key={bud.id} bud={bud} compared={selection.includes(bud.id)} toggleCompare={() => toggle(bud.id)} openCondensation={setCondensation} {...props} />)}</div>
       {comparing && selection.length === 2 && <ComparePanel state={state} aId={selection[0]} bId={selection[1]} close={() => setComparing(false)} />}
     </> : <>
       <small>Never discovered means no recorded discovery. Species removed before discovery tracking began have unknown history; selling or releasing a recorded species keeps its discovery.</small>
@@ -100,6 +101,7 @@ export function CollectionPanel(props: GamePanelProps) {
         ? <a href="#combat" key={zoneId}>Find in {ZONES[zoneId].name}</a>
         : <span className="muted" key={zoneId}>{ZONES[zoneId].name} · locked</span>)}</div>
     </article>)}</div></>}
+    {condensation && <CondensationConfirmation {...props} selection={condensation} close={() => setCondensation(null)} />}
   </div>
 }
 
@@ -143,7 +145,39 @@ function ComparePanel({ state, aId, bId, close }: { state: GamePanelProps['state
   </div></Modal>
 }
 
-function BudCard({ bud, compared, toggleCompare, ...props }: GamePanelProps & { bud: Bud; compared: boolean; toggleCompare: () => void }) {
+type CondensationSelection = { recipientId: string; recipientName: string; donorId: string; donorName: string }
+
+function CondensationConfirmation({ state, disabled, run, selection, close }: Pick<GamePanelProps, 'state' | 'disabled' | 'run'> & {
+  selection: CondensationSelection; close: () => void
+}) {
+  const recipient = state.buds.find(bud => bud.id === selection.recipientId)
+  const donor = state.buds.find(bud => bud.id === selection.donorId)
+  const problem = !recipient ? 'The selected recipient is no longer owned.'
+    : !donor ? 'The selected donor is no longer owned.'
+    : recipient.id === donor.id || recipient.speciesId !== donor.speciesId ? 'Choose two different Buds of the same species.'
+    : donor.protected ? 'The selected donor is now protected.'
+    : isBudCommitted(state, recipient.id) || isBudCommitted(state, donor.id) ? 'A selected Bud is now assigned to work, formation or breeding.'
+    : recipient.bond >= 3 ? 'The selected recipient has reached its bond limit.' : null
+  const [refusal, setRefusal] = useState<string | null>(null)
+  const [attempted, setAttempted] = useState(false)
+  // Once observed, an unavailable selection must be reviewed again even if a later poll restores eligibility.
+  if (problem && refusal === null) setRefusal(problem)
+  const blocked = refusal ?? problem
+  return <Modal title="Condense duplicate Bud?" close={close}><div className="stack">
+    <p>The donor {selection.donorName} ({selection.donorId}) will permanently leave your collection to improve the bond of {selection.recipientName} ({selection.recipientId}).</p>
+    {blocked && <p className="shortfall" role="alert">{blocked} Close this confirmation and review your selection before trying again.</p>}
+    <div className="row"><button onClick={close}>{attempted ? 'Close confirmation' : 'Keep both Buds'}</button><button className="danger" disabled={disabled || Boolean(blocked) || attempted} onClick={async () => {
+      if (disabled || blocked || attempted) return
+      setAttempted(true)
+      if (await run({ type: 'condenseBud', budId: selection.recipientId, donorId: selection.donorId, confirm: true })) close()
+      else setRefusal('Condensation was not confirmed here. If the connection failed, close this dialog to use the existing Retry action.')
+    }}>Condense permanently</button></div>
+  </div></Modal>
+}
+
+function BudCard({ bud, compared, toggleCompare, openCondensation, ...props }: GamePanelProps & {
+  bud: Bud; compared: boolean; toggleCompare: () => void; openCondensation: (selection: CondensationSelection) => void
+}) {
   const { state, disabled, run } = props
   const species = SPECIES[bud.speciesId]
   const trainedLevel = budLevelForXp(bud.xp)
@@ -156,7 +190,6 @@ function BudCard({ bud, compared, toggleCompare, ...props }: GamePanelProps & { 
     : unmet(techniqueRequirements(state, bud))?.message ?? null
   const [releaseOpen, setReleaseOpen] = useState(false)
   const [donor, setDonor] = useState('')
-  const [condenseOpen, setCondenseOpen] = useState(false)
   const [technique, setTechnique] = useState(species.techniques[0])
   const donors = state.buds.filter((candidate) => candidate.id !== bud.id && candidate.speciesId === bud.speciesId && !candidate.protected && !isBudCommitted(state, candidate.id))
   const donorId = donors.some((candidate) => candidate.id === donor) ? donor : donors[0]?.id ?? ''
@@ -186,17 +219,13 @@ function BudCard({ bud, compared, toggleCompare, ...props }: GamePanelProps & { 
         </div>
         {!occupied && bud.bond < 3 && donors.length > 0 && <div className="form-grid">
           <label>Condensation donor<select value={donorId} onChange={(event) => setDonor(event.target.value)}>{donors.map((candidate) => <option key={candidate.id} value={candidate.id}>{budOptionLabel(state, candidate)}</option>)}</select></label>
-          <button disabled={disabled} onClick={() => setCondenseOpen(true)}>Condense duplicate</button>
+          <button disabled={disabled} onClick={() => openCondensation({ recipientId: bud.id, recipientName: species.name, donorId, donorName: species.name })}>Condense duplicate</button>
         </div>}
       </div>
     </details>
     {releaseOpen && <Modal title={`Release ${species.name}?`} close={() => setReleaseOpen(false)}><div className="stack">
       <p>{species.name} ({bud.id}) will permanently leave your collection.</p>
       <div className="row"><button onClick={() => setReleaseOpen(false)}>Keep Bud</button><button className="danger" disabled={disabled} onClick={async () => { await run({ type: 'releaseBud', budId: bud.id, confirm: true }); setReleaseOpen(false) }}>Release permanently</button></div>
-    </div></Modal>}
-    {condenseOpen && <Modal title="Condense duplicate Bud?" close={() => setCondenseOpen(false)}><div className="stack">
-      <p>The donor ({donorId}) will permanently leave your collection to improve the bond of {species.name} ({bud.id}).</p>
-      <div className="row"><button onClick={() => setCondenseOpen(false)}>Keep both Buds</button><button className="danger" disabled={disabled} onClick={async () => { await run({ type: 'condenseBud', budId: bud.id, donorId, confirm: true }); setCondenseOpen(false) }}>Condense permanently</button></div>
     </div></Modal>}
   </article>
 }
