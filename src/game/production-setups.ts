@@ -1,6 +1,6 @@
 import { getBud, orderSkill, queueActivity, startActivity } from './activities.ts'
-import { MAX_PRODUCTION_SETUPS, MAX_SETUP_WORKERS, PRODUCTION_PLAN_NAME_MAX, requireRule, RuleError, TENDER_ID } from './limits.ts'
-import { assertProductionIntentUnchanged, captureProductionPlan, validateAuthoredProductionPlan, validateProductionPlan } from './production-plans.ts'
+import { MAX_PRODUCTION_SETUPS, MAX_SETUP_WORKERS, PRODUCTION_INTENT_SNAPSHOT_MAX, PRODUCTION_PLAN_NAME_MAX, requireRule, RuleError, TENDER_ID } from './limits.ts'
+import { assertProductionIntentUnchanged, captureProductionPlan, productionIntentSnapshot, validateAuthoredProductionPlan, validateProductionPlan } from './production-plans.ts'
 import type { Activity, GameState, PlayerView, ProductionSetup } from './types.ts'
 
 const identifier = (value: unknown): value is string => typeof value === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(value)
@@ -181,6 +181,59 @@ export function productionSetupSaveReason(state: PlayerView, workerIds: string[]
     if (!(error instanceof RuleError)) throw error
     return error.message
   }
+}
+
+/** Bind every explicit mapping and configured prefix, never ordinary elapsed cycle progress. */
+export function productionSetupQueueSnapshot(state: PlayerView, slot: number, workerIds: readonly string[]): string {
+  return productionIntentSnapshot({ slot, workerIds, setup: state.productionSetups?.[slot] ?? null,
+    work: workerIds.map(workerId => {
+      const activity = state.activities[workerId]
+      return activity ? { order: activity.order, queue: activity.queue } : null
+    }) })
+}
+
+/** Source and mapping are already validated. Rehearse all additions before exposing any result. */
+function prepareQueuedSetup(state: PlayerView, setup: ProductionSetup, workerIds: readonly string[]): Record<string, Activity> {
+  const candidate = structuredClone(state)
+  for (const [index, workerId] of workerIds.entries()) {
+    try {
+      for (const order of structuredClone(setup.workers[index].orders)) queueActivity(candidate, workerId, order)
+    } catch (error) {
+      if (!(error instanceof RuleError)) throw error
+      throw new RuleError(`Worker ${index + 1}: ${error.message}`)
+    }
+  }
+  return Object.fromEntries(workerIds.map(workerId => [workerId, candidate.activities[workerId]]))
+}
+
+export function productionSetupQueuePreview(state: PlayerView, slot: number, workerIds: readonly string[]): {
+  setup?: ProductionSetup; activities?: Record<string, Activity>; expected?: string; error?: string
+} {
+  let setup: ProductionSetup | undefined
+  try {
+    setup = structuredClone(saved(state, slot))
+    mapping(state, workerIds, setup.workers.length)
+    return { setup, activities: prepareQueuedSetup(state, setup, workerIds), expected: productionSetupQueueSnapshot(state, slot, workerIds) }
+  } catch (error) {
+    if (!(error instanceof RuleError)) throw error
+    return { ...(setup && { setup }), error: error.message }
+  }
+}
+
+/** Reconciliation precedes this command; only selected queue arrays change after whole-setup admission. */
+export function queueProductionSetup(state: GameState, slot: number, workerIds: readonly string[], expected: string): string {
+  const setup = saved(state, slot)
+  mapping(state, workerIds, setup.workers.length)
+  requireRule(typeof expected === 'string' && expected.length >= 1 && expected.length <= PRODUCTION_INTENT_SNAPSHOT_MAX,
+    'Invalid saved setup queue confirmation.')
+  let snapshot: string
+  try { snapshot = productionIntentSnapshot(JSON.parse(expected)) }
+  catch { throw new RuleError('Invalid saved setup queue confirmation.') }
+  requireRule(snapshot === productionSetupQueueSnapshot(state, slot, workerIds),
+    'This saved setup or configured work changed. Refresh the queue preview and confirm again.')
+  const next = prepareQueuedSetup(state, setup, workerIds)
+  for (const workerId of workerIds) state.activities[workerId].queue = next[workerId].queue
+  return `Production setup ${setup.name} queued for ${workerIds.length} ${workerIds.length === 1 ? 'worker' : 'workers'}. Current work and existing queued orders are kept.`
 }
 
 /** No live assignments, inventory or pending output change until the entire configuration passes. */

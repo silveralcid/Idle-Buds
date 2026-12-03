@@ -1,8 +1,8 @@
 import { useState } from 'react'
-import { MAX_PRODUCTION_PLANS, MAX_PRODUCTION_SETUPS, MAX_SETUP_WORKERS, PRODUCTION_PLAN_NAME_MAX, TENDER_ID } from '../game/limits.ts'
+import { MAX_PRODUCTION_PLANS, MAX_PRODUCTION_SETUPS, MAX_QUEUE, MAX_SETUP_WORKERS, PRODUCTION_PLAN_NAME_MAX, TENDER_ID } from '../game/limits.ts'
 import { authorProductionPlanReason, productionIntentSnapshot, productionOrderCount, productionPlanSaveReason } from '../game/production-plans.ts'
-import { authorProductionSetupReason, draftProductionSetupPreview, inspectProductionSetup, productionSetupPreview, productionSetupSaveReason } from '../game/production-setups.ts'
-import type { ProductionOrder, ProductionPlan, ProductionSetup } from '../game/types.ts'
+import { authorProductionSetupReason, draftProductionSetupPreview, inspectProductionSetup, productionSetupPreview, productionSetupQueuePreview, productionSetupQueueSnapshot, productionSetupSaveReason } from '../game/production-setups.ts'
+import type { ActivityOrder, ProductionOrder, ProductionPlan, ProductionSetup } from '../game/types.ts'
 import { activityName, budName, budOptionLabel, number } from './view-model.ts'
 import { Modal, type GamePanelProps } from './shared.tsx'
 import { MaterialPlanner } from './material-plan.tsx'
@@ -17,10 +17,10 @@ interface SetupDialog {
   workerIds: string[]
 }
 
-function SetupOrders({ orders, state }: { orders: ProductionOrder[]; state?: GamePanelProps['state'] }) {
+function SetupOrders({ orders, state }: { orders: ActivityOrder[]; state?: GamePanelProps['state'] }) {
   return <ol className="stack tight">{orders.map((order, index) => {
-    const count = productionOrderCount(order)
-    return <li key={index}>{activityName(order)} · {count === null ? 'Continuously' : `${number(count)} ${count === 1 ? 'cycle' : 'cycles'}`}{order.kind === 'craft' && order.markMaker ? ' · Maker signature' : ''}{state && <MaterialPlanner state={state} order={order} />}</li>
+    const count = order.kind === 'battle' ? order.count ?? null : productionOrderCount(order)
+    return <li key={index}>{activityName(order)} · {count === null ? 'Continuously' : `${number(count)} ${count === 1 ? 'cycle' : 'cycles'}`}{order.kind === 'craft' && order.markMaker ? ' · Maker signature' : ''}{state && order.kind !== 'battle' && <MaterialPlanner state={state} order={order} />}</li>
   })}</ol>
 }
 
@@ -73,6 +73,7 @@ export function ProductionSetups({ state, disabled, run }: Pick<GamePanelProps, 
   const [workerIds, setWorkerIds] = useState<string[]>([])
   const [dialog, setDialog] = useState<SetupDialog | null>(null)
   const [authoring, setAuthoring] = useState<number | null>(null)
+  const [queueing, setQueueing] = useState<{ slot: number; name: string } | null>(null)
   const available = [{ id: TENDER_ID, label: 'Tender' }, ...state.buds.map(bud => ({ id: bud.id, label: budOptionLabel(state, bud) }))]
   const configured = available.filter(worker => Object.hasOwn(state.activities, worker.id) || workerIds.includes(worker.id))
   const missing = workerIds.filter(id => !available.some(worker => worker.id === id))
@@ -85,7 +86,7 @@ export function ProductionSetups({ state, disabled, run }: Pick<GamePanelProps, 
 
   return <section className="surface stack" aria-label="Production setups">
     <div className="spread"><h2>Production setups</h2><small>Reusable work for several workers</small></div>
-    <p className="muted">Prepare up to three named setups with 1–{MAX_SETUP_WORKERS} workers, or capture their current work. Edit orders, copy a saved plan into an entry and choose worker mappings without changing live production. Save and apply separately.</p>
+    <p className="muted">Prepare up to three named setups with 1–{MAX_SETUP_WORKERS} workers, or capture their current work. Edit orders, copy a saved plan into an entry and choose worker mappings without changing live production. Save first, then apply to replace work or queue finite entries after existing work.</p>
     <details><summary>Choose workers to save ({workerIds.length}/{MAX_SETUP_WORKERS})</summary>
       <div className="stack tight">
         {!configured.length && !missing.length && <p>Configure gathering or crafting before saving a setup.</p>}
@@ -122,6 +123,7 @@ export function ProductionSetups({ state, disabled, run }: Pick<GamePanelProps, 
           {exists && <>
             <button className="small" disabled={disabled || !setup} onClick={() => open('rename')}>Rename setup</button>
             <button className="small primary" disabled={disabled || !setup} onClick={() => open('apply')}>Apply setup</button>
+            <button className="small" disabled={disabled || !setup} onClick={() => setQueueing({ slot, name: setup?.name ?? `Setup ${slot + 1}` })}>Queue setup</button>
             <button className="small" disabled={disabled} onClick={() => open('clear')}>Delete setup</button>
           </>}
         </div>
@@ -171,7 +173,95 @@ export function ProductionSetups({ state, disabled, run }: Pick<GamePanelProps, 
       </form>
     </Modal>}
     {authoring !== null && <SetupAuthoringDialog {...{ state, disabled, run }} slot={authoring} close={() => setAuthoring(null)} />}
+    {queueing && <QueueSetupDialog {...{ state, disabled, run }} slot={queueing.slot} initialName={queueing.name} close={() => setQueueing(null)} />}
   </section>
+}
+
+function QueueSetupDialog({ state, disabled, run, slot, initialName, close }: Pick<GamePanelProps, 'state' | 'disabled' | 'run'> & {
+  slot: number; initialName: string; close: () => void
+}) {
+  const capture = (ids: string[]) => ({
+    ...productionSetupQueuePreview(state, slot, ids), workerIds: [...ids],
+    snapshot: productionSetupQueueSnapshot(state, slot, ids), current: ids.map(id => structuredClone(state.activities[id])),
+  })
+  const [review, setReview] = useState(() => capture(inspectProductionSetup(state, slot).setup?.workers.map(worker => worker.workerId) ?? []))
+  const [workerIds, setWorkerIds] = useState(() => [...review.workerIds])
+  const [mappingChanged, setMappingChanged] = useState(false)
+  const [failed, setFailed] = useState(false)
+  const available = [{ id: TENDER_ID, label: 'Tender' }, ...state.buds.map(bud => ({ id: bud.id, label: budOptionLabel(state, bud) }))]
+  const changed = review.snapshot !== productionSetupQueueSnapshot(state, slot, review.workerIds)
+  const error = review.error ?? productionSetupQueuePreview(state, slot, review.workerIds).error
+
+  function refresh() {
+    const source = inspectProductionSetup(state, slot).setup
+    // Keep explicit mappings with their source entries; a new entry needs a new choice.
+    const ids = source?.workers.map(worker => {
+      const previous = review.setup?.workers.findIndex(entry => entry.workerId === worker.workerId) ?? -1
+      return previous >= 0 ? workerIds[previous] ?? '' : ''
+    }) ?? []
+    setWorkerIds(ids)
+    setReview(capture(ids))
+    setMappingChanged(false)
+    setFailed(false)
+  }
+
+  return <Modal title={`Queue setup: ${review.setup?.name ?? initialName}`} close={close}>
+    <form className="stack" onSubmit={async event => {
+      event.preventDefault()
+      if (disabled || changed || mappingChanged || error || failed || !review.expected) return
+      if (await run({ type: 'queueProductionSetup', slot, workerIds: review.workerIds, expected: review.expected })) close()
+      else setFailed(true)
+    }}>
+      <p>Append every saved entry to its explicitly mapped worker’s queue together. Current cycle progress, remaining quantities and earned output are kept. Paused work stays paused; queueing never starts or resumes it.</p>
+      <p>Choose each worker, then refresh to review the complete setup before confirming. A mapping change keeps the previous reviewed orders visible until you refresh.</p>
+      {review.setup?.workers.map((entry, index) => {
+        const id = workerIds[index] ?? ''
+        const known = available.some(worker => worker.id === id)
+        const reviewedId = review.workerIds[index] ?? ''
+        const current = review.current[index]
+        const existing = current?.queue ?? []
+        return <article className="surface subtle stack tight" aria-label={`Queued setup entry ${index + 1}`} key={index}>
+          <h3>Entry {index + 1}</h3>
+          <label>Queue worker for entry {index + 1}<select value={id} disabled={disabled} onChange={event => {
+            setWorkerIds(workerIds.map((workerId, at) => at === index ? event.target.value : workerId))
+            setMappingChanged(true)
+          }}>
+            {!known && <option value={id} disabled>{id ? `Unavailable worker · ${id}` : 'Choose a worker'}</option>}
+            {available.map(worker => <option key={worker.id} value={worker.id}>{worker.label}</option>)}
+          </select></label>
+          <p>Reviewed worker: <strong>{reviewedId ? available.find(worker => worker.id === reviewedId)?.label ?? `Unavailable worker · ${reviewedId}` : 'No worker selected'}</strong></p>
+          <section className="stack tight" aria-label={`Current work kept for entry ${index + 1}`}>
+            <h4>Current work kept</h4>
+            {current ? <SetupOrders orders={[current.order]} state={state} /> : <p>No current work to queue after.</p>}
+            <small className="muted">Shows the configured order at review. Its elapsed progress and remaining count are preserved.</small>
+          </section>
+          <section className="stack tight" aria-label={`Existing queued orders for entry ${index + 1}`}>
+            <h4>Existing queued orders</h4>
+            {existing.length ? <SetupOrders orders={existing} state={state} /> : <p>No waiting orders.</p>}
+          </section>
+          <section className="stack tight" aria-label={`Saved orders to append for entry ${index + 1}`}>
+            <h4>Saved orders to append</h4>
+            <SetupOrders orders={entry.orders} state={state} />
+          </section>
+          <p>{number(existing.length)} existing + {number(entry.orders.length)} saved = {number(existing.length + entry.orders.length)} of {MAX_QUEUE} waiting slots.</p>
+        </article>
+      })}
+      {!review.setup && <p>The saved setup is unavailable. Restore or edit it before queueing.</p>}
+      <p>Every mapped queue must be valid before any is changed. Existing waiting orders stay first, followed by the saved orders shown. Other workers, saved plans and setups are kept.</p>
+      <p className="muted">Workers execute independently and share materials. Other consumption, protected stock or full storage can make later work wait under ordinary rules. No materials are reserved and this setup does not coordinate timing. Each material preview stands alone.</p>
+      {error && <p className="shortfall">Cannot queue setup: {error}</p>}
+      {(changed || mappingChanged || failed) && <p className="attention" role="alert">{changed
+        ? 'The saved setup or configured work changed. Refresh the setup queue preview before confirming.'
+        : mappingChanged ? 'Worker mappings changed. Refresh the setup queue preview before confirming.'
+          : 'Setup queueing was not confirmed. Refresh the setup queue preview before confirming again.'}
+        {failed && ' If the connection failed, close this dialog to use the existing command retry.'}</p>}
+      <div className="row">
+        <button className="primary" type="submit" disabled={disabled || changed || mappingChanged || Boolean(error) || failed || !review.expected}>Confirm setup queueing</button>
+        <button type="button" disabled={disabled} onClick={refresh}>Refresh setup queue preview</button>
+        <button type="button" onClick={close}>Cancel</button>
+      </div>
+    </form>
+  </Modal>
 }
 
 function SetupAuthoringDialog({ state, disabled, run, slot, close }: Pick<GamePanelProps, 'state' | 'disabled' | 'run'> & {
