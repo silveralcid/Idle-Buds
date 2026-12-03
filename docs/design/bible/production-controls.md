@@ -1,6 +1,6 @@
 # Production controls
 
-Canonical detail owner for the newly selected December 2, 2026 continuation, under [progression and production](06-progression-and-production.md). [Current Release](../../project/CURRENT-RELEASE.md#production-capabilities-continuation) retains scope authority. These decisions were selected after the earlier foundation program.
+Canonical detail owner for the production continuation and its bounded follow-ups, under [progression and production](06-progression-and-production.md). [Current Release](../../project/CURRENT-RELEASE.md#production-capabilities-continuation) retains scope authority. These decisions were selected after the earlier foundation program.
 
 ## Independent saved authoring (F41)
 
@@ -21,6 +21,14 @@ The source preview captures a bounded snapshot. If the selected saved plan chang
 From an existing fungible-output recipe, the player explicitly selects a worker and desired stock from 0 through 10,000. The batch is `ceil(max(0, desired - counted) / output per cycle)`, counting physical inventory plus already-awarded pending items from every lane exactly once. Marketplace escrow, other accounts, future output and rolled equipment are excluded. Preview shows exact cycles/output and selected work being replaced; server reconciliation recalculates before applying and requires refreshed confirmation if a positive batch or configured replacement changed. A satisfied target returns an informative no-op and preserves current work.
 
 Application uses the ordinary whole-plan private candidate, all normal eligibility/queue restrictions and the existing command receipt transaction. Inputs remain consumed at ordinary completion. The resulting finite cycles never adapt to later spending or acquisitions, restart automatically or guarantee final balance. Saved plans/setups capture the fixed orders. No target condition, save field or migration is introduced. Local configuration stays stable when a live queue advances recipes. [F39A evidence](../../evidence/tests/production-replenishment-f39a-2026-12-02.md) records exact-source acceptance; broader adaptive maintenance remains open in #135.
+
+## Save replenishment batches as plans (F43)
+
+`Save batch as plan` opens a separate review of the current positive replenishment calculation. It captures the recipe, counted stock, finite cycles and expected output at that moment, even if an older application confirmation is now stale. The player sees the exact fixed order, chooses one of the three plan slots, names it and explicitly saves. The captured review and local name remain stable while polling changes inventory or live work. Returning to replenishment clears the old application confirmation; reopening the save review captures a fresh calculation.
+
+Saving uses existing F41 structural validation and the selected slot's bounded conflict snapshot. A competing change blocks overwrite until the player explicitly reselects a slot or reopens the review. A known recipe may be prepared despite unmet current unlocks or an unsuitable selected worker, but an invalid calculation or an already-satisfied target cannot save a zero-cycle order. The stored plan contains only ordinary fixed craft intent, with no desired-stock condition, stock assumptions or worker mapping. It can later be edited, copied into a setup through F42, or separately applied under current eligibility and replacement rules.
+
+Preview, Back and Cancel send no gameplay commands. Save changes only the selected plan through `authorProductionPlan`, apart from ordinary command-time reconciliation. It does not start work, consume materials, replace assignments, reset partial cycles or alter pending output. Later spending or acquisitions cannot change the saved count; the batch does not promise a future stock balance. The small save form is shared with compiled chains, preserving their existing separate save behavior.
 
 ## Bounded crafting chains (F40A)
 
