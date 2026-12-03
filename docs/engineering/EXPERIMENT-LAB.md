@@ -35,7 +35,7 @@ A stopped or incomplete run is not a pass. CLI exit codes are `0` for a passed r
 
 | Scenario | Question |
 |---|---|
-| `production-recovery` | Do independent Bud production chains recover from input blocks without management, and does manual pause persist? |
+| `production-recovery` | Do independent Bud production chains recover from input blocks without management, and do explicit pause, production reserve boundaries and earned cycle time remain correct? |
 | `inventory-recovery` | Does completed pending output retain its identity and arrive exactly once when capacity returns? |
 | `activity-replacement` | Do valid and invalid replacements preserve the accepted activity and reward contracts? |
 | `offline-return` | Does an absent player's allowance remain bounded, including background reconciliation and passive observations? |
@@ -46,6 +46,15 @@ A stopped or incomplete run is not a pass. CLI exit codes are `0` for a passed r
 | `meal-plan` | Does optional stocked meal renewal consume the planned meals, preserve the reserve and stop its bonus when supplies run out? |
 | `fresh-journey` | From `createPlayer`, does a public-view player earn the first kit, Bud, worker, zones, gear, breeding and hatch with `frequent` (4 h) or `daily` returns? |
 | `advancement-parity` | Do one-shot and partitioned background advancement agree under, over and with a renewing foreground return of the 24 h cap? |
+
+`production-recovery/reserve-boundary` is a short synthetic correctness variant. It inspects the canonical three-Portal-Compound → one-Portal-Tuner queue when the intermediate floor is two, then exercises a finite Bud craft through a mid-cycle floor edit, earned hold, explicit pause, exact consumption boundary and zero-floor recovery. It compares complete states under one-shot and partitioned advancement, alongside independent expected inputs, output and XP. The inspected chain is not applied. The fixture's held materials and Crafting level eight are declared capabilities, not fresh-player progress or balance evidence. Scenario, fixture and policy versions are 2; the existing `daily`, `frequent` and `paused` behavior is unchanged.
+
+```bash
+npm run lab -- run production-recovery --seeds baseline --variant reserve-boundary
+npm run lab -- replay <reserve-run-id>
+```
+
+The ordinary four-scenario `lab:smoke` command still uses default variants and does not exercise production floors. Report its baseline regression results separately from this explicit reserve run, PostgreSQL/browser acceptance and standalone accounting probes. Registered variants are also exercised by `tests/unit/lab-scenarios.test.ts`.
 
 Tuning, selection and holdout: `baseline` is the declared tuning set; `holdout` is untouched until a candidate is selected.
 

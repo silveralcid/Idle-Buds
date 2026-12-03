@@ -164,6 +164,8 @@ function command(value: Record<string, unknown>): boolean {
       && record(value.root) && value.root.kind === 'craft' && typeof value.root.count === 'number' && order(value.root)
       && chainChoices(value.choices) && intentSnapshot(value.expected)
     case 'clearProductionPlan': return matches('slot') && productionPlanSlot(value.slot)
+    case 'setProductionReserve': return matches('itemId', 'floor') && id(value.itemId)
+      && typeof value.floor === 'number' && Number.isSafeInteger(value.floor) && value.floor >= 0 && value.floor <= 10_000
     case 'saveProductionSetup': return matches('slot', 'name', 'workerIds') && setupWorkers(value.workerIds) && productionSetupSlot(value.slot)
       && typeof value.name === 'string' && value.name.length >= 1 && value.name.length <= PRODUCTION_PLAN_NAME_MAX
     case 'authorProductionSetup': return matches('slot', 'setup', 'expected') && productionSetupSlot(value.slot)

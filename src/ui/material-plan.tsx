@@ -32,7 +32,8 @@ export function MaterialPlanner({ state, order, onNavigate, navigate = true, cho
         <p className="muted">Missing crafted materials expand through the selected recipe, even when its prerequisites are locked. Conditional rewards and purchases are alternatives, never assumed supplies. This is not a completion-time forecast.</p>
         {plan.lines.map(line => <article className="surface subtle stack tight" key={line.itemId} aria-label={`${itemName(line.itemId)} material`}>
           <h4>{itemName(line.itemId)}</h4>
-          <p>Needed {number(line.needed)} · Owned {number(line.owned)} · Use from stock {number(line.fromInventory)} · Missing {number(line.needed - line.fromInventory)}</p>
+          <p>Needed {number(line.needed)} · Owned {number(line.owned)} · Use from stock {number(line.fromInventory)} · Missing {number(line.needed - line.fromInventory + line.floorDeficit)}</p>
+          {line.floor > 0 && <p>Production floor {number(line.floor)} · Protected {number(line.protected)} · Spendable {number(line.spendable)} · Floor deficit {number(line.floorDeficit)}. Needed is actual recipe consumption; the floor deficit is established once across this preview.</p>}
           <small>Used for: {line.parents.map(itemName).join(', ')}</small>
           {line.recipes.length > 0 && line.needed > line.fromInventory && <label>Recipe for {itemName(line.itemId)}<select value={Object.hasOwn(choices, line.itemId) ? choices[line.itemId] ?? 'other-source' : line.recipes.length === 1 ? line.recipes[0] : ''} onChange={event => setChoices({ ...choices, [line.itemId]: event.target.value === 'other-source' ? null : event.target.value })}>
             {line.recipes.length > 1 && <option value="">Choose a recipe</option>}

@@ -3,11 +3,13 @@ import { activityAssigned, addBud, rollGenetics } from '../../src/game/breeding.
 import { orderSkill } from '../../src/game/activities.ts'
 import { advance, applyCommand, createPlayer, inventoryCapacity, inventorySlotsUsed, MAX_COINS, OFFLINE_CAP_MS, workerCapacity } from '../../src/game/index.ts'
 import { sourceFor } from '../../src/game/random.ts'
+import { compileProductionChain } from '../../src/game/production-chains.ts'
 import { xpForLevel } from '../../src/game/xp-curve.ts'
 import type { ActivityOrder, GameCommand, GameState, Gear, PlayerView } from '../../src/game/types.ts'
 import { JOURNEY_SCENARIOS } from './journeys.ts'
 import { POLICIES, POLICY_IDS, policyActions } from './policies.ts'
 import type { PolicyId } from './policies.ts'
+import { digest } from './provenance.ts'
 import type { ScenarioContext, ScenarioDefinition } from './types.ts'
 
 const HOUR = 3_600_000
@@ -65,13 +67,107 @@ function finalMetrics(context: ScenarioContext, before: PlayerView): void {
   context.note('Blocked-worker counts are endpoint observations, not measured blocked-time durations. Resource totals do not establish market value or human enjoyment.')
 }
 
+/** A short correctness fixture: no progression policy, balance comparison or new scheduler. */
+function reserveBoundary(context: ScenarioContext): void {
+  const before = context.observe()
+  const initialRng = context.inspect().rngCounter
+  const crafter = before.buds[1]
+  act(context, { type: 'setProductionReserve', itemId: 'portal-compound', floor: 2 }, 'intermediate-floor-set')
+  const inspection = digest(context.inspect())
+  const chain = compileProductionChain(context.observe(), { kind: 'craft', recipeId: 'portal-tuner', count: 1 })
+  const intermediate = chain.materials.lines.find(line => line.itemId === 'portal-compound')
+  const accounting = !chain.error && intermediate?.needed === 1 && intermediate.floorDeficit === 2 && intermediate.produced === 3
+    && digest(chain.orders) === digest([{ kind: 'craft', recipeId: 'portal-compound', count: 3 }, { kind: 'craft', recipeId: 'portal-tuner', count: 1 }])
+  context.check('reserve-intermediate-floor-counted-once', accounting, 'One consumed Portal Compound plus a floor of two requires three ordinary intermediate cycles.')
+  context.check('reserve-material-inspection-read-only', digest(context.inspect()) === inspection)
+  context.metric('plannedIntermediateUnits', intermediate?.produced ?? null)
+
+  act(context, { type: 'startActivity', workerId: crafter.id, order: { kind: 'craft', recipeId: 'capture-kit', count: 2 } }, 'reserve-finite-work-started')
+  const deadline = context.observe().activities[crafter.id].nextAt
+  context.check('reserve-fixture-starts-running', deadline !== null)
+  if (deadline === null) return
+  context.advanceTo(Math.floor(deadline / 2))
+  act(context, { type: 'setProductionReserve', itemId: 'scrap', floor: 4 }, 'reserve-raised-mid-cycle')
+  context.check('reserve-edit-keeps-original-deadline', context.observe().activities[crafter.id].nextAt === deadline)
+  context.advanceTo(deadline)
+  const held = context.inspect()
+  context.check('reserve-earned-time-held', held.activities[crafter.id].reserveHeld === true && held.activities[crafter.id].remainingMs === 0
+    && held.activities[crafter.id].nextAt === null && held.activities[crafter.id].remainingCount === 2)
+  context.check('reserve-hold-consumes-and-awards-nothing', held.inventory.scrap === 6 && !held.inventory['capture-kit']
+    && held.stats.crafted === before.stats.crafted && held.buds[1].xp === crafter.xp && held.rngCounter === initialRng)
+  context.metric('heldRemainingMs', held.activities[crafter.id].remainingMs)
+
+  act(context, { type: 'pauseActivity', workerId: crafter.id }, 'reserve-held-work-paused')
+  act(context, { type: 'setProductionReserve', itemId: 'scrap', floor: 3 }, 'reserve-lowered-while-paused')
+  context.advanceTo(deadline + 2_000)
+  const paused = context.observe()
+  context.check('reserve-explicit-pause-retained', paused.activities[crafter.id].status === 'paused' && paused.activities[crafter.id].remainingMs === 0
+    && paused.inventory.scrap === 6 && !paused.inventory['capture-kit'])
+  act(context, { type: 'resumeActivity', workerId: crafter.id }, 'reserve-explicit-resume-accepted')
+  const released = context.inspect()
+  context.check('reserve-earned-cycle-releases-now', released.activities[crafter.id].nextAt === released.lastAt
+    && released.activities[crafter.id].remainingMs === 0 && released.activities[crafter.id].reserveHeld === true)
+
+  // Compare complete game states and independently expected quantities, under the cap with no intervening commands.
+  const target = released.lastAt + 10_000
+  const oneShot = advance(released, target)
+  let partitioned = released, partitionCycles = 0
+  for (const offset of [0, 997, 4_321, 10_000]) {
+    const next = advance(partitioned, released.lastAt + offset)
+    partitioned = next.state
+    partitionCycles += next.summary.cycles
+  }
+  const oneDigest = digest(oneShot.state), partitionDigest = digest(partitioned)
+  const parity = oneDigest === partitionDigest && oneShot.summary.cycles === 1 && partitionCycles === 1
+  context.check('reserve-partition-complete-state-parity', parity, `One-shot ${oneDigest}; partitioned ${partitionDigest}; expected one released craft.`)
+  context.advanceTo(target, 'background')
+  const atFloor = context.inspect()
+  context.check('reserve-lab-clock-matches-direct-advancement', digest(atFloor) === oneDigest)
+  context.check('reserve-exact-consumption-boundary', atFloor.inventory.scrap === 3 && atFloor.inventory['capture-kit'] === 1
+    && atFloor.stats.crafted === before.stats.crafted + 1 && atFloor.buds[1].xp === crafter.xp + 12)
+  context.check('reserve-next-cycle-waits-at-floor', atFloor.activities[crafter.id].status === 'blocked'
+    && atFloor.activities[crafter.id].remainingCount === 1 && !atFloor.activities[crafter.id].reserveHeld
+    && atFloor.activities[crafter.id].remainingMs === atFloor.activities[crafter.id].durationMs)
+
+  act(context, { type: 'setProductionReserve', itemId: 'scrap', floor: 0 }, 'reserve-zero-removes-floor')
+  const next = context.observe().activities[crafter.id]
+  context.check('reserve-new-cycle-still-owes-full-duration', next.nextAt === atFloor.lastAt + next.durationMs
+    && next.remainingMs === next.durationMs && !next.reserveHeld)
+  if (next.nextAt === null) return
+  context.advanceTo(next.nextAt)
+  const after = context.inspect()
+  const exact = !after.inventory.scrap && after.inventory['capture-kit'] === 2 && after.stats.crafted === before.stats.crafted + 2
+    && after.buds[1].xp === crafter.xp + 24 && after.activities[crafter.id].status === 'complete'
+    && after.activities[crafter.id].remainingCount === 0 && !after.activities[crafter.id].reserveHeld && !after.productionReserves?.scrap
+  context.check('reserve-two-cycles-accounted-once', exact, 'Two kits consume six Scrap and award 24 Bud XP; no reserve remains on Scrap.')
+  context.advanceTo(after.lastAt, 'background')
+  context.check('reserve-repeat-reconcile-does-not-duplicate', digest(context.inspect()) === digest(after))
+  context.check('reserve-bud-work-keeps-tender-xp', digest(after.xp) === digest(before.xp))
+  context.metric('oneShotDigest', oneDigest)
+  context.metric('partitionedDigest', partitionDigest)
+  context.metric('finalScrap', after.inventory.scrap ?? 0)
+  context.metric('manualRestarts', 0)
+  context.metric('manualResumes', 1)
+  context.metric('goalReached', accounting && parity && exact)
+  finalMetrics(context, before)
+  context.note('Synthetic held inputs and Crafting level eight qualify canonical Portal Tuner accounting only; that inspected chain is not applied. The finite Bud craft exercises hold, explicit pause, boundary recovery and under-cap partition parity. This is not balance, fresh-journey, holdout, database or browser acceptance.')
+}
+
 const production: ScenarioDefinition = {
-  id: 'production-recovery', version: 1, fixtureVersion: 1, policyVersion: 1,
-  description: 'Two eligible Buds maintain mining and crafting while the Tender is free.',
-  question: 'Does ingredient-blocked Bud crafting resume without manual restarts, and does manual pause remain deliberate?',
-  variants: ['daily', 'frequent', 'paused'], limits,
-  create: seed => workerFixture(seed),
+  id: 'production-recovery', version: 2, fixtureVersion: 2, policyVersion: 2,
+  description: 'Independent Bud production recovery, explicit pause and production-reserve boundary accounting.',
+  question: 'Does blocked Bud crafting recover without restarts while explicit pause, reserve boundaries and elapsed progress remain correct?',
+  variants: ['daily', 'frequent', 'paused', 'reserve-boundary'], limits,
+  create(seed, variant) {
+    const state = workerFixture(seed)
+    if (variant === 'reserve-boundary') {
+      state.xp.Crafting = xpForLevel(8, 'tender')
+      state.inventory = { scrap: 6, fiber: 2, 'portal-dust': 3, greens: 3 }
+    }
+    return state
+  },
   run(context) {
+    if (context.variant === 'reserve-boundary') return reserveBoundary(context)
     const before = context.observe()
     const [miner, crafter] = before.buds
     act(context, { type: 'startActivity', workerId: miner.id, order: { kind: 'gather', nodeId: 'earth-scrap' } }, 'miner-started')

@@ -27,6 +27,13 @@ describe('current game scenarios', () => {
           expect(result.metrics.manualRestarts).toBe(0)
           expect(result.metrics.tenderXp).toBe(0)
         }
+        if (scenario.id === 'production-recovery' && variant === 'reserve-boundary') {
+          expect(result.metrics).toMatchObject({ plannedIntermediateUnits: 3, heldRemainingMs: 0, finalScrap: 0,
+            crafted: 2, captureKits: 2, budXp: 24, pendingOutputs: 0, manualResumes: 1 })
+          expect(result.metrics.oneShotDigest).toBe(result.metrics.partitionedDigest)
+          expect(result.counts.simulatedMs).toBeLessThan(30_000)
+          expect(result.counts.actions).toBe(7)
+        }
       }, scenario.id === 'fresh-journey' ? JOURNEY_TIMEOUT_MS : undefined)
     }
   }
@@ -44,6 +51,18 @@ describe('current game scenarios', () => {
     const result = executeScenario(broken, seed, 'default', broken.limits)
     expect(result.status).toBe('failed')
     expect(result.assertions.some(check => check.id === 'pending-output-cleared' && !check.passed)).toBe(true)
+  })
+
+  it('detects an understocked reserve-boundary fixture instead of accepting parity alone', () => {
+    const scenario = getScenario('production-recovery')
+    const broken = { ...scenario, create(input: string, variant: string) {
+      const state = scenario.create(input, variant)
+      state.inventory.scrap = 5
+      return state
+    } }
+    const result = executeScenario(broken, seed, 'reserve-boundary', broken.limits)
+    expect(result.status).toBe('failed')
+    expect(result.assertions.some(check => check.id === 'reserve-exact-consumption-boundary' && !check.passed)).toBe(true)
   })
 
   it('keeps paused work across a generalist rotation and does not mutate public observations', () => {

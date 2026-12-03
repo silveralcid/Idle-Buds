@@ -9,6 +9,7 @@ import {
 import { note } from './journal.ts'
 import { masteryShift } from './mastery.ts'
 import { mealRenewal } from './meals.ts'
+import { productionReserveReason } from './production-reserves.ts'
 import { queueRequirements, requireMet, unlockEligibleZones, workRequirements } from './requirements.ts'
 import { eventRandom, instanceId, pick } from './random.ts'
 import type { Activity, ActivityOrder, Bud, GameState, PlayerView, ProductionSkill, ZoneId } from './types.ts'
@@ -78,14 +79,18 @@ export function activityDuration(state: PlayerView, workerId: string, order: Act
   return Math.ceil(work.durationMs * (1_000 - efficiency(bud, order.kind)) / 1_000)
 }
 
-function blockedReason(state: PlayerView, workerId: string, order: ActivityOrder): string | undefined {
+function blockedReason(state: PlayerView, workerId: string, order: ActivityOrder, earnedCycle = false, partialCycle = false): string | undefined {
   if (state.pendingRewards[activityLane(workerId, order)]) return 'Inventory full. Completed output is waiting.'
   if (order.kind === 'gather') {
     if (!canReceiveItems(state, { [NODES[order.nodeId].itemId]: 1 })) return 'Inventory full. Free a slot to continue.'
   }
   if (order.kind === 'craft') {
     const recipe = RECIPES[order.recipeId]
+    const reserve = partialCycle ? undefined : productionReserveReason(state, recipe.inputs)
+    if (reserve) return reserve
     if (!hasItems(state, recipe.inputs)) return 'Missing required inputs.'
+    // An earned cycle may deliver pending output just like any other cycle already underway.
+    if (earnedCycle) return
     // Inputs spent at completion may release the slot used by its output.
     const afterInputs = { ...state, inventory: { ...state.inventory } }
     takeItems(afterInputs, recipe.inputs)
@@ -158,7 +163,9 @@ export function resumeActivity(state: GameState, workerId: string, at: number): 
   const active = state.activities[workerId]
   requireRule(active && active.nextAt === null && activityAssigned(active), 'No paused activity to resume.')
   ensureEligible(state, workerId, active.order)
-  const blocked = blockedReason(state, workerId, active.order)
+  // A paused partial cycle has already begun; a later floor edit takes effect at its completion.
+  const partial = !active.reserveHeld && active.remainingMs < active.durationMs
+  const blocked = blockedReason(state, workerId, active.order, active.reserveHeld === true, partial)
   if (blocked) halt(active, blocked)
   else {
     active.nextAt = at + active.remainingMs
@@ -236,6 +243,25 @@ function halt(activity: Activity, reason: string): void {
   activity.stopReason = reason
 }
 
+/** Resume only earned reserve-held time, through the existing event loop and worker ordering. */
+function scheduleReserveCompletion(state: GameState, activity: Activity, at: number): void {
+  try {
+    ensureEligible(state, activity.workerId, activity.order)
+  } catch (error) {
+    if (!(error instanceof RuleError)) throw error
+    halt(activity, error.message)
+    return
+  }
+  const blocked = blockedReason(state, activity.workerId, activity.order, true)
+  if (blocked) halt(activity, blocked)
+  else {
+    activity.nextAt = at
+    activity.remainingMs = 0
+    activity.status = 'running'
+    delete activity.stopReason
+  }
+}
+
 function scheduleNext(state: PlayerView, activity: Activity, at: number): void {
   const { workerId, order } = activity
   activity.durationMs = activityDuration(state, workerId, order)
@@ -283,26 +309,39 @@ export function refreshActivities(state: GameState, at: number): void {
   claimPendingRewards(state)
   for (const workerId of Object.keys(state.activities).sort()) {
     const activity = state.activities[workerId]
-    if (activity.status === 'blocked') finishOrContinue(state, activity, at)
+    if (activity.status === 'blocked') {
+      if (activity.reserveHeld) scheduleReserveCompletion(state, activity, at)
+      else finishOrContinue(state, activity, at)
+    }
   }
 }
 
 export function completeActivity(state: GameState, workerId: string, at: number): boolean {
   const activity = state.activities[workerId]
   const order = activity.order
+  if (order.kind === 'craft') {
+    const reserve = productionReserveReason(state, RECIPES[order.recipeId].inputs)
+    if (reserve) {
+      activity.reserveHeld = true
+      activity.remainingMs = 0
+      halt(activity, reserve)
+      return false
+    }
+  }
   // A cycle already underway earns its one immutable roll even if inventory filled meanwhile.
   if (state.pendingRewards[activityLane(workerId, order)]) {
     halt(activity, 'Inventory full. Completed output is waiting.')
     return false
   }
   if (order.kind === 'craft' && !hasItems(state, RECIPES[order.recipeId].inputs)) {
-    activity.remainingMs = activity.durationMs
+    if (!activity.reserveHeld) activity.remainingMs = activity.durationMs
     halt(activity, 'Missing required inputs.')
     return false
   }
   if (order.kind === 'gather') gather(state, activity, order.nodeId, at)
   if (order.kind === 'craft') craft(state, activity, order, at)
   if (order.kind === 'battle') completeEncounter(state, order.zoneId, at)
+  delete activity.reserveHeld
   if (activity.remainingCount !== null) activity.remainingCount -= 1
   unlockEligibleZones(state, at)
   finishOrContinue(state, activity, at)

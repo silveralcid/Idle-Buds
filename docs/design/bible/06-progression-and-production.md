@@ -57,11 +57,7 @@ Missing inputs, full storage and pending completed output remain ordinary schedu
 
 ## Independent saved-plan and setup authoring (December 2 continuation, F41)
 
-Players may create or edit saved production intent without first configuring a live worker. Native order editors use existing gathering and crafting definitions, configured cycle quantities, optional maker signatures, add/remove/reorder controls, material previews and actual worker comparisons. Existing capture-current-work controls remain. Saving and applying are separate actions; preview and cancel send no gameplay command. A draft stays local while ordinary polling updates progress and eligibility.
-
-Three individual slots and three setup slots retain their existing shapes and limits. Each setup maps 1–4 currently owned workers explicitly; each worker has 1–6 orders. Continuous work may stand alone, never in a queue. Known locked recipes/nodes and currently committed owned workers can be prepared for later; a save does not validate by changing work or bypass any current application requirement. Application previews explain the distinction, and existing whole-plan/setup preflight remains authoritative. Later worker ownership changes require explicit remapping.
-
-Author commands compare a bounded snapshot of the selected slot captured when the editor opened, treating JSON object-key order as immaterial. A concurrently changed slot rejects without overwriting it. New intent is structurally validated and cloned before storing; invalid saves preserve prior intent. Normal command-time elapsed work still reconciles, but saving does not reset cycles, replace assignments, consume inventory or alter pending output. Existing account transactions and duplicate-command receipts provide persistence/isolation/idempotency. No save/schema/rules migration is required.
+See the canonical [production controls](production-controls.md#independent-saved-authoring-f41) for this continuation capability.
 
 ## Collection and challenge milestones (December 2, 2026, F25)
 
@@ -103,16 +99,12 @@ Statistics presents the new family in a collapsed section with progression, prod
 
 ## Fixed replenishment batches (December 2, 2026 continuation, F39A)
 
-From an existing fungible-output recipe, the player explicitly selects a worker and desired stock from 0 through 10,000. The batch is `ceil(max(0, desired - counted) / output per cycle)`, counting physical inventory plus already-awarded pending items from every lane exactly once. Marketplace escrow, other accounts, future output and rolled equipment are excluded. Preview shows exact cycles/output and selected work being replaced; server reconciliation recalculates before applying and requires refreshed confirmation if a positive batch or configured replacement changed. A satisfied target returns an informative no-op and preserves current work.
-
-Application uses the ordinary whole-plan private candidate, all normal eligibility/queue restrictions and the existing command receipt transaction. Inputs remain consumed at ordinary completion. The resulting finite cycles never adapt to later spending or acquisitions, restart automatically or guarantee final balance. Saved plans/setups capture the fixed orders. No target condition, save field or migration is introduced. Local configuration stays stable when a live queue advances recipes. [F39A evidence](../../evidence/tests/production-replenishment-f39a-2026-12-02.md) records exact-source acceptance; broader adaptive maintenance remains open in #135.
+See the canonical [production controls](production-controls.md#fixed-replenishment-f39a) for this continuation capability.
 
 ## Bounded single-worker crafting chains (December 2 continuation, F40A)
 
-The owner's later production-capabilities continuation selects a static first slice of [F40 #136](https://github.com/silveralcid/Idle-Buds/issues/136). From an existing recipe's finite controls, a player can compile needed intermediate crafts and the selected final recipe for one explicit worker. Compilation counts physical inventory only, allocates shared inputs and rounded surplus once through the same pure material accounting used by F28, and requires any remaining leaf materials to be already held. Pending output, market escrow, purchases, gathering and chance drops are not assumed supplies.
+See the canonical [production controls](production-controls.md#bounded-crafting-chains-f40a) for this continuation capability.
 
-Aggregated material lines do not define execution order. The compiler groups each selected producer's required cycles, establishes recipe dependencies from actual input/output relationships, and sorts those dependencies before the final recipe. Repeated intermediates share one total batch; batches over 10,000 cycles split into ordinary finite orders only when the entire sequence still fits one current plus five queued orders. Alternative recipes require explicit choices when ambiguous. Cycles, unavailable references, missing held inputs, unmet prerequisites and unrepresentable limits reject the chain. The Tender may cross skills; a Bud must be eligible for every order and keep its entire queue within its assigned skill.
+## Production input reserve floors (December 2 continuation, F38)
 
-Preview shows exact orders, held-stock assumptions and selected work that would be replaced. Confirmed application reconciles elapsed work normally, recompiles against authoritative current inventory, and requires refreshed confirmation when the compiled orders or selected configured work changed. The whole queue rehearses existing manual commands on a private candidate before live mutation, without using a saved slot. Successful replacement discards only the selected worker's unfinished cycle under normal rules. Unselected work and pending rewards remain intact. Inputs are consumed only at ordinary completion, and later spending can cause the existing material or storage waits; the queue does not reserve stock, gather, purchase or adaptively replan.
-
-Saving the compiled orders is a separate explicit F41 authoring action with the same bounded slot-conflict protection. Saved results are ordinary fixed plans, not retained stock assumptions or a promise of completion. No save migration, new scheduler, balance values or release content are introduced. Multi-worker orchestration, gathering chains and adaptive execution remain outside F40A and open in the broader issue.
+See the canonical [production controls](production-controls.md#production-input-floors-f38) for this continuation capability.

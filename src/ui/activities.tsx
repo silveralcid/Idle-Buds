@@ -18,6 +18,7 @@ import { MaterialPlanner } from './material-plan.tsx'
 import { WorkerComparison } from './worker-comparison.tsx'
 import { compareProductionWorker } from './worker-model.ts'
 import { ProductionChainControls } from './production-chains.tsx'
+import { ProductionReserves } from './production-reserves.tsx'
 import type { ProductionOption } from './production-model.ts'
 import type { GamePanelProps } from './shared.tsx'
 import './production.css'
@@ -158,6 +159,7 @@ export function ProductionPanel({ skill, focus, ...props }: GamePanelProps & { s
       </section>
     </div>
     <ProductionPlans {...props} />
+    <ProductionReserves {...props} />
   </div>
 }
 

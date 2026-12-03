@@ -106,6 +106,8 @@ export interface Activity {
   remainingCount: number | null
   queue: ActivityOrder[]
   stopReason?: string
+  /** A craft cycle earned its time but could not consume inputs above a production floor. */
+  reserveHeld?: boolean
 }
 
 export interface BattleUnit {
@@ -257,6 +259,8 @@ export interface PlayerView {
   productionPlans?: (ProductionPlan | null)[]
   /** Up to three reusable multi-worker configurations; absent means none. */
   productionSetups?: (ProductionSetup | null)[]
+  /** Ordinary recipe-input floors only; missing means no floors. Retired inputs are inert. */
+  productionReserves?: Record<string, number>
   /** Challenge ladder records by challenge id; absent until the first attempt. */
   challenges?: Record<string, ChallengeRecord>
   /** Newest-last event journal, capped; absent means empty. */
@@ -312,6 +316,7 @@ export type GameCommand =
   | { type: 'applyProductionPlan'; slot: number; workerId?: string }
   | { type: 'applyProductionChain'; workerId: string; root: FiniteCraftOrder; choices: Readonly<Record<string, string | null>>; expected: string }
   | { type: 'clearProductionPlan'; slot: number }
+  | { type: 'setProductionReserve'; itemId: string; floor: number }
   | { type: 'saveProductionSetup'; slot: number; name: string; workerIds: string[] }
   | { type: 'authorProductionSetup'; slot: number; setup: ProductionSetup; expected: string }
   | { type: 'renameProductionSetup'; slot: number; name: string }

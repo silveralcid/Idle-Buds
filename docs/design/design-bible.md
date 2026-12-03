@@ -17,6 +17,7 @@
 - [Catching and discovery](bible/04-catching.md)
 - [Monster identity and individual value](bible/05-creature-identity.md)
 - [Trainer skills and monster progression](bible/06-progression-and-production.md)
+- [Saved authoring, fixed batches, chains and input floors](bible/production-controls.md)
 - [Breeding](bible/07-breeding.md)
 - [Auto-battling](bible/08-combat.md)
 - [4. Multiplayer, economy and competitive play](bible/09-multiplayer-and-economy.md)
