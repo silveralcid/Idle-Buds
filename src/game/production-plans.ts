@@ -141,8 +141,8 @@ export function productionPlanQueueSnapshot(state: PlayerView, slot: number, wor
     work: activity ? { order: activity.order, queue: activity.queue } : null })
 }
 
-/** The caller validates the saved source; ordinary queue admission validates every appended order. */
-function prepareProductionPlanQueue(state: PlayerView, plan: ProductionPlan, workerId: string): Activity {
+/** The caller validates saved or compiled intent; ordinary admission checks each order on one private candidate. */
+export function prepareProductionPlanQueue(state: PlayerView, plan: ProductionPlan, workerId: string): Activity {
   const candidate = structuredClone(state)
   for (const order of structuredClone(plan.orders)) queueActivity(candidate, workerId, order)
   return candidate.activities[workerId]

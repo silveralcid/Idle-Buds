@@ -3,7 +3,7 @@ import type { ContentCatalog, Recipe } from '../data/catalog.ts'
 import { MAX_ORDER_COUNT, MAX_QUEUE, PRODUCTION_INTENT_SNAPSHOT_MAX, requireRule, RuleError } from './limits.ts'
 import { materialPlan } from './material-plan.ts'
 import type { MaterialChoices, MaterialPlan } from './material-plan.ts'
-import { prepareProductionPlan, productionIntentSnapshot } from './production-plans.ts'
+import { prepareProductionPlan, prepareProductionPlanQueue, productionIntentSnapshot } from './production-plans.ts'
 import type { Activity, FiniteCraftOrder, GameState, PlayerView } from './types.ts'
 
 export interface ProductionChain {
@@ -87,27 +87,50 @@ export function productionChainConfirmation(state: PlayerView, workerId: string,
 }
 
 /** Inspection has no saved-slot or live-work mutation. The whole queue uses the same manual-rule preflight. */
-export function productionChainPreview(state: PlayerView, root: FiniteCraftOrder, workerId: string, choices: MaterialChoices = {}): ProductionChain & { activity?: Activity; expected?: string } {
+function previewChain(state: PlayerView, root: FiniteCraftOrder, workerId: string, choices: MaterialChoices, placement: 'replace' | 'queue'): ProductionChain & { activity?: Activity; expected?: string } {
   const result = compileProductionChain(state, root, choices)
   if (result.error) return result
   try {
-    const next = prepareProductionPlan(state, { name: 'Crafting chain', orders: result.orders }, workerId, state.lastAt)
-    return { ...result, activity: next.activity, expected: productionChainConfirmation(state, workerId, result.orders) }
+    const plan = { name: 'Crafting chain', orders: result.orders }
+    const activity = placement === 'queue' ? prepareProductionPlanQueue(state, plan, workerId)
+      : prepareProductionPlan(state, plan, workerId, state.lastAt).activity
+    return { ...result, activity, expected: productionChainConfirmation(state, workerId, result.orders) }
   } catch (error) {
     if (!(error instanceof RuleError)) throw error
     return { ...result, error: error.message }
   }
 }
 
-export function applyProductionChain(state: GameState, root: FiniteCraftOrder, workerId: string, choices: MaterialChoices, expected: string, at: number): string {
+export function productionChainPreview(state: PlayerView, root: FiniteCraftOrder, workerId: string, choices: MaterialChoices = {}) {
+  return previewChain(state, root, workerId, choices, 'replace')
+}
+
+export function queuedProductionChainPreview(state: PlayerView, root: FiniteCraftOrder, workerId: string, choices: MaterialChoices = {}) {
+  return previewChain(state, root, workerId, choices, 'queue')
+}
+
+function confirmedChain(state: PlayerView, root: FiniteCraftOrder, workerId: string, choices: MaterialChoices, expected: string): ProductionChain {
   const result = compileProductionChain(state, root, choices)
   requireRule(!result.error, result.error ?? 'This chain cannot be compiled.')
   requireRule(typeof expected === 'string' && expected.length > 0 && expected.length <= PRODUCTION_INTENT_SNAPSHOT_MAX,
     'Invalid crafting chain confirmation.')
   requireRule(expected === productionChainConfirmation(state, workerId, result.orders),
     'This crafting chain or the selected work changed. Refresh the preview and confirm again.')
+  return result
+}
+
+export function applyProductionChain(state: GameState, root: FiniteCraftOrder, workerId: string, choices: MaterialChoices, expected: string, at: number): string {
+  const result = confirmedChain(state, root, workerId, choices, expected)
   const next = prepareProductionPlan(state, { name: 'Crafting chain', orders: result.orders }, workerId, at)
   state.activities[workerId] = next.activity
   state.zoneId = next.zoneId
   return `Crafting chain applied with ${result.orders.length} fixed ${result.orders.length === 1 ? 'order' : 'orders'}. Other workers and completed output are kept.`
+}
+
+/** Compile from current physical stock, then append atomically without forecasting the existing prefix. */
+export function queueProductionChain(state: GameState, root: FiniteCraftOrder, workerId: string, choices: MaterialChoices, expected: string): string {
+  const result = confirmedChain(state, root, workerId, choices, expected)
+  const next = prepareProductionPlanQueue(state, { name: 'Crafting chain', orders: result.orders }, workerId)
+  state.activities[workerId].queue = next.queue
+  return `Crafting chain queued with ${result.orders.length} fixed ${result.orders.length === 1 ? 'order' : 'orders'}. Current work and existing queued orders are kept.`
 }
