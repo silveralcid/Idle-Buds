@@ -316,6 +316,7 @@ export type GameCommand =
   | { type: 'applyProductionPlan'; slot: number; workerId?: string }
   | { type: 'queueProductionPlan'; slot: number; workerId: string; expected: string }
   | { type: 'applyProductionChain'; workerId: string; root: FiniteCraftOrder; choices: Readonly<Record<string, string | null>>; expected: string }
+  | { type: 'queueProductionChain'; workerId: string; root: FiniteCraftOrder; choices: Readonly<Record<string, string | null>>; expected: string }
   | { type: 'clearProductionPlan'; slot: number }
   | { type: 'setProductionReserve'; itemId: string; floor: number }
   | { type: 'saveProductionSetup'; slot: number; name: string; workerIds: string[] }

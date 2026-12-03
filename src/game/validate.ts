@@ -163,6 +163,7 @@ function command(value: Record<string, unknown>): boolean {
     case 'applyProductionPlan': return matches('slot', 'workerId') && worker && productionPlanSlot(value.slot)
     case 'queueProductionPlan': return matches('slot', 'workerId', 'expected') && productionPlanSlot(value.slot)
       && id(value.workerId) && intentSnapshot(value.expected)
+    case 'queueProductionChain':
     case 'applyProductionChain': return matches('workerId', 'root', 'choices', 'expected') && id(value.workerId)
       && record(value.root) && value.root.kind === 'craft' && typeof value.root.count === 'number' && order(value.root)
       && chainChoices(value.choices) && intentSnapshot(value.expected)
