@@ -2,6 +2,12 @@
 
 Canonical detail owner for the production continuation and its bounded follow-ups, under [progression and production](06-progression-and-production.md). [Current Release](../../project/CURRENT-RELEASE.md#production-capabilities-continuation) retains scope authority. These decisions were selected after the earlier foundation program.
 
+## Preserve reviewed queue actions (#176)
+
+Remove, Up and Down act on the waiting order shown when clicked. They include a bounded canonical snapshot of the effective worker, action, source/destination positions and configured current order plus entire tail. The server compares it after ordinary elapsed-time reconciliation, before mutation. Promotion, replacement or another queue edit requires reviewing the refreshed queue; elapsed progress, pause/holds, remaining counts, inventory and pending output alone do not invalidate it. Current work, earned output, unselected workers and saved intent remain outside the removal/reorder mutation.
+
+New removeQueued/moveQueued execution requires this confirmation. Decoding still accepts an omitted field so an old exact-payload command can reach its existing receipt, because receipt lookup follows decoding. A new request without confirmation refuses before any splice; it cannot use legacy positional behavior. The MCP contract also decodes legacy omission for same-ID recovery and describes confirmation as required for new actions; first-party buttons always send it. This compatibility exception neither rewrites receipts nor changes saves. The snapshot confirms configured intent rather than assignment generations; identical configurations retain the existing identity limitation. [#176](https://github.com/silveralcid/Idle-Buds/issues/176) owns reproduced-race and acceptance evidence.
+
 ## Edit a waiting production quantity (F51)
 
 Each waiting finite gathering or crafting order can have its count edited from 1 through 10,000 without reconstructing the tail or restarting current work. The explicit worker, position, definition and maker choice remain fixed. Omitted crafting count means one finite cycle. Battle orders, running orders and continuous work are outside this action; zero is not a removal shortcut.

@@ -1,3 +1,4 @@
+import { queueActionSnapshot } from '../../src/game/queue-actions.ts'
 import { describe, expect, it } from 'vitest'
 import { executeCommand } from '../../src/game/commands.ts'
 import { advance, applyCommand, assertGameCommand, createPlayer, inventoryCapacity, inventorySlotsUsed, publicState } from '../../src/game/index.ts'
@@ -72,9 +73,9 @@ describe('editing one waiting production quantity', () => {
     expect(preview.activity).toEqual({ ...before.activities.tender, queue: expectedQueue })
     expect(state).toEqual(before)
     const edited = run(state, request(state, 2, 7))
-    let manual = run(state, { type: 'removeQueued', index: 2 })
+    let manual = run(state, { type: 'removeQueued', index: 2, expected: queueActionSnapshot(state, 'tender', { type: 'removeQueued', index: 2 }) })
     manual = run(manual, { type: 'queueActivity', order: { kind: 'craft', recipeId: 'scrap-blade', count: 7, markMaker: true } })
-    manual = run(manual, { type: 'moveQueued', index: 4, to: 2 })
+    manual = run(manual, { type: 'moveQueued', index: 4, to: 2, expected: queueActionSnapshot(manual, 'tender', { type: 'moveQueued', index: 4, to: 2 }) })
     expect(edited).toEqual(manual)
     expect(edited.activities.tender).toEqual({ ...before.activities.tender, queue: expectedQueue })
     expect(edited.activities.tender).toMatchObject({ remainingCount: 6, remainingMs: 3_000, durationMs: 4_000, nextAt: 4_000 })
@@ -229,11 +230,12 @@ describe('editing one waiting production quantity', () => {
     expect(promoted.activities.tender.order).toEqual(kit)
     for (const changed of [
       changedCount, changedMaker, changedCurrent, promoted,
-      run(state, { type: 'moveQueued', index: 1, to: 0 }),
-      run(state, { type: 'removeQueued', index: 0 }),
+      run(state, { type: 'moveQueued', index: 1, to: 0, expected: queueActionSnapshot(state, 'tender', { type: 'moveQueued', index: 1, to: 0 }) }),
+      run(state, { type: 'removeQueued', index: 0, expected: queueActionSnapshot(state, 'tender', { type: 'removeQueued', index: 0 }) }),
       run(state, { type: 'queueActivity', order: kit }),
     ]) rejects(changed, confirmation, stale)
-    const removed = run(working([kit]), { type: 'removeQueued', index: 0 })
+    const oneWaiting = working([kit])
+    const removed = run(oneWaiting, { type: 'removeQueued', index: 0, expected: queueActionSnapshot(oneWaiting, 'tender', { type: 'removeQueued', index: 0 }) })
     rejects(removed, request(state), 'That queued production order is no longer waiting.')
   })
 
@@ -339,7 +341,7 @@ describe('editing one waiting production quantity', () => {
     const edited = run(state, request(state, 0, 3), 1_000)
     expect(edited.inventory).toEqual({ scrap: 13 })
     expect(edited.activities.tender).toMatchObject({ order: { kind: 'craft', recipeId: 'capture-kit', count: 1 }, remainingCount: 1, nextAt: 5_000, remainingMs: 4_000 })
-    let manual = run(state, { type: 'removeQueued', index: 0 }, 1_000)
+    let manual = run(state, { type: 'removeQueued', index: 0, expected: queueActionSnapshot(state, 'tender', { type: 'removeQueued', index: 0 }) }, 1_000)
     manual = run(manual, { type: 'queueActivity', order: { kind: 'craft', recipeId: 'capture-kit', count: 3 } })
     expect(edited).toEqual(manual)
     const first = advance(edited, 5_000).state

@@ -1,3 +1,4 @@
+import { queueActionSnapshot } from '../../src/game/queue-actions.ts'
 import { randomUUID } from 'node:crypto'
 import { Pool } from 'pg'
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -218,7 +219,7 @@ describe('queued replenishment through authenticated PostgreSQL commands', () =>
       expect((await send(owner, invalid as unknown as GameCommand)).statusCode).toBe(400)
       expect(await player(owner)).toEqual(before)
     }
-    const freed = await ok(owner, { type: 'removeQueued', index: 4 })
+    const freed = await ok(owner, { type: 'removeQueued', index: 4, expected: queueActionSnapshot(before, 'tender', { type: 'removeQueued', index: 4 }) })
     expect((await send(owner, command, id)).json()).toEqual(rejected.json())
     expect(await player(owner)).toEqual(freed.state)
     const queued = await ok(owner, request(freed.state))

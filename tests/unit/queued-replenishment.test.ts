@@ -1,3 +1,4 @@
+import { queueActionSnapshot } from '../../src/game/queue-actions.ts'
 import { describe, expect, it } from 'vitest'
 import { advance, applyCommand, assertGameCommand, inventoryCapacity, inventorySlotsUsed, publicState, RuleError } from '../../src/game/index.ts'
 import { executeCommand } from '../../src/game/commands.ts'
@@ -155,10 +156,10 @@ describe('fixed replenishment appended to ordinary finite work', () => {
     expect(run(progressed, canonical).activities.tender).toEqual({ ...progressed.activities.tender, queue: [blade, batch] })
     for (const change of [
       { type: 'startActivity', order: { kind: 'gather', nodeId: 'earth-scrap', count: 2 } },
-      { type: 'queueActivity', order: batch }, { type: 'removeQueued', index: 0 },
+      { type: 'queueActivity', order: batch }, { type: 'removeQueued', index: 0, expected: queueActionSnapshot(state, 'tender', { type: 'removeQueued', index: 0 }) },
     ] as GameCommand[]) rejects(run(state, change), confirmation, /Stock or configured work changed/)
     const reordered = run(state, { type: 'queueActivity', order: batch })
-    rejects(run(reordered, { type: 'moveQueued', index: 1, to: 0 }), request(reordered), /Stock or configured work changed/)
+    rejects(run(reordered, { type: 'moveQueued', index: 1, to: 0, expected: queueActionSnapshot(reordered, 'tender', { type: 'moveQueued', index: 1, to: 0 }) }), request(reordered), /Stock or configured work changed/)
     rejects(advance(state, 24_000).state, confirmation, /Stock or configured work changed/)
     const acquired = structuredClone(state)
     acquired.inventory['capture-kit'] = 3

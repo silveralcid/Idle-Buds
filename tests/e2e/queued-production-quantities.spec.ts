@@ -1,3 +1,4 @@
+import { queueActionSnapshot } from '../../src/game/queue-actions.ts'
 import { Pool } from 'pg'
 import { expect, test, type Page } from '@playwright/test'
 import type { WorldCommand } from '../../server/world-types.ts'
@@ -146,8 +147,8 @@ test('previews and cancels a full-queue maker edit without commands, then saves 
 test('keeps a draft through real running progress, edits an omitted crafting count of one, and executes exactly the revised finite quantity', async ({ page }) => {
   const username = await register(page)
   let original = fixture(username, false)
-  original = run(original, { type: 'removeQueued', workerId: 'tender', index: 2 })
-  original = run(original, { type: 'removeQueued', workerId: 'tender', index: 1 })
+  original = run(original, { type: 'removeQueued', workerId: 'tender', index: 2, expected: queueActionSnapshot(original, 'tender', { type: 'removeQueued', index: 2 }) })
+  original = run(original, { type: 'removeQueued', workerId: 'tender', index: 1, expected: queueActionSnapshot(original, 'tender', { type: 'removeQueued', index: 1 }) })
   await load(page, username, original)
   const sent = requests(page), dialog = await open(page, 'Capture Kit', 0)
   await expect(dialog.getByRole('spinbutton', { name: 'Queued cycles', exact: true })).toHaveValue('1')
@@ -187,7 +188,7 @@ test('requires explicit reopening after a polled reorder and rejects a true in-f
   const sent = requests(page)
   let dialog = await open(page, 'Scrap Blade', 1)
   await dialog.getByRole('spinbutton', { name: 'Queued cycles', exact: true }).fill('4')
-  const reordered = await post(page, { type: 'moveQueued', workerId: 'tender', index: 2, to: 0 })
+  const reordered = await post(page, { type: 'moveQueued', workerId: 'tender', index: 2, to: 0, expected: queueActionSnapshot(original, 'tender', { type: 'moveQueued', index: 2, to: 0 }) })
   await expect(dialog.getByRole('alert')).toContainText('This queued work changed since the editor opened.')
   await expect(dialog.getByRole('spinbutton', { name: 'Queued cycles', exact: true })).toHaveValue('4')
   await expect(dialog.getByRole('button', { name: 'Save quantity', exact: true })).toBeDisabled()
@@ -200,7 +201,7 @@ test('requires explicit reopening after a polled reorder and rejects a true in-f
   await dialog.getByRole('spinbutton', { name: 'Queued cycles', exact: true }).fill('4')
   let raced: PlayerView | undefined
   await page.route('**/api/command', async route => {
-    raced = await post(page, { type: 'moveQueued', workerId: 'tender', index: 0, to: 1 })
+    raced = await post(page, { type: 'moveQueued', workerId: 'tender', index: 0, to: 1, expected: queueActionSnapshot(reordered, 'tender', { type: 'moveQueued', index: 0, to: 1 }) })
     await route.continue()
   }, { times: 1 })
   const saving = response(page)

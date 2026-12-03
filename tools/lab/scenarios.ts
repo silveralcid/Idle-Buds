@@ -4,6 +4,7 @@ import { orderSkill } from '../../src/game/activities.ts'
 import { advance, applyCommand, createPlayer, inventoryCapacity, inventorySlotsUsed, MAX_COINS, OFFLINE_CAP_MS, workerCapacity } from '../../src/game/index.ts'
 import { sourceFor } from '../../src/game/random.ts'
 import { compileProductionChain } from '../../src/game/production-chains.ts'
+import { queueActionSnapshot } from '../../src/game/queue-actions.ts'
 import { xpForLevel } from '../../src/game/xp-curve.ts'
 import type { ActivityOrder, GameCommand, GameState, Gear, PlayerView } from '../../src/game/types.ts'
 import { JOURNEY_SCENARIOS } from './journeys.ts'
@@ -454,7 +455,8 @@ const queuedBatch: ScenarioDefinition = {
     act(context, { type: 'startActivity', order: craft('capture-kit', 2) }, 'first-order-started')
     act(context, { type: 'queueActivity', order: craft('fiber-vest') }, 'vest-queued')
     act(context, { type: 'queueActivity', order: craft('scrap-blade') }, 'blade-queued')
-    act(context, { type: 'moveQueued', index: 1, to: 0 }, 'blade-moved-first')
+    act(context, { type: 'moveQueued', index: 1, to: 0,
+      expected: queueActionSnapshot(context.observe(), 'tender', { type: 'moveQueued', index: 1, to: 0 }) }, 'blade-moved-first')
     context.check('queue-order-arranged', context.observe().activities.tender.queue.map(order => order.kind === 'craft' ? order.recipeId : '').join() === 'scrap-blade,fiber-vest')
     const visits = context.variant === 'frequent-returns' ? 6 : 1
     for (let visit = 1; visit <= visits; visit += 1) context.advanceTo(visit * 60_000 / visits)

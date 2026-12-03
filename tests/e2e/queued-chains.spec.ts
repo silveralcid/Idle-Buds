@@ -1,3 +1,4 @@
+import { queueActionSnapshot } from '../../src/game/queue-actions.ts'
 import { Pool } from 'pg'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { applyCommand, inventoryCapacity } from '../../src/game/index.ts'
@@ -248,7 +249,8 @@ test('keeps reviewed quantities frozen across a floor change and refuses a genui
 test('refuses a six-order chain in five waiting slots while retaining separate saving and authorized replacement', async ({ page }) => {
   const username = await register(page)
   const supplies = { scrap: 3, quartz: 1, 'portal-dust': 2, greens: 2, basalt: 1, resin: 1, 'mirror-bloom': 1, driftwood: 1, eel: 1 }
-  const original = run(fixture(username, supplies), { type: 'removeQueued', index: 0 })
+  const configured = fixture(username, supplies)
+  const original = run(configured, { type: 'removeQueued', index: 0, expected: queueActionSnapshot(configured, 'tender', { type: 'removeQueued', index: 0 }) })
   const details = await load(page, username, original, 'tide-kit', 'Tide Capture Kit')
   const before = await state(page), sent = requests(page), dialog = await open(page, details, 1, 'queue', false)
   await expect(dialog).toContainText('This work queue is full.')

@@ -1,3 +1,4 @@
+import { queueActionSnapshot } from '../../src/game/queue-actions.ts'
 import { describe, expect, it } from 'vitest'
 import { advance, applyCommand, assertGameCommand, inventoryCapacity, inventorySlotsUsed, publicState, RuleError } from '../../src/game/index.ts'
 import { executeCommand } from '../../src/game/commands.ts'
@@ -232,7 +233,7 @@ describe('atomic queued production setups', () => {
     for (const change of [
       { type: 'renameProductionSetup', slot: 0, name: 'Changed source' },
       { type: 'queueActivity', workerId: state.buds[0].id, order: kit },
-      { type: 'removeQueued', workerId: state.buds[0].id, index: 0 },
+      { type: 'removeQueued', workerId: state.buds[0].id, index: 0, expected: queueActionSnapshot(state, state.buds[0].id, { type: 'removeQueued', index: 0 }) },
       { type: 'startActivity', order: { kind: 'gather', nodeId: 'earth-scrap', count: 2 } },
     ] as GameCommand[]) rejects(run(state, change), confirmation, /saved setup or configured work changed/)
     rejects(run(state, { type: 'clearProductionSetup', slot: 0 }), confirmation, 'This production setup slot is empty.')
