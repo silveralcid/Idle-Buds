@@ -19,6 +19,7 @@ import { CrashBoundary, FeedbackDialog } from './ui/feedback.tsx'
 import { ActiveWork, AuthScreen, GameMenu, Mark, Navigation, Settings, WorkGlance } from './ui/shell.tsx'
 import type { GamePanelProps } from './ui/shared.tsx'
 import { QueuedProductionEditor } from './ui/queued-production.tsx'
+import { ContinuousProductionEditor } from './ui/continuous-production.tsx'
 import { number, readDestination, readFocus } from './ui/view-model.ts'
 
 type Game = ReturnType<typeof useGame>
@@ -49,6 +50,7 @@ function GameView({ state, game }: { state: PlayerView; game: Game }) {
   const [mobileOpen, setMobileOpen] = useState(false)
   const [editingNav, setEditingNav] = useState(false)
   const [queuedProduction, setQueuedProduction] = useState<{ workerId: string; index: number } | null>(null)
+  const [continuousProduction, setContinuousProduction] = useState<string | null>(null)
   const { preferences, update, stored } = usePreferences(state.name)
   const main = useRef<HTMLElement>(null)
   const navigated = useRef(false)
@@ -81,6 +83,7 @@ function GameView({ state, game }: { state: PlayerView; game: Game }) {
     state, now: state.lastAt + Math.max(0, tick - game.lastResponseAt.current),
     disabled: game.busy || Boolean(game.retry) || !game.connected, run: game.command,
     onEditQueuedProduction: (workerId, index) => { setMenu(null); setQueuedProduction({ workerId, index }) },
+    onLimitContinuousProduction: workerId => { setMenu(null); setContinuousProduction(workerId) },
   }
   const worldProps = { ...props, disabled: props.disabled || game.worldUnavailable }
   const acquisition = {
@@ -136,6 +139,7 @@ function GameView({ state, game }: { state: PlayerView; game: Game }) {
     <ChatDock mode={chatMode} setMode={setChatMode} world={game.world} {...worldProps} />
     {controller.connected && createPortal(<output className={`controller-hint ${controller.selection ? 'controller-choice' : ''}`}>{controller.selection ? <><small>{controller.selection.label} · {controller.selection.position}/{controller.selection.total}</small><strong>{controller.selection.text}</strong><small>D-pad Preview · A Confirm · B Cancel</small></> : 'A Select · B Back · Start Menu'}</output>, [...document.querySelectorAll('dialog[open]')].at(-1) ?? document.body)}
     {queuedProduction && <QueuedProductionEditor {...props} {...queuedProduction} close={() => setQueuedProduction(null)} />}
+    {continuousProduction && <ContinuousProductionEditor {...props} workerId={continuousProduction} close={() => setContinuousProduction(null)} />}
     {menu === 'activity' && <ActiveWork {...props} close={() => setMenu(null)} />}
     {menu === 'menu' && <GameMenu state={state} connected={game.connected} busy={game.busy} close={() => setMenu(null)} settings={() => setMenu('settings')} logOut={game.logOut} report={setMenu} guide={preferences.guide} toggleGuide={() => { update({ guide: !preferences.guide }); setMenu(null) }} />}
     {(menu === 'bug' || menu === 'feedback') && <FeedbackDialog kind={menu} close={() => setMenu(null)} />}
