@@ -3,6 +3,7 @@
 **Date:** December 2, 2026 (owner timezone). **Scope:** bounded first slice of [#135](https://github.com/silveralcid/Idle-Buds/issues/135), which remains open for adaptive target decisions.
 **Integration base:** `876590bfb6f575b26fd14c5bec57ef8e218560e7` (F41 integrated).
 **Local integration runtime:** `1639a390a73ccac07a3cda5d634db3a59856365c`. It is byte-identical in `src`, `server`, `tests`, `tools` and build/dependency configuration to the tested lane head `bdb6f07ad8d50d236319342928f68e0a5beb2dce`; the base difference is qualified F41 documentation and commit identity. PR/master #6 own published and actual merged SHAs.
+**Integrated:** [PR #143](https://github.com/silveralcid/Idle-Buds/pull/143), main `9342c7e4c36109189e045ac575a1109a375c726f`. The [combined continuation receipt](production-capabilities-2026-12-02.md) records final source binding and all packet merges.
 
 ## Delivered behavior and reuse
 

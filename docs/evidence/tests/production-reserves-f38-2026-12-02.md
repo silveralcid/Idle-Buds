@@ -5,6 +5,7 @@
 **Initial integrated runtime:** `e14b147cb5db72effdd0caf1206a5b15d7fbc73d`, from isolated reserve commit `e789320c36f35f7331605c47545c04a3b4789dd4`. Reconciliation retained both existing command imports; no unrelated source was replaced.
 **Combined gate source:** `d0f95549e4f68887648aebbdfe3d43c61fdc027a`, tree `8d59f1ae5639dd96be4e998c827d45eba0eb453a`, clean and unchanged throughout the run.
 **Final Lab-qualified source:** `a2831efac7487a49e15b7bb0c8292edd1f1dbbb6`. Its only delta adds the registered reserve Lab variant, two scenario tests and Lab documentation; every `src/` and `server/` file is identical to the combined gate source. Later receipt/checkpoint edits are documentation only. Publication and actual merge identity belong to the linked PR and [master #6](https://github.com/silveralcid/Idle-Buds/issues/6).
+**Integrated:** [PR #145](https://github.com/silveralcid/Idle-Buds/pull/145), main `2569a4e66db0eaa860c612b10947e2ca533a4f72`. The [combined continuation receipt](production-capabilities-2026-12-02.md) records final source binding and all packet merges.
 
 ## Delivered policy and progress behavior
 
@@ -33,7 +34,7 @@ Node 24.22.3, disposable PostgreSQL 18.7 and Chromium 158; wrappers and fixed po
 | Registered combined gate | **FAIL_OR_BLOCKED** | Only the test slot failed, because both LAN cases failed before gameplay assertions; seven other slots passed |
 | Reserve Lab and replay | PASS: 5/5 seeds, 115/115 assertions; replay MATCHED | Clean final source `a2831ef`, registered `production-recovery/reserve-boundary` variant |
 | Affected Lab/MCP follow-up | PASS: 10 cases; 22 explicitly filtered out | Scenario assertions and actual MCP protocol on `a2831ef`; 17.49 seconds |
-| Cold backup/restore | PASS | Three complete account states and migration history restored; world check loaded 3/3 with zero failures |
+| Cold backup/restore | PASS | Three complete player states restored identically; migration history present; world check loaded 3/3 with zero failures |
 
 These overlapping focused and full runs are not additive test totals. The independent graph probe used initial LCG seed 238713, 500 fixtures and final seed 4182459393; all 500 accepted queues were independently executed one cycle at a time with zero unsafe input-floor remainders or incorrect final counts. Reproducible script and source-hash manifest remain under ignored `.repo-local/f38-reserve-review*`; integrated summary `.repo-local/verification/f38-reserve-review-integrated.json`. This is synthetic review evidence, not human gameplay evidence.
 
@@ -55,7 +56,7 @@ npm run test:restore
 
 The explicit reserve run took 86 ms, with zero failed or incomplete cases. Its source digest is `ee575a3183e2daf6cf296698271169998c9760f25db2f74d220c7dbab245967e`; scenario, fixture and policy versions are 2, save version 4 and battle rules 2. Replay matched source, ordered actions, assertions, metrics and terminal state. The subsequent registered default Lab receipt `20261203T015408Z-53cf16b3` passed all 4 cases / 34 assertions. Full lint and typecheck also passed after the Lab-only change. The full 817-test/browser sweep was not repeated for that isolated test-tool delta, and its original overall result remains unchanged.
 
-Cold restore ran on `a2831ef` using a new disposable PostgreSQL cluster, never owner saves. It rejected backup/restore while running, detected corruption, retained a pre-restore copy, restored identical full player rows and migration history, and loaded all three restored saves. The existing restore fixtures do not separately seed reserve-held state; the new real PostgreSQL reserve tests own that persistence/restart coverage. Raw logs, registered receipts and Lab artifacts remain under ignored `.repo-local/verification`, `.repo-local/runs` and `.repo-local/lab/runs`.
+Cold restore ran on `a2831ef` using a new disposable PostgreSQL cluster, never owner saves. It rejected backup/restore while running, detected corruption, retained a pre-restore copy, restored identical full player rows, and loaded all three restored saves. Migration history remained present and current migrations loaded successfully; the check does not compare before/after migration rows for equality. The existing restore fixtures do not separately seed reserve-held state; the new real PostgreSQL reserve tests own that persistence/restart coverage. Raw logs, registered receipts and Lab artifacts remain under ignored `.repo-local/verification`, `.repo-local/runs` and `.repo-local/lab/runs`.
 
 ## Reproduced correction
 

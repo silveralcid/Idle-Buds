@@ -4,7 +4,7 @@
 
 ## Later selected continuation
 
-The owner's later December 2 instruction selects independent saved authoring (F41 #141), fixed replenishment batches (F39A within #135), single-worker crafting chains (F40A within #136), then ordinary-craft reserve floors (F38 #134). [Current Release](CURRENT-RELEASE.md#production-capabilities-continuation) owns these new decisions. The ranking and unresolved-policy assessment below preserve the earlier investigation checkpoint; they are not the current implementation order. Live issues and the existing [continuation](../prompts/foundation-expansion-continuation.md) own subsequent delivery.
+The owner's later December 2 instruction selects independent saved authoring (F41 #141), fixed replenishment batches (F39A within #135), single-worker crafting chains (F40A within #136), then ordinary-craft reserve floors (F38 #134). [Current Release](CURRENT-RELEASE.md#production-capabilities-continuation) owns these new decisions. The ranking and unresolved-policy assessment below preserve the earlier investigation checkpoint; they are not the current implementation order. All four bounded packets subsequently integrated through PRs #142–#145; see the [production receipt](../evidence/tests/production-capabilities-2026-12-02.md). Broader adaptive #135 and multi-worker/gathering/adaptive #136 remain open. Live issues and the existing [continuation](../prompts/foundation-expansion-continuation.md) own the next exact action.
 
 ## Source and integration checkpoint
 

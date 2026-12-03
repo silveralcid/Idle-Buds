@@ -3,6 +3,7 @@
 **Date:** December 2, 2026 (owner timezone). **Scope:** first slice of [#136](https://github.com/silveralcid/Idle-Buds/issues/136), which remains open for broader orchestration decisions.
 **Integration base:** `9342c7e4c36109189e045ac575a1109a375c726f` (F39A integrated).
 **Integrated runtime candidate:** `0121143be0f4e13c1892420bdad6c90932078936`. Isolated implementation `0127a987a368a23190c4bd99b8d3f1b198cbc945` and test follow-up `2c4aa7987237851f9dcb1ac7df79e13e5664b74c` were applied onto this base. Additive command imports, recipe controls and owner documentation conflicts were reconciled while retaining both B/C capabilities and the polling-selection correction. PR/master #6 own publication and actual merge identity.
+**Integrated:** [PR #144](https://github.com/silveralcid/Idle-Buds/pull/144), main `b4f7995e6e93a5a7fbe1e4506bb476ff740be471`. The [combined continuation receipt](production-capabilities-2026-12-02.md) records final source binding and all packet merges.
 
 ## Player result and implementation
 
