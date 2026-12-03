@@ -12,6 +12,7 @@ export interface GamePanelProps {
   disabled: boolean
   run: RunCommand
   onEditQueuedProduction: (workerId: string, index: number) => void
+  onLimitContinuousProduction: (workerId: string) => void
 }
 
 export function Amounts({ items, inventory }: { items: Record<string, number>; inventory?: Record<string, number> }) {

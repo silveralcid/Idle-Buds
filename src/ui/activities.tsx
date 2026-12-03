@@ -33,7 +33,7 @@ export function ActivityMonitor(props: GamePanelProps) {
   </section>
 }
 
-export function Assignment({ activity, state, now, disabled, run, onEditQueuedProduction }: GamePanelProps & { activity: Activity }) {
+export function Assignment({ activity, state, now, disabled, run, onEditQueuedProduction, onLimitContinuousProduction }: GamePanelProps & { activity: Activity }) {
   const running = activity.nextAt !== null
   const assigned = activityAssigned(activity)
   const remaining = running ? Math.max(0, activity.nextAt! - now) : activity.remainingMs
@@ -41,8 +41,10 @@ export function Assignment({ activity, state, now, disabled, run, onEditQueuedPr
   return <div className="assignment-strip stack tight">
     <div className="spread"><strong>{activityName(activity.order)}</strong><small>{budName(state, activity.workerId)}</small></div>
     <progress max={activity.durationMs} value={elapsed} aria-label={`${activityName(activity.order)} cycle progress`} />
-    <div className="spread"><small className={running ? 'cycle' : 'attention'}>{running ? remaining ? duration(remaining) : 'Resolving…' : activity.stopReason ?? 'Paused'}{running && activity.remainingCount !== null && ` · ${number(activity.remainingCount)} left`}</small>
+    <div className="spread"><small className={running ? 'cycle' : 'attention'}>{running ? remaining ? duration(remaining) : 'Resolving…' : activity.stopReason ?? 'Paused'}{assigned && activity.remainingCount !== null && ` · ${number(activity.remainingCount)} left`}</small>
       {assigned && <div className="row">
+        {activity.order.kind !== 'battle' && activity.status !== 'complete' && activity.remainingCount === null && productionOrderCount(activity.order) === null
+          && <button className="small quiet" aria-label={`Limit ${activityName(activity.order)} cycles`} disabled={disabled} onClick={() => onLimitContinuousProduction(activity.workerId)}>Limit cycles</button>}
         {(running || activity.status === 'blocked') && <button className="small quiet" disabled={disabled} onClick={() => void run({ type: 'pauseActivity', workerId: activity.workerId })}>Pause</button>}
         {!running && activity.status === 'paused' && <button className="small quiet" disabled={disabled} onClick={() => void run({ type: 'resumeActivity', workerId: activity.workerId })}>Resume</button>}
         <button className="small quiet" disabled={disabled} onClick={() => void run({ type: 'stopActivity', workerId: activity.workerId })}>Stop</button>

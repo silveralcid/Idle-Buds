@@ -136,6 +136,8 @@ function command(value: Record<string, unknown>): boolean {
     case 'moveQueued': return matches('workerId', 'index', 'to') && worker && position(value.index) && position(value.to)
     case 'editQueuedProductionCount': return matches('workerId', 'index', 'count', 'expected') && id(value.workerId) && position(value.index)
       && typeof value.count === 'number' && Number.isSafeInteger(value.count) && value.count >= 1 && value.count <= MAX_ORDER_COUNT && intentSnapshot(value.expected)
+    case 'limitContinuousProduction': return matches('workerId', 'count', 'expected') && id(value.workerId)
+      && typeof value.count === 'number' && Number.isSafeInteger(value.count) && value.count >= 1 && value.count <= MAX_ORDER_COUNT && intentSnapshot(value.expected)
     case 'pauseActivity':
     case 'resumeActivity':
     case 'stopActivity': return matches('workerId') && worker
