@@ -89,6 +89,10 @@ This table preserves the original dependency order and rationale. Do not treat i
 
 This is a dependency graph, not permission for eighteen concurrent writers. One integrator owns shared rules/contracts. Delegate bounded read-only review or disjoint edits only when it reduces total work; check recent branch/PR activity before claiming a row. Supporting defects may become small linked subissues within scope. New independent game systems do not silently join the queue.
 
+## December 3 continuation after F47
+
+Fresh starting main `6ff42fc6c63dfbae7d264fdd7f2617dd63d991da` had no open PRs or unfinished selected production acceptance. Renewed continuation and independent source qualification select [F48 #160](https://github.com/silveralcid/Idle-Buds/issues/160), direct finite gathering through existing commands, then [F49 #161](https://github.com/silveralcid/Idle-Buds/issues/161), independent formation-preset authoring with existing application rules. The [completed F48 plan](../plans/completed/finite-gathering-f48-2026-12-03.md) assigns disjoint owners and one integrator. Its [receipt](../evidence/tests/finite-gathering-f48-2026-12-03.md) records 103 affected automated and 50 desktop/narrow browser passes, selected registered static/Lab/content and 79 helper passes. #160/#6 own exact publication/integration. F49 develops in a separate worktree and must reconcile actual F48 main before acceptance. No further packet is selected; #135/#136 broader policies, C05 and LAN/physical acceptance retain their separate status. The [canonical continuation](../prompts/foundation-expansion-continuation.md) owns the exact next action and source-bound results.
+
 ## Value and stopping rules
 
 Every gameplay PR states the player decision or convenience delivered and demonstrates it through a real interaction. Enabling work identifies which accepted feature it unblocks. Use the existing Lab, catalog validator, deterministic rules tests, PostgreSQL integration and Playwright journeys. A01/A02 should fill concrete gaps, not become a new testing platform. Test quantity is not a success metric.

@@ -19,6 +19,7 @@ import { WorkerComparison } from './worker-comparison.tsx'
 import { compareProductionWorker } from './worker-model.ts'
 import { ProductionChainControls } from './production-chains.tsx'
 import { ProductionReserves } from './production-reserves.tsx'
+import { FiniteGathering } from './finite-gathering.tsx'
 import type { ProductionOption } from './production-model.ts'
 import type { GamePanelProps } from './shared.tsx'
 import './production.css'
@@ -146,6 +147,7 @@ export function ProductionPanel({ skill, focus, ...props }: GamePanelProps & { s
       </div>
       <section className="surface resource-list stack tight" aria-label={`${skill} activities`}>
         <div className="spread"><h2>{gather ? 'Resources' : 'Recipes'}</h2><small>{options.filter((option) => !option.requirement).length}/{options.length}</small></div>
+        <FiniteGathering {...props} skill={skill} options={options} initialNodeId={selected?.order.kind === 'gather' ? selected.order.nodeId : undefined} />
         <div className="resource-options">{options.map((option) => {
           const running = tender?.nextAt !== null && sameOrder(tender?.order, option.order)
           return <button key={option.key} className="resource-option" data-selected={selected?.key === option.key} data-active={running} aria-label={`${option.order.kind === 'gather' ? 'Gather' : 'Select'} ${option.label}`} aria-pressed={running} disabled={disabled || (option.order.kind === 'gather' && Boolean(option.requirement))} onClick={() => {
