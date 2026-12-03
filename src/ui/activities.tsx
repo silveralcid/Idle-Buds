@@ -47,21 +47,27 @@ export function Assignment({ activity, state, now, disabled, run }: GamePanelPro
         <button className="small quiet" disabled={disabled} onClick={() => void run({ type: 'stopActivity', workerId: activity.workerId })}>Stop</button>
       </div>}
     </div>
-    {activity.queue.length > 0 && <ol className="assignment-queue clean-list" aria-label={`${budName(state, activity.workerId)} queue`}>{activity.queue.map((order, index) => {
-      const name = activityName(order), count = order.count ?? 1, last = index === activity.queue.length - 1
-      const inputs = order.kind === 'craft' ? Object.fromEntries(Object.entries(RECIPES[order.recipeId].inputs).map(([id, amount]) => [id, amount * count])) : null
-      return <li key={index} className="queue-entry stack tight">
-        <div className="spread"><span><small>{index + 1}.</small> <strong>{name} × {number(count)}</strong></span>
-          <span className="row">
-            <button className="small quiet" aria-label={`Move ${name} up`} disabled={disabled || index === 0} onClick={() => void run({ type: 'moveQueued', workerId: activity.workerId, index, to: index - 1 })}>Up</button>
-            <button className="small quiet" aria-label={`Move ${name} down`} disabled={disabled || last} onClick={() => void run({ type: 'moveQueued', workerId: activity.workerId, index, to: index + 1 })}>Down</button>
-            <button className="small quiet" aria-label={`Remove ${name} from queue`} disabled={disabled} onClick={() => void run({ type: 'removeQueued', workerId: activity.workerId, index })}>Remove</button>
-          </span></div>
-        {inputs && <Amounts items={inputs} inventory={state.inventory} />}
-      </li>
-    })}</ol>}
+    <ActivityQueue {...{ activity, state, disabled, run }} />
     {activity.status === 'blocked' && activity.stopReason?.includes('Inventory full') && <a className="assignment-storage" href="#inventory">Manage inventory</a>}
   </div>
+}
+
+/** Shared waiting-order controls for production assignments and the Tender's patrol. */
+export function ActivityQueue({ activity, state, disabled, run }: Pick<GamePanelProps, 'state' | 'disabled' | 'run'> & { activity: Activity }) {
+  if (!activity.queue.length) return null
+  return <ol className="assignment-queue clean-list" aria-label={`${budName(state, activity.workerId)} queue`}>{activity.queue.map((order, index) => {
+    const name = activityName(order), count = order.count ?? 1, last = index === activity.queue.length - 1
+    const inputs = order.kind === 'craft' ? Object.fromEntries(Object.entries(RECIPES[order.recipeId].inputs).map(([id, amount]) => [id, amount * count])) : null
+    return <li key={index} className="queue-entry stack tight">
+      <div className="spread"><span><small>{index + 1}.</small> <strong>{name} × {number(count)}</strong></span>
+        <span className="row">
+          <button className="small quiet" aria-label={`Move ${name} up`} disabled={disabled || index === 0} onClick={() => void run({ type: 'moveQueued', workerId: activity.workerId, index, to: index - 1 })}>Up</button>
+          <button className="small quiet" aria-label={`Move ${name} down`} disabled={disabled || last} onClick={() => void run({ type: 'moveQueued', workerId: activity.workerId, index, to: index + 1 })}>Down</button>
+          <button className="small quiet" aria-label={`Remove ${name} from queue`} disabled={disabled} onClick={() => void run({ type: 'removeQueued', workerId: activity.workerId, index })}>Remove</button>
+        </span></div>
+      {inputs && <Amounts items={inputs} inventory={state.inventory} />}
+    </li>
+  })}</ol>
 }
 
 function CraftQuantity({ continuous, setContinuous, count, setCount }: {
