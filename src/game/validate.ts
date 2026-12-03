@@ -120,6 +120,7 @@ function command(value: Record<string, unknown>): boolean {
   const matches = (...fields: string[]) => keys(value, ['type', ...fields])
   const worker = value.workerId === undefined || id(value.workerId)
   switch (value.type) {
+    case 'queueReplenishment':
     case 'replenishProduction': return matches('recipeId', 'workerId', 'desiredStock', 'expectedCycles', 'expectedWork')
       && definedId(RECIPES, value.recipeId) && id(value.workerId) && replenishmentCount(value.desiredStock)
       && replenishmentCount(value.expectedCycles) && intentSnapshot(value.expectedWork)

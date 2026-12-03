@@ -1,5 +1,5 @@
 import { NODES, RECIPES, SPECIES } from '../data/index.ts'
-import { activityDuration, startActivity } from '../game/activities.ts'
+import { activityDuration, queueActivity, startActivity } from '../game/activities.ts'
 import { activityAssigned } from '../game/breeding.ts'
 import { RuleError, TENDER_ID } from '../game/limits.ts'
 import { draftProductionPlanPreview } from '../game/production-plans.ts'
@@ -20,13 +20,14 @@ export interface WorkerOrderComparison {
   orders: WorkerOrderView[]
   commitments: string[]
   replacing?: PlayerView['activities'][string]
+  keeping?: PlayerView['activities'][string]
   displaced: string[]
   error?: string
   waiting?: string
 }
 
 /** Actual selected intent only. Rehearse existing commands on a private copy; never move a worker. */
-export function compareProductionWorker(state: PlayerView, workerId: string, orders: ProductionOrder[], mode: 'order' | 'plan'): WorkerOrderComparison {
+export function compareProductionWorker(state: PlayerView, workerId: string, orders: ProductionOrder[], mode: 'order' | 'plan' | 'queue'): WorkerOrderComparison {
   const result: WorkerOrderComparison = { workerId, orders: [], commitments: [], displaced: [] }
   const bud = workerId === TENDER_ID ? undefined : state.buds.find(entry => entry.id === workerId)
   if (workerId !== TENDER_ID && !bud) return { ...result, error: 'This Bud is unavailable.' }
@@ -34,7 +35,10 @@ export function compareProductionWorker(state: PlayerView, workerId: string, ord
   if (state.breeding?.primaryId === workerId || state.breeding?.secondaryId === workerId) result.commitments.push('Breeding')
   const current = state.activities[workerId]
   if (current && activityAssigned(current)) result.commitments.push(`Current work: ${current.status}`)
-  if (current) result.replacing = current
+  if (current) {
+    if (mode === 'queue') result.keeping = current
+    else result.replacing = current
+  }
   try {
     if (!orders.length || mode === 'order' && orders.length !== 1) throw new RuleError('Choose a production order to compare.')
     for (const order of orders) {
@@ -51,6 +55,9 @@ export function compareProductionWorker(state: PlayerView, workerId: string, ord
       const preview = draftProductionPlanPreview(state, { name: 'Comparison', orders }, workerId)
       result.error = preview.error
       if (preview.activity?.status === 'blocked') result.waiting = preview.activity.stopReason
+    } else if (mode === 'queue') {
+      const candidate = structuredClone(state)
+      for (const order of structuredClone(orders)) queueActivity(candidate, workerId, order)
     } else {
       const candidate = structuredClone(state)
       startActivity(candidate, workerId, structuredClone(orders[0]), state.lastAt)

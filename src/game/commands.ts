@@ -7,7 +7,7 @@ import { canReceiveGear, spendCoins, takeItems, upgradeRequirement } from './pro
 import { applyPreset, clearPreset, renamePreset, savePreset } from './presets.ts'
 import { applyProductionPlan, authorProductionPlan, clearProductionPlan, queueProductionPlan, renameProductionPlan, saveProductionPlan } from './production-plans.ts'
 import { applyProductionSetup, authorProductionSetup, clearProductionSetup, queueProductionSetup, renameProductionSetup, saveProductionSetup } from './production-setups.ts'
-import { replenishProduction } from './production-replenishment.ts'
+import { queueReplenishment, replenishProduction } from './production-replenishment.ts'
 import { setProductionReserve } from './production-reserves.ts'
 import { applyProductionChain } from './production-chains.ts'
 import { BATTLE_IDLE_MESSAGE, equipRequirements, requireMet, techniqueRequirements, UNEQUIP_STORAGE_MESSAGE, unlockEligibleZones, upgradeRequirements } from './requirements.ts'
@@ -133,6 +133,7 @@ export function executeCommand(state: GameState, command: GameCommand, now: numb
     case 'applyProductionSetup': return applyProductionSetup(state, command.slot, command.workerIds, now)
     case 'queueProductionSetup': return queueProductionSetup(state, command.slot, command.workerIds, command.expected)
     case 'replenishProduction': return replenishProduction(state, command, now)
+    case 'queueReplenishment': return queueReplenishment(state, command)
     case 'attemptChallenge': return attemptChallenge(state, command.challengeId)
     case 'eat':
       requireRule(state.foodUntil <= now, 'A food bonus is already active.')
