@@ -1,5 +1,5 @@
 import { AFFINITIES, CAPTURE_ITEMS, CHALLENGES, FOOD_DURATION, ITEM_DEFINITIONS, NODES, RECIPES, SPECIES, UPGRADES, ZONES } from '../data/catalog.ts'
-import { MAX_CAPTURE_RULES, MAX_ORDER_COUNT, MAX_PRESETS, MAX_PRODUCTION_PLANS, MAX_PRODUCTION_SETUPS, MAX_SETUP_WORKERS, MAX_QUEUE, PRESET_NAME_MAX, PRODUCTION_PLAN_NAME_MAX, PRODUCTION_INTENT_SNAPSHOT_MAX, requireRule } from './limits.ts'
+import { MAX_CAPTURE_RULES, MAX_ORDER_COUNT, MAX_PRESETS, MAX_PRODUCTION_PLANS, MAX_PRODUCTION_SETUPS, MAX_SETUP_WORKERS, MAX_QUEUE, PRESET_NAME_MAX, PRESET_INTENT_SNAPSHOT_MAX, PRODUCTION_PLAN_NAME_MAX, PRODUCTION_INTENT_SNAPSHOT_MAX, requireRule } from './limits.ts'
 import type { GameCommand } from './types.ts'
 
 const TECHNIQUES = ['Guard', 'Strike', 'Mend']
@@ -46,6 +46,12 @@ function position(value: unknown): boolean {
 
 function presetSlot(value: unknown): boolean {
   return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 && value < MAX_PRESETS
+}
+
+function formationPreset(value: unknown): boolean {
+  return record(value) && keys(value, ['name', 'budIds', 'weapon', 'armor'])
+    && typeof value.name === 'string' && value.name.length >= 1 && value.name.length <= PRESET_NAME_MAX
+    && arrayOf(value.budIds, 5, id) && (value.weapon === null || id(value.weapon)) && (value.armor === null || id(value.armor))
 }
 
 function productionPlanSlot(value: unknown): boolean {
@@ -151,6 +157,8 @@ function command(value: Record<string, unknown>): boolean {
     case 'eat': return matches('itemId') && definedId(FOOD_DURATION, value.itemId)
     case 'savePreset':
     case 'renamePreset': return matches('slot', 'name') && presetSlot(value.slot) && typeof value.name === 'string' && value.name.length >= 1 && value.name.length <= PRESET_NAME_MAX
+    case 'authorPreset': return matches('slot', 'preset', 'expected') && presetSlot(value.slot) && formationPreset(value.preset)
+      && typeof value.expected === 'string' && value.expected.length >= 1 && value.expected.length <= PRESET_INTENT_SNAPSHOT_MAX
     case 'attemptChallenge': return matches('challengeId') && definedId(CHALLENGES, value.challengeId)
     case 'applyPreset':
     case 'clearPreset': return matches('slot') && presetSlot(value.slot)

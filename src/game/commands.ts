@@ -4,7 +4,7 @@ import { attemptChallenge } from './challenges.ts'
 import { activityAssigned, hatchEgg, isBudCommitted, startBreeding } from './breeding.ts'
 import { requireRule, TENDER_ID } from './limits.ts'
 import { canReceiveGear, spendCoins, takeItems, upgradeRequirement } from './progression.ts'
-import { applyPreset, clearPreset, renamePreset, savePreset } from './presets.ts'
+import { applyPreset, authorPreset, clearPreset, renamePreset, savePreset } from './presets.ts'
 import { applyProductionPlan, authorProductionPlan, clearProductionPlan, queueProductionPlan, renameProductionPlan, saveProductionPlan } from './production-plans.ts'
 import { applyProductionSetup, authorProductionSetup, clearProductionSetup, queueProductionSetup, renameProductionSetup, saveProductionSetup } from './production-setups.ts'
 import { queueReplenishment, replenishProduction } from './production-replenishment.ts'
@@ -115,6 +115,7 @@ export function executeCommand(state: GameState, command: GameCommand, now: numb
       else state.mealPlan = { itemId: command.itemId, reserve: command.reserve ?? 0 }
       return command.itemId === null ? 'Meal plan off.' : 'Meal plan set.'
     case 'savePreset': return savePreset(state, command.slot, command.name)
+    case 'authorPreset': return authorPreset(state, command.slot, command.preset, command.expected)
     case 'renamePreset': return renamePreset(state, command.slot, command.name)
     case 'applyPreset': return applyPreset(state, command.slot)
     case 'clearPreset': return clearPreset(state, command.slot)

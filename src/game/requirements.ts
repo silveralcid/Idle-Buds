@@ -5,7 +5,7 @@ import { LEARN_MIN_LEVEL, MAX_QUEUE, requireRule, TENDER_ID } from './limits.ts'
 import { budLevelForXp, inventoryCapacity, inventorySlotsUsed, itemCount, levelForXp, upgradeRequirement } from './progression.ts'
 import { activityAssigned, isBudCommitted } from './breeding.ts'
 import type { ItemSource } from '../data/item-index.ts'
-import type { ActivityOrder, Bud, GameState, Gear, PlayerView, Skill, Upgrade, ZoneId } from './types.ts'
+import type { ActivityOrder, Bud, FormationPreset, GameState, Gear, PlayerView, Skill, Upgrade, ZoneId } from './types.ts'
 
 /** The single owner of every "can the player do this" rule. Commands throw `message`; the UI shows `label` plus progress. */
 export interface Requirement {
@@ -153,6 +153,11 @@ const preset = (met: boolean, label: string, message: string): Requirement => ({
 export function presetRequirements(state: PlayerView, slot: number): Requirement[] {
   const saved = state.presets?.[slot]
   if (!saved) return [preset(false, 'Save a preset in this slot first', 'This preset slot is empty.')]
+  return draftPresetRequirements(state, saved)
+}
+
+/** The same application checks for a local draft, without writing to a saved slot or live formation. */
+export function draftPresetRequirements(state: PlayerView, saved: FormationPreset): Requirement[] {
   const patrol = state.activities[TENDER_ID]
   const missing = saved.budIds.filter((id) => !state.buds.some((bud) => bud.id === id)).length
   const gear = (['weapon', 'armor'] as const).flatMap((gearSlot) => {

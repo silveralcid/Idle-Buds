@@ -309,6 +309,7 @@ export type GameCommand =
   | { type: 'eat'; itemId: string }
   | { type: 'setMealPlan'; itemId: string | null; reserve?: number }
   | { type: 'savePreset' | 'renamePreset'; slot: number; name: string }
+  | { type: 'authorPreset'; slot: number; preset: FormationPreset; expected: string }
   | { type: 'applyPreset' | 'clearPreset'; slot: number }
   | { type: 'saveProductionPlan'; slot: number; name: string; workerId?: string }
   | { type: 'authorProductionPlan'; slot: number; plan: ProductionPlan; expected: string }
