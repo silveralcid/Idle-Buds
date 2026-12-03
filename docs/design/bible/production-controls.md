@@ -2,6 +2,14 @@
 
 Canonical detail owner for the production continuation and its bounded follow-ups, under [progression and production](06-progression-and-production.md). [Current Release](../../project/CURRENT-RELEASE.md#production-capabilities-continuation) retains scope authority. These decisions were selected after the earlier foundation program.
 
+## Direct finite gathering (F48)
+
+Gathering pages offer an optional local preparation dialog before any work changes. Choose a canonical node in that gathering skill, an explicit Tender or owned Bud, and 1–10,000 integer cycles. The existing resource buttons still start continuous gathering. Local selectors, worker comparisons and Cancel send no commands, and ordinary polling preserves the draft. Missing workers remain visibly unavailable until explicitly replaced.
+
+Placement distinguishes ordinary start/replacement from appending after current work. The review uses existing actual-order worker comparisons to show selected work and queued orders that will be replaced, unfinished progress discarded and any displaced Bud, or the current work and tail that queueing keeps. Appending requires finite current work and a free waiting slot, retains five waiting slots and ordinary Bud aptitude/assigned-skill/commitment rules, and does not resume paused work. Pending output, other workers and saved intent remain intact under existing commands after elapsed-time reconciliation.
+
+Quantities are cycles, not guaranteed item quantities or desired stock. Tools, food, worker rules, bonuses and storage keep their existing effects. This is a direct consumer of `startActivity` and `queueActivity`, with ordinary manual-command validation and receipts; it introduces no new confirmation protocol, saved field, scheduler, automatic gathering chain, stock reservation or adaptive behavior.
+
 ## Independent saved authoring (F41)
 
 Players may create or edit saved production intent without first configuring a live worker. Native order editors use existing gathering and crafting definitions, configured cycle quantities, optional maker signatures, add/remove/reorder controls, material previews and actual worker comparisons. Existing capture-current-work controls remain. Saving and applying are separate actions; preview and cancel send no gameplay command. A draft stays local while ordinary polling updates progress and eligibility.
