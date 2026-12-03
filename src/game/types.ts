@@ -315,4 +315,5 @@ export type GameCommand =
   | { type: 'renameProductionSetup'; slot: number; name: string }
   | { type: 'applyProductionSetup'; slot: number; workerIds: string[] }
   | { type: 'clearProductionSetup'; slot: number }
+  | { type: 'replenishProduction'; recipeId: string; workerId: string; desiredStock: number; expectedCycles: number; expectedWork: string }
   | { type: 'attemptChallenge'; challengeId: string }

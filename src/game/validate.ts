@@ -64,6 +64,10 @@ function intentSnapshot(value: unknown): boolean {
   return typeof value === 'string' && value.length >= 1 && value.length <= PRODUCTION_INTENT_SNAPSHOT_MAX
 }
 
+function replenishmentCount(value: unknown): boolean {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 && value <= MAX_ORDER_COUNT
+}
+
 function productionName(value: unknown): boolean {
   return typeof value === 'string' && value.length >= 1 && value.length <= PRODUCTION_PLAN_NAME_MAX
 }
@@ -105,6 +109,9 @@ function command(value: Record<string, unknown>): boolean {
   const matches = (...fields: string[]) => keys(value, ['type', ...fields])
   const worker = value.workerId === undefined || id(value.workerId)
   switch (value.type) {
+    case 'replenishProduction': return matches('recipeId', 'workerId', 'desiredStock', 'expectedCycles', 'expectedWork')
+      && definedId(RECIPES, value.recipeId) && id(value.workerId) && replenishmentCount(value.desiredStock)
+      && replenishmentCount(value.expectedCycles) && intentSnapshot(value.expectedWork)
     case 'startActivity':
     case 'queueActivity': return matches('order', 'workerId') && worker && order(value.order)
     case 'removeQueued': return matches('workerId', 'index') && worker && position(value.index)

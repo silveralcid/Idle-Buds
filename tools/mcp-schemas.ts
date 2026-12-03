@@ -35,6 +35,8 @@ const asset = z.discriminatedUnion('kind', [
 
 /** Descriptive protocol schema; the existing decodeCommand remains the authoritative validator. */
 export const commandSchema = z.discriminatedUnion('type', [
+  z.strictObject({ type: z.literal('replenishProduction'), recipeId: defined(RECIPES), workerId: identifier,
+    desiredStock: z.number().int().min(0).max(MAX_ORDER_COUNT), expectedCycles: z.number().int().min(0).max(MAX_ORDER_COUNT), expectedWork: intentSnapshot }),
   z.strictObject({ type: z.enum(['startActivity', 'queueActivity']), order, workerId }),
   z.strictObject({ type: z.literal('removeQueued'), workerId, index: z.number().int().min(0).max(MAX_QUEUE - 1) }),
   z.strictObject({ type: z.literal('moveQueued'), workerId, index: z.number().int().min(0).max(MAX_QUEUE - 1), to: z.number().int().min(0).max(MAX_QUEUE - 1) }),
