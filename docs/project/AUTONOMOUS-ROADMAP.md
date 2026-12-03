@@ -54,6 +54,8 @@ The later owner instruction selects [F41 saved authoring #141](https://github.co
 
 The subsequent `CONTINUE` adds one qualified conditional connection: [F42 #147](https://github.com/silveralcid/Idle-Buds/issues/147), copying a reviewed individual plan into one setup draft entry. Its [scope](CURRENT-RELEASE.md#conditional-continuation-f42-plan-reuse) reuses existing authoring and application without changing execution. The [F42 receipt](../evidence/tests/production-plan-reuse-f42-2026-12-02.md) records 58 affected unit/database and 26 desktop/narrow browser passes; the issue owns live integration. No broader automation family is selected.
 
+The December 3 implementation continuation selects [F43 #150](https://github.com/silveralcid/Idle-Buds/issues/150), saving a reviewed replenishment batch directly as a finite plan while live work continues. Its [scope](CURRENT-RELEASE.md#conditional-continuation-f43-save-replenishment-batches) connects existing arithmetic and authoring, then reuses F42 for later setup composition. The separate fixed save review avoids confusing a stale application confirmation with the newly saved count. It adds no target maintenance or production rule. The [F43 receipt](../evidence/tests/production-batch-plans-f43-2026-12-03.md) records 65 affected unit/database and 44 browser passes; #150 owns publication and merge status.
+
 ## Prior gameplay delivery queue (November 30)
 
 This table preserves the original dependency order and rationale. Do not treat it as a fresh to-do list. An issue already satisfied on current main should be verified and closed with evidence, not reimplemented. GitHub issue state is authoritative for completion; never infer completion from this static list.

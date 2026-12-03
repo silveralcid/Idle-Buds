@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import { RECIPES } from '../data/index.ts'
-import { MAX_ORDER_COUNT, MAX_PRODUCTION_PLANS, PRODUCTION_PLAN_NAME_MAX, TENDER_ID } from '../game/limits.ts'
+import { MAX_ORDER_COUNT, TENDER_ID } from '../game/limits.ts'
 import type { MaterialChoices, MaterialPlan } from '../game/material-plan.ts'
 import { productionChainPreview } from '../game/production-chains.ts'
-import { authorProductionPlanReason, productionIntentSnapshot, productionOrderCount } from '../game/production-plans.ts'
+import { productionOrderCount } from '../game/production-plans.ts'
 import type { Activity, FiniteCraftOrder, ProductionOrder } from '../game/types.ts'
+import { FixedProductionPlanSave } from './fixed-production-plan-save.tsx'
 import { MaterialPlanner } from './material-plan.tsx'
 import { Modal, type GamePanelProps } from './shared.tsx'
 import { activityName, budName, budOptionLabel, itemName, number } from './view-model.ts'
@@ -20,7 +21,7 @@ interface Confirmation {
   expected: string
   replacing?: Pick<Activity, 'order' | 'queue'>
 }
-interface SavedChain { slot: number; name: string; orders: FiniteCraftOrder[]; expected: string }
+interface SavedChain { name: string; orders: FiniteCraftOrder[] }
 
 function ChainOrders({ orders }: { orders: readonly FiniteCraftOrder[] }) {
   return <ol className="stack tight" aria-label="Compiled orders">{orders.map((order, index) => <li key={index}>
@@ -52,34 +53,12 @@ function ChainDialog({ state, disabled, run, initialRoot, initialWorkerId, close
   const preview = productionChainPreview(state, root, workerId, choices)
   const changed = Boolean(confirmed && confirmed.expected !== preview.expected)
   const unavailable = workerId !== TENDER_ID && !state.buds.some(bud => bud.id === workerId)
-  const saveChanged = saving && saving.expected !== productionIntentSnapshot(state.productionPlans?.[saving.slot] ?? null)
-  const saveReason = saving ? authorProductionPlanReason({ name: saving.name, orders: saving.orders }) : undefined
   const selectWorker = (id: string) => { setWorkerId(id); setConfirmed(null) }
   return <Modal title="Crafting chain" close={close}>
-    {saving ? <form className="stack" onSubmit={async event => {
-      event.preventDefault()
-      if (saveChanged || saveReason) return
-      if (await run({ type: 'authorProductionPlan', slot: saving.slot, plan: { name: saving.name, orders: saving.orders }, expected: saving.expected })) close()
-    }}>
-      <h3>Save compiled plan</h3>
+    {saving ? <FixedProductionPlanSave {...{ state, disabled, run, close }} source="chain" initialName={saving.name} orders={saving.orders} back={() => setSaving(null)}>
       <p>Saves these ordinary fixed orders. Current work continues unchanged. Stock assumptions are not saved, and this plan does not adapt to later inventory changes.</p>
       <ChainOrders orders={saving.orders} />
-      <label>Chain plan slot<select value={saving.slot} disabled={disabled} onChange={event => {
-        const slot = Number(event.target.value)
-        setSaving({ ...saving, slot, expected: productionIntentSnapshot(state.productionPlans?.[slot] ?? null) })
-      }}>
-        {Array.from({ length: MAX_PRODUCTION_PLANS }, (_, slot) => <option key={slot} value={slot}>Slot {slot + 1} · {state.productionPlans?.[slot]?.name ?? 'Empty'}</option>)}
-      </select></label>
-      <label>Chain plan name<input required maxLength={PRODUCTION_PLAN_NAME_MAX} value={saving.name} disabled={disabled} onChange={event => setSaving({ ...saving, name: event.target.value })} /></label>
-      {state.productionPlans?.[saving.slot] && <p className="attention">Saving replaces “{state.productionPlans[saving.slot]!.name}” in this slot.</p>}
-      {saveReason && <p className="shortfall">Cannot save: {saveReason}</p>}
-      {saveChanged && <p className="shortfall" role="alert">This saved plan changed while you were editing. Return to the chain and choose the slot again.</p>}
-      <div className="row">
-        <button type="submit" className="primary" disabled={disabled || Boolean(saveReason) || Boolean(saveChanged)}>Save compiled plan</button>
-        <button type="button" disabled={disabled} onClick={() => setSaving(null)}>Back to chain</button>
-        <button type="button" disabled={disabled} onClick={close}>Cancel</button>
-      </div>
-    </form> : <div className="stack">
+    </FixedProductionPlanSave> : <div className="stack">
       <p>Prepare intermediate crafts and a final finite recipe for one worker, using materials you already hold. The chain must fit six orders.</p>
       <p>Final recipe: <strong>{RECIPES[root.recipeId].name}</strong></p>
       <label>Final recipe cycles<input type="number" min={1} max={MAX_ORDER_COUNT} step={1} value={root.count || ''} disabled={disabled}
@@ -117,8 +96,8 @@ function ChainDialog({ state, disabled, run, initialRoot, initialWorkerId, close
         }}>Confirm chain application</button>
       </section>}
       <div className="row">
-        <button type="button" disabled={disabled || preview.orders.length === 0} onClick={() => setSaving({ slot: 0, name: `Chain ${RECIPES[root.recipeId].name}`.slice(0, PRODUCTION_PLAN_NAME_MAX),
-          orders: structuredClone(preview.orders), expected: productionIntentSnapshot(state.productionPlans?.[0] ?? null) })}>Save chain as plan</button>
+        <button type="button" disabled={disabled || preview.orders.length === 0} onClick={() => setSaving({ name: `Chain ${RECIPES[root.recipeId].name}`,
+          orders: structuredClone(preview.orders) })}>Save chain as plan</button>
         <button type="button" disabled={disabled} onClick={close}>Cancel</button>
       </div>
     </div>}
