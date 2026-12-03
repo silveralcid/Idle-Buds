@@ -1,6 +1,6 @@
 # Condensation confirmation verification, December 3, 2026
 
-**Scope:** [#168](https://github.com/silveralcid/Idle-Buds/issues/168), the preservation correction preceding [F52 #169](https://github.com/silveralcid/Idle-Buds/issues/169). Root is the sole integration writer and runtime-wrapper owner. This is fresh scoped acceptance, separate from the historical F51 combined gate and the upcoming F52 checkpoint.
+**Scope:** [#168](https://github.com/silveralcid/Idle-Buds/issues/168), the preservation correction preceding [F52 #169](https://github.com/silveralcid/Idle-Buds/issues/169). Root is the sole integration writer and runtime-wrapper owner. This is fresh scoped acceptance, separate from the historical F51 combined gate and the later [F52 checkpoint](capture-preview-f52-2026-12-03.md).
 
 ## Outcome and source
 
@@ -15,7 +15,9 @@ The separate restore correction changes only the tool's success message and the 
 | Qualified candidate | `9a1b7435caed48cefe656116bbeb14fb4f0bc96e` |
 | Qualified candidate tree | `58ede1b2338d960e1c899dc23c55e4c520d74beb` |
 | Branch | `fix/condensation-confirmation` |
-| Exact final publication/integration | #168 and master #6 record reviewed/published/fetched merged identities; final changes after qualification are documentation only |
+| Final local / published head | `e480f62a6d97ea5a5c9ab5c7d544aec79d9990b4` / `b079727cfe97e3b00edf3a1af04ff9977ec477e5` |
+| PR / integrated main | [#170](https://github.com/silveralcid/Idle-Buds/pull/170) / `158e44777e08ed5e55bd579675d921f45ad06cee` |
+| Reviewed/published/merged tree | `013cd78b168136f826f48167ab684ed5fd659c02`; normal parents and whole-tree equality verified |
 
 Native affected browser/automated/restore checks exercised the application, tests and tool text committed unchanged in this candidate. The registered receipt records that exact clean candidate before and after all five selected checks. Root fetched main again and checked open PRs separately; the generic receipt's remote/PR freshness fields remain NOT_VERIFIED rather than being rewritten.
 
@@ -86,4 +88,4 @@ Ignored logs are in `.repo-local/verification`; baseline browser artifacts are u
 | Repository log | `08ac8f4083f7febbc995c799bc8c4656bab8f9154fed041a41d4650d03750b14` |
 | Registered receipt | `78b6593c6285b0f1bd2eff4330fa65ad5d89479998f734d43472cb4d3c2890f7` |
 
-Publish the exact reviewed tree, fetch/compare it and normally integrate #168. Then reconcile F52's disjoint branch onto actual main before affected and combined acceptance. The [single active plan](../../plans/active/collection-safety-capture-preview-2026-12-03.md) and canonical continuation own that dependency; no additional capability is selected.
+Integration completed through PR #170 with normal parents and exact reviewed/published/merged tree equality, as recorded above. The [completed plan](../../plans/completed/collection-safety-capture-preview-2026-12-03.md) and canonical continuation retain the dependency on actual #168 main before F52 qualification. The later F52 receipt records its own combined results without changing the historical observations in this receipt; no additional capability is selected.

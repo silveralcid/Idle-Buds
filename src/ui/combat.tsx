@@ -16,6 +16,7 @@ import { ChallengeScout } from './challenge-scout.tsx'
 import { PresetEditor } from './preset-editor.tsx'
 import { ActivityQueue, Assignment } from './activities.tsx'
 import { FinitePatrol } from './finite-patrol.tsx'
+import { capturePreview } from './capture-preview-model.ts'
 
 export { BattleLog } from './battle-replay.tsx'
 
@@ -121,7 +122,11 @@ const filterValues = {
 
 function CapturePanel({ state, disabled, run }: GamePanelProps) {
   const [draft, setDraft] = useState<CaptureFilter[] | null>(null)
+  const [previewSpecies, setPreviewSpecies] = useState(Object.keys(SPECIES)[0])
   const filters = draft ?? state.captureFilters
+  const preview = capturePreview(state, filters, previewSpecies)
+  const previewCondition = filterConditions.find(entry => entry.value === preview.rule?.condition)?.label
+  const previewValue = preview.rule?.value && (preview.rule.condition === 'species' ? speciesName(preview.rule.value) : preview.rule.value)
   function update(index: number, filter: CaptureFilter) {
     setDraft(filters.map((entry, position) => position === index ? filter : entry))
   }
@@ -162,6 +167,32 @@ function CapturePanel({ state, disabled, run }: GamePanelProps) {
       {draft && <><button className="primary" disabled={disabled} onClick={async () => { if (await run({ type: 'setCaptureFilters', filters })) setDraft(null) }}>Save capture rules</button><button onClick={() => setDraft(null)}>Discard changes</button></>}
     </div>
     {filters.length >= MAX_CAPTURE_RULES && <small>Maximum {MAX_CAPTURE_RULES} rules.</small>}
+    <details>
+      <summary>Preview capture rules</summary>
+      <section className="surface subtle stack tight" aria-label="Capture rule preview">
+        <h3>Capture rule preview</h3>
+        <p>{draft ? 'Evaluating unsaved rules. Save capture rules separately to use them during patrols.' : 'Evaluating saved rules.'}</p>
+        <label>Preview species<select value={previewSpecies} onChange={event => setPreviewSpecies(event.target.value)}>
+          {Object.values(SPECIES).map(species => <option key={species.id} value={species.id}>{species.name}</option>)}
+        </select></label>
+        <small>Inspect how these rules would respond after a victory. Choosing a species here does not select a patrol encounter.</small>
+        {preview.rule && preview.ruleIndex !== null && <>
+          <p><strong>First match: Rule {preview.ruleIndex + 1}</strong> · {previewCondition}{previewValue && `: ${previewValue}`}</p>
+          <p>Action: {preview.rule.itemId === 'skip' ? 'Skip capture' : itemName(preview.rule.itemId)}</p>
+        </>}
+        <output aria-live="polite">{preview.status === 'no-match' ? 'No rule matches this species. Capture would be skipped.'
+          : preview.status === 'skip' ? 'The first matching rule skips capture. No device would be used.'
+          : preview.status === 'full' ? 'Your collection is full. No capture attempt would be made.'
+          : preview.status === 'out-of-stock' ? 'The first matching device is out of stock. Later rules are not tried.'
+          : preview.status === 'ready' ? 'Eligible for one capture attempt after a victory.' : 'Choose a known species to preview.'}</output>
+        {preview.stock !== null && <>
+          <p>Selected device in inventory: <strong>{number(preview.stock)}</strong> · Collection spaces: {preview.slotsUsed}/{preview.capacity}</p>
+          <p>Chance per attempt with current stats: <strong>{preview.chance}%</strong></p>
+          <small>Each attempt uses one device, including a failure. Actual chance is checked after victory-time skill XP, so it may differ from this current-stat preview.</small>
+        </>}
+        <small>The first matching rule decides. Later rules do not replace a skip or an unavailable device. Previewing spends nothing and does not save rules.</small>
+      </section>
+    </details>
   </section>
 }
 
