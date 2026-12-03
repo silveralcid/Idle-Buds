@@ -13,6 +13,7 @@ import { budName, duration, itemName, number, speciesName } from './view-model.t
 import type { GamePanelProps } from './shared.tsx'
 import { EquipmentComparison } from './equipment-comparison.tsx'
 import { ChallengeScout } from './challenge-scout.tsx'
+import { PresetEditor } from './preset-editor.tsx'
 
 export { BattleLog } from './battle-replay.tsx'
 
@@ -201,12 +202,14 @@ export function FormationPanel({ state, disabled, run }: GamePanelProps) {
 
 function PresetsSection({ state, disabled, run }: Pick<GamePanelProps, 'state' | 'disabled' | 'run'>) {
   const [renaming, setRenaming] = useState<{ slot: number; name: string } | null>(null)
+  const [authoring, setAuthoring] = useState<number | null>(null)
   const gearName = (id: string | null) => {
     const gear = id === null ? undefined : state.equipment.find((entry) => entry.id === id)
     return gear ? GEAR_DEFINITIONS[gear.definitionId].name : id === null ? 'None' : 'Missing gear'
   }
   return <section className="surface stack" aria-label="Presets">
     <div className="spread"><h2>Presets</h2><small className="muted">Saved formation and gear</small></div>
+    <p className="muted">Prepare or edit a preset while your patrol and production continue, or capture the current lineup and equipment. Saving and applying are separate actions.</p>
     {Array.from({ length: MAX_PRESETS }, (_, slot) => {
       const saved = state.presets?.[slot] ?? null
       const blocked = saved ? unmet(presetRequirements(state, slot)) : undefined
@@ -221,6 +224,7 @@ function PresetsSection({ state, disabled, run }: Pick<GamePanelProps, 'state' |
         </form> : <h3>{saved ? saved.name : `Slot ${slot + 1} · Empty`}</h3>}
         {saved && <small>{saved.budIds.length > 0 ? saved.budIds.map((id) => budName(state, id)).join(', ') : 'Tender solo'} · Weapon: {gearName(saved.weapon)} · Armor: {gearName(saved.armor)}</small>}
         <div className="row">
+          <button className="small" disabled={disabled} onClick={() => setAuthoring(slot)}>{saved ? 'Edit preset' : 'Create preset'}</button>
           <button className="small" disabled={disabled} onClick={() => void run({ type: 'savePreset', slot, name: saved?.name ?? `Preset ${slot + 1}` })}>Save current</button>
           {saved && <>
             <button className="small" disabled={disabled} onClick={() => setRenaming({ slot, name: saved.name })}>Rename</button>
@@ -231,5 +235,6 @@ function PresetsSection({ state, disabled, run }: Pick<GamePanelProps, 'state' |
         {blocked && <small className="shortfall">Cannot apply: {blocked.label}</small>}
       </article>
     })}
+    {authoring !== null && <PresetEditor {...{ state, disabled, run }} slot={authoring} close={() => setAuthoring(null)} />}
   </section>
 }

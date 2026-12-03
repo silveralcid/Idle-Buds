@@ -17,6 +17,8 @@ export const PRODUCTION_PLAN_NAME_MAX = 24
 export const PRODUCTION_INTENT_SNAPSHOT_MAX = 8_192
 export const MAX_JOURNAL = 50
 export const PRESET_NAME_MAX = 24
+/** Bounded selected-preset snapshot for authoring conflicts, not a save revision. */
+export const PRESET_INTENT_SNAPSHOT_MAX = 2_048
 export const MAX_ORDER_COUNT = 10_000
 export const LEARN_MIN_LEVEL = 2
 export const OFFLINE_CAP_MS = 24 * 60 * 60 * 1_000
