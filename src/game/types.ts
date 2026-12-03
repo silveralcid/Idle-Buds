@@ -292,8 +292,9 @@ export interface AdvanceSummary {
 export type GameCommand =
   | { type: 'startActivity'; order: ActivityOrder; workerId?: string }
   | { type: 'queueActivity'; order: ActivityOrder; workerId?: string }
-  | { type: 'removeQueued'; workerId?: string; index: number }
-  | { type: 'moveQueued'; workerId?: string; index: number; to: number }
+  // A missing confirmation decodes for historical receipt replay, but cannot execute a new action.
+  | { type: 'removeQueued'; workerId?: string; index: number; expected?: string }
+  | { type: 'moveQueued'; workerId?: string; index: number; to: number; expected?: string }
   | { type: 'editQueuedProductionCount'; workerId: string; index: number; count: number; expected: string }
   | { type: 'limitContinuousProduction'; workerId: string; count: number; expected: string }
   | { type: 'pauseActivity' | 'resumeActivity' | 'stopActivity'; workerId?: string }

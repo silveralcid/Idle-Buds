@@ -1,3 +1,4 @@
+import { queueActionSnapshot } from '../../src/game/queue-actions.ts'
 import { describe, expect, it } from 'vitest'
 import { addBud } from '../../src/game/breeding.ts'
 import { advance, applyCommand, createPlayer, inventoryCapacity, inventorySlotsUsed, MAX_QUEUE, publicState, RuleError } from '../../src/game/index.ts'
@@ -51,7 +52,8 @@ function fillBag(state: GameState): void {
 
 describe('three finite recipes in one queue', () => {
   it('runs in the arranged order, conserves inputs exactly and leaves a completed, empty queue', () => {
-    let state = run(batch(), { type: 'moveQueued', index: 1, to: 0 }, 3)
+    let state = batch()
+    state = run(state, { type: 'moveQueued', index: 1, to: 0, expected: queueActionSnapshot(state, 'tender', { type: 'moveQueued', index: 1, to: 0 }) }, 3)
     expect(recipeIds(state)).toEqual(['scrap-blade', 'fiber-vest'])
     state = advance(state, 60_000).state
     expect(state.equipment.map((gear) => gear.definitionId)).toEqual(['scrap-blade', 'fiber-vest'])
@@ -128,10 +130,10 @@ describe('blocked queued work recovers on its own', () => {
 describe('removeQueued and moveQueued', () => {
   it('reorders exactly and removes only the chosen waiting order', () => {
     let state = batch()
-    state = run(state, { type: 'moveQueued', index: 0, to: 1 }, 3)
+    state = run(state, { type: 'moveQueued', index: 0, to: 1, expected: queueActionSnapshot(state, 'tender', { type: 'moveQueued', index: 0, to: 1 }) }, 3)
     const current = structuredClone(state.activities.tender)
     expect(recipeIds(state)).toEqual(['scrap-blade', 'fiber-vest'])
-    state = run(state, { type: 'removeQueued', index: 0 }, 3)
+    state = run(state, { type: 'removeQueued', index: 0, expected: queueActionSnapshot(state, 'tender', { type: 'removeQueued', index: 0 }) }, 3)
     expect(recipeIds(state)).toEqual(['fiber-vest'])
     expect({ ...state.activities.tender, queue: [] }).toEqual({ ...current, queue: [] })
     expect(state.inventory).toEqual({ scrap: 12, fiber: 5 })
@@ -139,14 +141,14 @@ describe('removeQueued and moveQueued', () => {
 
   it('rejects stale positions, no-op moves, missing work and unknown Buds', () => {
     const state = batch()
-    reject(state, { type: 'removeQueued', index: 2 }, 'That queued order is no longer waiting.')
-    reject(state, { type: 'moveQueued', index: 2, to: 0 }, 'Choose another position in this queue.')
-    reject(state, { type: 'moveQueued', index: 0, to: 2 }, 'Choose another position in this queue.')
-    reject(state, { type: 'moveQueued', index: 1, to: 1 }, 'Choose another position in this queue.')
-    reject(crafter(), { type: 'removeQueued', index: 0 }, 'That queued order is no longer waiting.')
-    reject(crafter(), { type: 'moveQueued', index: 0, to: 1 }, 'Choose another position in this queue.')
-    reject(state, { type: 'removeQueued', workerId: 'missing', index: 0 }, 'This Bud is unavailable.')
-    reject(state, { type: 'moveQueued', workerId: 'missing', index: 0, to: 1 }, 'This Bud is unavailable.')
+    reject(state, { type: 'removeQueued', index: 2, expected: queueActionSnapshot(state, 'tender', { type: 'removeQueued', index: 2 }) }, 'That queued order is no longer waiting.')
+    reject(state, { type: 'moveQueued', index: 2, to: 0, expected: queueActionSnapshot(state, 'tender', { type: 'moveQueued', index: 2, to: 0 }) }, 'Choose another position in this queue.')
+    reject(state, { type: 'moveQueued', index: 0, to: 2, expected: queueActionSnapshot(state, 'tender', { type: 'moveQueued', index: 0, to: 2 }) }, 'Choose another position in this queue.')
+    reject(state, { type: 'moveQueued', index: 1, to: 1, expected: queueActionSnapshot(state, 'tender', { type: 'moveQueued', index: 1, to: 1 }) }, 'Choose another position in this queue.')
+    reject(crafter(), { type: 'removeQueued', index: 0, expected: queueActionSnapshot(crafter(), 'tender', { type: 'removeQueued', index: 0 }) }, 'That queued order is no longer waiting.')
+    reject(crafter(), { type: 'moveQueued', index: 0, to: 1, expected: queueActionSnapshot(crafter(), 'tender', { type: 'moveQueued', index: 0, to: 1 }) }, 'Choose another position in this queue.')
+    reject(state, { type: 'removeQueued', workerId: 'missing', index: 0, expected: queueActionSnapshot(state, 'missing', { type: 'removeQueued', index: 0 }) }, 'This Bud is unavailable.')
+    reject(state, { type: 'moveQueued', workerId: 'missing', index: 0, to: 1, expected: queueActionSnapshot(state, 'missing', { type: 'moveQueued', index: 0, to: 1 }) }, 'This Bud is unavailable.')
   })
 
   it('rejects malformed positions and keys as invalid commands', () => {

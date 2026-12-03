@@ -1,3 +1,4 @@
+import { queueActionSnapshot } from '../../src/game/queue-actions.ts'
 import { randomUUID } from 'node:crypto'
 import { Pool } from 'pg'
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -149,7 +150,7 @@ describe('finite patrols through authenticated PostgreSQL commands', () => {
     expect(nonTender.statusCode).toBe(409)
     expect(nonTender.json<Response>().message).toBe('The Tender must lead a battle.')
     expect(await player(owner)).toEqual(full)
-    const freed = await ok(owner, { type: 'removeQueued', workerId: 'tender', index: 4 })
+    const freed = await ok(owner, { type: 'removeQueued', workerId: 'tender', index: 4, expected: queueActionSnapshot(full, 'tender', { type: 'removeQueued', index: 4 }) })
     expect((await send(owner, command, ids[rejectedIndex])).json()).toEqual(replies[rejectedIndex].json())
     expect(await player(owner)).toEqual(freed.state)
     expect((await ok(owner, command)).state.activities.tender.queue).toEqual([scrap, scrap, scrap, scrap, patrol])

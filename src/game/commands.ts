@@ -12,6 +12,7 @@ import { setProductionReserve } from './production-reserves.ts'
 import { applyProductionChain, queueProductionChain } from './production-chains.ts'
 import { editQueuedProductionCount } from './queued-production.ts'
 import { limitContinuousProduction } from './continuous-production.ts'
+import { assertQueueActionUnchanged } from './queue-actions.ts'
 import { BATTLE_IDLE_MESSAGE, equipRequirements, requireMet, techniqueRequirements, UNEQUIP_STORAGE_MESSAGE, unlockEligibleZones, upgradeRequirements } from './requirements.ts'
 import type { GameCommand, GameState, ZoneId } from './types.ts'
 
@@ -29,8 +30,16 @@ export function executeCommand(state: GameState, command: GameCommand, now: numb
   switch (command.type) {
     case 'startActivity': return startActivity(state, command.workerId ?? TENDER_ID, command.order, now)
     case 'queueActivity': return queueActivity(state, command.workerId ?? TENDER_ID, command.order)
-    case 'removeQueued': return removeQueued(state, command.workerId ?? TENDER_ID, command.index)
-    case 'moveQueued': return moveQueued(state, command.workerId ?? TENDER_ID, command.index, command.to)
+    case 'removeQueued': {
+      const workerId = command.workerId ?? TENDER_ID
+      assertQueueActionUnchanged(state, workerId, command, command.expected)
+      return removeQueued(state, workerId, command.index)
+    }
+    case 'moveQueued': {
+      const workerId = command.workerId ?? TENDER_ID
+      assertQueueActionUnchanged(state, workerId, command, command.expected)
+      return moveQueued(state, workerId, command.index, command.to)
+    }
     case 'editQueuedProductionCount': return editQueuedProductionCount(state, command.workerId, command.index, command.count, command.expected)
     case 'limitContinuousProduction': return limitContinuousProduction(state, command.workerId, command.count, command.expected)
     case 'pauseActivity': return pauseActivity(state, command.workerId ?? TENDER_ID, now)

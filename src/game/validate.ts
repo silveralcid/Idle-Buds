@@ -132,8 +132,11 @@ function command(value: Record<string, unknown>): boolean {
       && replenishmentCount(value.expectedCycles) && intentSnapshot(value.expectedWork)
     case 'startActivity':
     case 'queueActivity': return matches('order', 'workerId') && worker && order(value.order)
-    case 'removeQueued': return matches('workerId', 'index') && worker && position(value.index)
-    case 'moveQueued': return matches('workerId', 'index', 'to') && worker && position(value.index) && position(value.to)
+    // Legacy payloads must reach receipt lookup; execution requires a bounded matching confirmation.
+    case 'removeQueued': return matches('workerId', 'index', 'expected') && worker && position(value.index)
+      && (value.expected === undefined || intentSnapshot(value.expected))
+    case 'moveQueued': return matches('workerId', 'index', 'to', 'expected') && worker && position(value.index) && position(value.to)
+      && (value.expected === undefined || intentSnapshot(value.expected))
     case 'editQueuedProductionCount': return matches('workerId', 'index', 'count', 'expected') && id(value.workerId) && position(value.index)
       && typeof value.count === 'number' && Number.isSafeInteger(value.count) && value.count >= 1 && value.count <= MAX_ORDER_COUNT && intentSnapshot(value.expected)
     case 'limitContinuousProduction': return matches('workerId', 'count', 'expected') && id(value.workerId)

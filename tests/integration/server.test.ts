@@ -1,3 +1,4 @@
+import { queueActionSnapshot } from '../../src/game/queue-actions.ts'
 import { spawnSync } from 'node:child_process'
 import { createHash, randomUUID } from 'node:crypto'
 import type { OutgoingHttpHeaders } from 'node:http'
@@ -239,12 +240,12 @@ describe('durable authority and sessions', () => {
     const queued = await command(cookie, { type: 'queueActivity', order: { kind: 'craft', recipeId: 'capture-kit' } })
     expect(queued.state.activities.tender.queue).toHaveLength(3)
     const id = randomUUID()
-    const remove = { type: 'removeQueued', index: 0 } as const
+    const remove = { type: 'removeQueued', index: 0, expected: queueActionSnapshot(queued.state, 'tender', { type: 'removeQueued', index: 0 }) } as const
     const removed = await command(cookie, remove, id)
     expect(removed.state.activities.tender.queue.map((order) => order.kind === 'craft' && order.recipeId)).toEqual(['scrap-blade', 'capture-kit'])
     expect(await command(cookie, remove, id)).toEqual(removed)
     expect((await player(cookie)).state.activities.tender.queue).toHaveLength(2)
-    const stale = await send(cookie, { type: 'removeQueued', index: 2 })
+    const stale = await send(cookie, { type: 'removeQueued', index: 2, expected: queueActionSnapshot(removed.state, 'tender', { type: 'removeQueued', index: 2 }) })
     expect(stale.statusCode, stale.body).toBe(409)
     expect((await player(cookie)).state.activities.tender.queue).toHaveLength(2)
   })
@@ -570,8 +571,14 @@ describe('multiplayer settlements', () => {
     expect(options.map((response) => response.statusCode).sort()).toEqual([200, 404])
     const aView = (await player(a)).state
     const bView = (await player(b)).state
+    const filled = options[1].statusCode === 200
+    expect([aView.inventory.fiber, bView.inventory.fiber]).toEqual(filled ? [25, 35] : [30, 30])
     expect(aView.inventory.fiber + bView.inventory.fiber).toBe(60)
-    expect(aView.coins + bView.coins).toBe(options[1].statusCode === 200 ? 1997 : 2000)
+    // E01 C2 rounds down: 50 gross pays 2 tax, so the seller keeps 48.
+    expect([aView.coins, bView.coins]).toEqual(filled ? [1048, 950] : [1000, 1000])
+    expect(aView.coins + bView.coins).toBe(filled ? 1998 : 2000)
+    const { rows: fills } = await pool.query('SELECT quantity, gross, tax FROM market_fills WHERE listing_id=$1', [listing.id])
+    expect(fills).toEqual(filled ? [{ quantity: 5, gross: 50, tax: 2 }] : [])
 
     const initial = (await world(b)).store.find((line) => line.itemId === 'scrap')!
     await command(b, { type: 'store.buy', itemId: 'scrap', quantity: initial.quantity })
@@ -583,6 +590,37 @@ describe('multiplayer settlements', () => {
     const after = (await player(b)).state
     expect(after.coins).toBe(bView.coins - initial.quantity * initial.buyPrice + initial.sellPrice)
     expect((await world(a)).store.find((line) => line.itemId === 'scrap')?.quantity).toBe(2)
+  })
+
+  it.each(['fill', 'cancel'] as const)('preserves exact settlement and receipts when %s completes before its competing resource action', async (winner) => {
+    const seller = await register('alpha', true), buyer = await register('beta', true)
+    await command(seller, { type: 'market.list', asset: { kind: 'item', itemId: 'fiber' }, quantity: 5, unitPrice: 10 })
+    const [listing] = (await world(seller)).listings
+    const cancel = { type: 'market.cancel', listingId: listing.id } as const
+    const fill = { type: 'market.fill', listingId: listing.id, quantity: 5 } as const
+    const cancelId = randomUUID(), fillId = randomUUID()
+    // The separate test above retains real concurrent racing; these fixed orderings guarantee both outcomes.
+    const first = winner === 'fill' ? await send(buyer, fill, fillId) : await send(seller, cancel, cancelId)
+    const second = winner === 'fill' ? await send(seller, cancel, cancelId) : await send(buyer, fill, fillId)
+    expect([first.statusCode, second.statusCode]).toEqual([200, 404])
+    const a = (await player(seller)).state, b = (await player(buyer)).state
+    expect([a.inventory.fiber, b.inventory.fiber]).toEqual(winner === 'fill' ? [25, 35] : [30, 30])
+    expect([a.coins, b.coins]).toEqual(winner === 'fill' ? [1048, 950] : [1000, 1000])
+    expect(a.storageReservations).toEqual({})
+    expect(b.storageReservations).toEqual({})
+    expect((await world(seller)).listings).toEqual([])
+    const { rows: fills } = await pool.query('SELECT quantity, gross, tax FROM market_fills WHERE listing_id=$1', [listing.id])
+    expect(fills).toEqual(winner === 'fill' ? [{ quantity: 5, gross: 50, tax: 2 }] : [])
+    const cancelReplay = await send(seller, cancel, cancelId), fillReplay = await send(buyer, fill, fillId)
+    const previousCancel = winner === 'cancel' ? first : second, previousFill = winner === 'fill' ? first : second
+    expect(cancelReplay.statusCode).toBe(previousCancel.statusCode)
+    expect(cancelReplay.json()).toEqual(previousCancel.json())
+    expect(fillReplay.statusCode).toBe(previousFill.statusCode)
+    expect(fillReplay.json()).toEqual(previousFill.json())
+    expect((await player(seller)).state).toEqual(a)
+    expect((await player(buyer)).state).toEqual(b)
+    const { rows: receipts } = await pool.query('SELECT count(*)::int AS n FROM command_receipts WHERE command_id=ANY($1::uuid[])', [[cancelId, fillId]])
+    expect(receipts).toEqual([{ n: 2 }])
   })
 
   it('applies a retried store purchase and sale once', async () => {

@@ -21,6 +21,9 @@ const productionPlan = z.strictObject({ name: productionName, orders: production
 const productionSetup = z.strictObject({ name: productionName,
   workers: z.array(z.strictObject({ workerId: identifier, orders: productionOrders })).min(1).max(MAX_SETUP_WORKERS) })
 const intentSnapshot = z.string().min(1).max(PRODUCTION_INTENT_SNAPSHOT_MAX)
+const queueActionConfirmation = intentSnapshot.optional().describe(
+  'Required for every new queue action: JSON snapshot of workerId, type, index, destination to when moving, and work { order, queue }. Omit only when retrying an original historical command with the same commandId and payload; new commands without confirmation are refused.',
+)
 const formationPreset = z.strictObject({ name: z.string().min(1).max(PRESET_NAME_MAX), budIds: z.array(identifier).max(5),
   weapon: identifier.nullable(), armor: identifier.nullable() })
 const finiteCraftOrder = z.strictObject({ kind: z.literal('craft'), recipeId: defined(RECIPES), count: amount(MAX_ORDER_COUNT), markMaker: z.boolean().optional() })
@@ -47,8 +50,8 @@ export const commandSchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.enum(['replenishProduction', 'queueReplenishment']), recipeId: defined(RECIPES), workerId: identifier,
     desiredStock: z.number().int().min(0).max(MAX_ORDER_COUNT), expectedCycles: z.number().int().min(0).max(MAX_ORDER_COUNT), expectedWork: intentSnapshot }),
   z.strictObject({ type: z.enum(['startActivity', 'queueActivity']), order, workerId }),
-  z.strictObject({ type: z.literal('removeQueued'), workerId, index: z.number().int().min(0).max(MAX_QUEUE - 1) }),
-  z.strictObject({ type: z.literal('moveQueued'), workerId, index: z.number().int().min(0).max(MAX_QUEUE - 1), to: z.number().int().min(0).max(MAX_QUEUE - 1) }),
+  z.strictObject({ type: z.literal('removeQueued'), workerId, index: z.number().int().min(0).max(MAX_QUEUE - 1), expected: queueActionConfirmation }),
+  z.strictObject({ type: z.literal('moveQueued'), workerId, index: z.number().int().min(0).max(MAX_QUEUE - 1), to: z.number().int().min(0).max(MAX_QUEUE - 1), expected: queueActionConfirmation }),
   z.strictObject({ type: z.literal('editQueuedProductionCount'), workerId: identifier, index: z.number().int().min(0).max(MAX_QUEUE - 1), count: amount(MAX_ORDER_COUNT), expected: intentSnapshot }),
   z.strictObject({ type: z.literal('limitContinuousProduction'), workerId: identifier, count: amount(MAX_ORDER_COUNT), expected: intentSnapshot }),
   z.strictObject({ type: z.enum(['pauseActivity', 'resumeActivity', 'stopActivity']), workerId }),

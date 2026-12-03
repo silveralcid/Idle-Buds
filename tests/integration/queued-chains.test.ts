@@ -1,3 +1,4 @@
+import { queueActionSnapshot } from '../../src/game/queue-actions.ts'
 import { randomUUID } from 'node:crypto'
 import { Pool } from 'pg'
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -135,7 +136,7 @@ describe('queued compiled chains through authenticated PostgreSQL commands', () 
     const owner = await register('queued_chain_late', original)
     const first = await ok(owner, { type: 'queueActivity', workerId: worker, order: craft('portal-compound', 1) })
     expect(first.state.activities[worker].queue).toEqual([craft('portal-compound', 1)])
-    const restored = await ok(owner, { type: 'removeQueued', workerId: worker, index: 0 })
+    const restored = await ok(owner, { type: 'removeQueued', workerId: worker, index: 0, expected: queueActionSnapshot(first.state, worker, { type: 'removeQueued', index: 0 }) })
     const before = restored.state, command = request(before, root, worker), id = randomUUID()
     const replies = await Promise.all([send(owner, command, id), send(owner, command, id)])
     replies.forEach(reply => expect(reply.statusCode, reply.body).toBe(409))
@@ -224,7 +225,7 @@ describe('queued compiled chains through authenticated PostgreSQL commands', () 
       expect((await send(owner, invalid as unknown as GameCommand)).statusCode).toBe(400)
       expect(await player(owner)).toEqual(before)
     }
-    const freed = await ok(owner, { type: 'removeQueued', index: 3 })
+    const freed = await ok(owner, { type: 'removeQueued', index: 3, expected: queueActionSnapshot(before, 'tender', { type: 'removeQueued', index: 3 }) })
     expect((await send(owner, command, id)).json()).toEqual(rejected.json())
     expect(await player(owner)).toEqual(freed.state)
     const queued = await ok(owner, request(freed.state))

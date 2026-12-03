@@ -1,3 +1,4 @@
+import { queueActionSnapshot } from '../../src/game/queue-actions.ts'
 import { describe, expect, it } from 'vitest'
 import { CATALOG } from '../../src/data/catalog.ts'
 import { advance, applyCommand, assertGameCommand, inventoryCapacity, inventorySlotsUsed, publicState, RuleError } from '../../src/game/index.ts'
@@ -181,7 +182,7 @@ describe('compiled fixed chains appended to ordinary current work', () => {
     rejects(insufficient, confirmation, /Hold all required leaf materials first/)
     for (const changed of [
       { type: 'startActivity', order: { kind: 'gather', nodeId: 'earth-scrap', count: 2 } },
-      { type: 'queueActivity', order: tail }, { type: 'removeQueued', index: 0 },
+      { type: 'queueActivity', order: tail }, { type: 'removeQueued', index: 0, expected: queueActionSnapshot(state, 'tender', { type: 'removeQueued', index: 0 }) },
     ] as GameCommand[]) rejects(run(state, changed), confirmation, /crafting chain or the selected work changed/)
     rejects(advance(state, 24_000).state, confirmation, /crafting chain or the selected work changed/)
   })

@@ -1,3 +1,4 @@
+import { queueActionSnapshot } from '../../src/game/queue-actions.ts'
 import { randomUUID } from 'node:crypto'
 import { Pool } from 'pg'
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -105,8 +106,8 @@ describe('queued quantity edits through authenticated PostgreSQL commands', () =
 
   it('ignores ordinary elapsed progress in the confirmation and executes the revised fixed count after preserving the current deadline', async () => {
     let original = fixture('quantity_elapsed', false)
-    original = run(original, { type: 'removeQueued', workerId: 'tender', index: 2 })
-    original = run(original, { type: 'removeQueued', workerId: 'tender', index: 1 })
+    original = run(original, { type: 'removeQueued', workerId: 'tender', index: 2, expected: queueActionSnapshot(original, 'tender', { type: 'removeQueued', index: 2 }) })
+    original = run(original, { type: 'removeQueued', workerId: 'tender', index: 1, expected: queueActionSnapshot(original, 'tender', { type: 'removeQueued', index: 1 }) })
     const owner = await register('quantity_elapsed', original), startAt = now
     const command = request(original, 0, 2)
     now += 4_500
@@ -145,9 +146,9 @@ describe('queued quantity edits through authenticated PostgreSQL commands', () =
     const current = await player(owner)
     expect(current.activities).toEqual({ ...before.activities, tender: { ...before.activities.tender, queue: [{ ...defaultKit, count: won === 0 ? 2 : 4 }, blade, scrap] } })
     expect({ ...current, activities: before.activities }).toEqual(before)
-    await ok(owner, { type: 'removeQueued', workerId: 'tender', index: 0 })
-    await ok(owner, { type: 'queueActivity', workerId: 'tender', order: defaultKit })
-    const restored = await ok(owner, { type: 'moveQueued', workerId: 'tender', index: 2, to: 0 })
+    await ok(owner, { type: 'removeQueued', workerId: 'tender', index: 0, expected: queueActionSnapshot(current, 'tender', { type: 'removeQueued', index: 0 }) })
+    const appended = await ok(owner, { type: 'queueActivity', workerId: 'tender', order: defaultKit })
+    const restored = await ok(owner, { type: 'moveQueued', workerId: 'tender', index: 2, to: 0, expected: queueActionSnapshot(appended.state, 'tender', { type: 'moveQueued', index: 2, to: 0 }) })
     expect(restored.state.activities).toEqual(before.activities)
     expect((await send(owner, commands[lost], ids[lost])).json()).toEqual(replies[lost].json())
     expect(await player(owner)).toEqual(restored.state)

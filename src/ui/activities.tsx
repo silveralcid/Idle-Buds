@@ -6,6 +6,7 @@ import { activityAssigned } from '../game/breeding.ts'
 import { activityDuration, orderSkill } from '../game/activities.ts'
 import { MAX_ORDER_COUNT, TENDER_ID } from '../game/limits.ts'
 import { productionOrderCount } from '../game/production-plans.ts'
+import { queueActionSnapshot } from '../game/queue-actions.ts'
 import { equipRequirements, queueRequirements, unmet, workRequirements } from '../game/requirements.ts'
 import type { Activity, ActivityOrder, Bud, Gear, PlayerView, ProductionSkill } from '../game/types.ts'
 import { Amounts, BudMark, Empty } from './shared.tsx'
@@ -61,13 +62,16 @@ export function ActivityQueue({ activity, state, disabled, run, onEditQueuedProd
   return <ol className="assignment-queue clean-list" aria-label={`${budName(state, activity.workerId)} queue`}>{activity.queue.map((order, index) => {
     const name = activityName(order), count = order.count ?? 1, last = index === activity.queue.length - 1
     const inputs = order.kind === 'craft' ? Object.fromEntries(Object.entries(RECIPES[order.recipeId].inputs).map(([id, amount]) => [id, amount * count])) : null
+    const removeExpected = queueActionSnapshot(state, activity.workerId, { type: 'removeQueued', index })
+    const upExpected = index > 0 ? queueActionSnapshot(state, activity.workerId, { type: 'moveQueued', index, to: index - 1 }) : undefined
+    const downExpected = !last ? queueActionSnapshot(state, activity.workerId, { type: 'moveQueued', index, to: index + 1 }) : undefined
     return <li key={index} className="queue-entry stack tight">
       <div className="spread"><span><small>{index + 1}.</small> <strong>{name} × {number(count)}</strong></span>
         <span className="row">
           {order.kind !== 'battle' && productionOrderCount(order) !== null && <button className="small quiet" aria-label={`Edit ${name} quantity`} disabled={disabled} onClick={() => onEditQueuedProduction(activity.workerId, index)}>Edit count</button>}
-          <button className="small quiet" aria-label={`Move ${name} up`} disabled={disabled || index === 0} onClick={() => void run({ type: 'moveQueued', workerId: activity.workerId, index, to: index - 1 })}>Up</button>
-          <button className="small quiet" aria-label={`Move ${name} down`} disabled={disabled || last} onClick={() => void run({ type: 'moveQueued', workerId: activity.workerId, index, to: index + 1 })}>Down</button>
-          <button className="small quiet" aria-label={`Remove ${name} from queue`} disabled={disabled} onClick={() => void run({ type: 'removeQueued', workerId: activity.workerId, index })}>Remove</button>
+          <button className="small quiet" aria-label={`Move ${name} up`} disabled={disabled || index === 0} onClick={() => { if (!disabled && upExpected) void run({ type: 'moveQueued', workerId: activity.workerId, index, to: index - 1, expected: upExpected }) }}>Up</button>
+          <button className="small quiet" aria-label={`Move ${name} down`} disabled={disabled || last} onClick={() => { if (!disabled && downExpected) void run({ type: 'moveQueued', workerId: activity.workerId, index, to: index + 1, expected: downExpected }) }}>Down</button>
+          <button className="small quiet" aria-label={`Remove ${name} from queue`} disabled={disabled} onClick={() => { if (!disabled) void run({ type: 'removeQueued', workerId: activity.workerId, index, expected: removeExpected }) }}>Remove</button>
         </span></div>
       {inputs && <Amounts items={inputs} inventory={state.inventory} />}
     </li>

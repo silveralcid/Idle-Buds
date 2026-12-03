@@ -1,3 +1,4 @@
+import { queueActionSnapshot } from '../../src/game/queue-actions.ts'
 import { describe, expect, it } from 'vitest'
 import { advance, applyCommand, assertGameCommand, inventoryCapacity, inventorySlotsUsed, publicState, RuleError } from '../../src/game/index.ts'
 import { executeCommand } from '../../src/game/commands.ts'
@@ -235,13 +236,13 @@ describe('queue saved finite plans without replacing current work', () => {
       { type: 'renameProductionPlan', slot: 0, name: 'Renamed source' },
       { type: 'authorProductionPlan', slot: 0, plan: { name: 'Supply batch', orders: [blade, kit] }, expected: JSON.stringify(state.productionPlans![0]) },
       { type: 'startActivity', order: { kind: 'gather', nodeId: 'earth-scrap', count: 2 } },
-      { type: 'removeQueued', index: 0 },
+      { type: 'removeQueued', index: 0, expected: queueActionSnapshot(state, 'tender', { type: 'removeQueued', index: 0 }) },
       { type: 'queueActivity', order: kit },
     ]
     for (const change of changes) rejects(run(state, change), confirmation, /saved plan or configured work changed/)
     rejects(run(state, { type: 'clearProductionPlan', slot: 0 }), confirmation, 'This production plan slot is empty.')
     const reordered = run(state, { type: 'queueActivity', order: kit })
-    rejects(run(reordered, { type: 'moveQueued', index: 1, to: 0 }), request(reordered), /saved plan or configured work changed/)
+    rejects(run(reordered, { type: 'moveQueued', index: 1, to: 0, expected: queueActionSnapshot(reordered, 'tender', { type: 'moveQueued', index: 1, to: 0 }) }), request(reordered), /saved plan or configured work changed/)
     const advanced = advance(state, 24_000).state
     expect(advanced.activities.tender.order).toEqual(fiber)
     rejects(advanced, confirmation, /saved plan or configured work changed/)
