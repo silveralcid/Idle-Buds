@@ -8,6 +8,14 @@ The authoritative server resolver remains the single source of results. Record i
 
 Use the same presentation for ranked history. Existing ranked snapshots can reconstruct their original starting lineup without recalculation; old PvE records without snapshots keep an explicitly identified log fallback. The November 26 simultaneous-hit instruction is superseded by the provisional December 1 battle rules version 2 below: seeded sequential first strike. Replay each recording with its recorded rules version. Broad stat balancing and final commissioned creature art remain later work.
 
+## Prepare finite patrol encounters (F50)
+
+Prepare patrol lets the player select one canonical zone and 1–10,000 encounters for the explicit Tender, then start/replace work or queue after existing finite work. It exposes ordinary finite battle orders; every resolved encounter, including defeat, consumes one count. The continuous patrol buttons remain available. Preview and Cancel issue no gameplay commands, and ordinary polling preserves the selected zone, count and placement.
+
+The preview names current work and its tail, normal replacement loss of unfinished cycle progress or queue preservation, current eligibility and the five waiting-slot limit. Queueing preserves partial cycles, explicit pause, holds and earned pending output; it does not resume work. Existing formation, equipment and capture rules apply when each encounter resolves. The fixed count promises neither wins nor captures, and does not bind a saved preset. Ordinary storage and offline limits remain unchanged.
+
+Combat displays remaining encounters and the ordinary ordered queue, including production before a queued patrol. Completed finite patrols do not offer Resume. If a completed order is explicitly paused while its tail waits for pending-output storage, Resume continues the existing completion transition instead of replaying the earned encounter. Existing authoritative start/queue validation, transaction receipts and scheduler remain the execution path. [F50 #164](https://github.com/silveralcid/Idle-Buds/issues/164) owns this newly selected connection and source-bound acceptance, without a new command, saved shape, content or balance policy.
+
 ## Independently authored formation presets (F49)
 
 Players may create or edit any of the three saved formation presets while their live patrol or production continues. A local draft names zero to five explicitly owned Buds in frontline order and selects actual owned weapon/armor instances or unequipped. Add, remove, reorder and explicit remapping operate on that draft only. Capture-current, rename, clear and separate Apply remain available. Inspection and Cancel issue no gameplay commands, and ordinary polling does not replace local edits.

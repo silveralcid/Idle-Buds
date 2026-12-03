@@ -162,6 +162,12 @@ export function resumeActivity(state: GameState, workerId: string, at: number): 
   workerBud(state, workerId)
   const active = state.activities[workerId]
   requireRule(active && active.nextAt === null && activityAssigned(active), 'No paused activity to resume.')
+  // A paused final cycle may already have earned its output while its queue waits for storage.
+  // Resume the ordinary completion transition; never schedule that completed order again.
+  if (active.remainingCount === 0) {
+    finishOrContinue(state, active, at)
+    return state.activities[workerId].status === 'blocked' ? 'Activity will resume when ready.' : 'Activity resumed.'
+  }
   ensureEligible(state, workerId, active.order)
   // A paused partial cycle has already begun; a later floor edit takes effect at its completion.
   const partial = !active.reserveHeld && active.remainingMs < active.durationMs

@@ -14,6 +14,8 @@ import type { GamePanelProps } from './shared.tsx'
 import { EquipmentComparison } from './equipment-comparison.tsx'
 import { ChallengeScout } from './challenge-scout.tsx'
 import { PresetEditor } from './preset-editor.tsx'
+import { ActivityQueue, Assignment } from './activities.tsx'
+import { FinitePatrol } from './finite-patrol.tsx'
 
 export { BattleLog } from './battle-replay.tsx'
 
@@ -25,9 +27,22 @@ export function CombatPanel(props: GamePanelProps) {
   return <div className="stack">
     <header className="section-heading spread"><h1 tabIndex={-1}>Combat</h1><a href="#formation">Manage formation</a></header>
     <section className="surface"><dl className="stat-line">{COMBAT_SKILLS.map((skill) => <div key={skill}><dt>{skill}</dt><dd>Lv {levelForXp(state.xp[skill])}</dd></div>)}</dl></section>
-    {patrol && <section className="surface combat-status" aria-label="Active patrol">
-      <div><strong>{patrol.order.kind === 'battle' && ZONES[patrol.order.zoneId].name}</strong><small className="muted"> · {patrol.nextAt === null ? patrol.stopReason : `Next encounter in ${duration(patrol.nextAt - now)}`}</small></div>
-      <div className="row">{patrol.nextAt === null && <button disabled={disabled} onClick={() => void run({ type: 'resumeActivity' })}>Resume patrol</button>}<button disabled={disabled} onClick={() => void run({ type: 'stopActivity' })}>Stop patrol</button></div>
+    {patrol && <section className="surface stack tight" aria-label="Active patrol">
+      <div className="combat-status">
+        <div><strong>{patrol.order.kind === 'battle' && ZONES[patrol.order.zoneId].name}</strong><small className="muted"> · {patrol.nextAt === null ? patrol.stopReason : `Next encounter in ${duration(patrol.nextAt - now)}`}</small></div>
+        <div className="row">
+          {activityAssigned(patrol) && (patrol.nextAt !== null || patrol.status === 'blocked') && <button disabled={disabled} onClick={() => void run({ type: 'pauseActivity' })}>Pause patrol</button>}
+          {activityAssigned(patrol) && patrol.nextAt === null && <button disabled={disabled} onClick={() => void run({ type: 'resumeActivity' })}>Resume patrol</button>}
+          <button disabled={disabled} onClick={() => void run({ type: 'stopActivity' })}>Stop patrol</button>
+        </div>
+      </div>
+      <small>{patrol.remainingCount === null ? 'Continuous patrol' : `${number(patrol.remainingCount)} ${patrol.remainingCount === 1 ? 'encounter' : 'encounters'} remaining`}</small>
+      <ActivityQueue {...props} activity={patrol} />
+      {patrol.status === 'blocked' && patrol.stopReason?.includes('Inventory full') && <a href="#inventory">Manage inventory</a>}
+    </section>}
+    {activity && !patrol && activity.queue.some(order => order.kind === 'battle') && <section className="surface stack tight" aria-label="Tender work before patrol">
+      <h2>Current Tender work</h2>
+      <Assignment {...props} activity={activity} />
     </section>}
     {encounter && <article className="surface line stack tight" aria-label="Latest encounter">
       <BattleReplay result={encounter.battle} battleId={encounter.id ?? `legacy-${state.stats.battles}`} leftLabel={state.name} rightLabel={ZONES[encounter.zoneId].name} />
@@ -35,6 +50,7 @@ export function CombatPanel(props: GamePanelProps) {
     </article>}
     {!encounter && <section className="surface stack"><Empty>Choose a patrol to begin. Your Tender can fight solo.</Empty><p className="muted">Your formation battles automatically. Watch each clash here.</p></section>}
     <h2>Patrols</h2>
+    <FinitePatrol {...props} />
     <div className="patrol-list">{(Object.entries(ZONES) as [ZoneId, typeof ZONES[ZoneId]][]).map(([zoneId, zone]) => {
       const locked = unmet(zoneRequirements(state, zoneId))
       const weight = Object.values(zone.encounters).reduce((sum, value) => sum + value, 0)
