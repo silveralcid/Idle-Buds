@@ -4,6 +4,7 @@
 **Starting main:** `6e1059613f4614e095faa7530fdce280155abb8d`.
 **Qualified runtime candidate:** `f7d21b70225316e48606267d03cef8afe0a84d31`, tree `0b7fbc3275e9a7575aade01639977c8bb3036e94`.
 This receipt and selected-continuation records are later documentation changes. PR/master #6 own publication and actual merge identity.
+**Integrated:** [PR #142](https://github.com/silveralcid/Idle-Buds/pull/142), main `876590bfb6f575b26fd14c5bec57ef8e218560e7`. The [combined continuation receipt](production-capabilities-2026-12-02.md) records final source binding and all packet merges.
 
 ## Player outcome and reused owners
 
