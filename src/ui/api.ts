@@ -221,9 +221,9 @@ export function useGame() {
           setConnected(false)
           showSummary(reply.summary, false)
         } else apply(reply, false)
-        // Successful commands are reflected in the screen itself. Keep notices
-        // for errors/recovery, rather than announcing every click or chat send.
-        setNotice(null)
+        // Replenishment can validly keep work unchanged; show its authoritative no-op or fixed-batch receipt.
+        // Other successful commands are already reflected in the screen itself.
+        setNotice(command.command.type === 'replenishProduction' && reply.message ? { text: reply.message } : null)
         pending.current = null
         setRetry(null)
       })

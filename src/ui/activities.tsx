@@ -13,6 +13,7 @@ import { GetLinks, UsedIn } from './item-links.tsx'
 import { ItemMark } from './production-elements.tsx'
 import { productionOptions, sameOrder } from './production-model.ts'
 import { ProductionPlans } from './production-plans.tsx'
+import { ProductionReplenishment } from './production-replenishment.tsx'
 import { MaterialPlanner } from './material-plan.tsx'
 import { WorkerComparison } from './worker-comparison.tsx'
 import { compareProductionWorker } from './worker-model.ts'
@@ -104,6 +105,7 @@ export function OrderControls({ state, disabled, run, order, startLabel, locked,
     {workerPreview?.displaced.length ? <small className="attention">Starting also unassigns {workerPreview.displaced.map(id => budName(state, id)).join(', ')}.</small> : null}
     <button className="primary" aria-label={startLabel} disabled={disabled || Boolean(locked) || Boolean(workerPreview?.error) || (active && order.kind !== 'craft')} onClick={() => void run({ type: 'startActivity', order: namedAction, workerId })}>{active && order.kind !== 'craft' ? 'Active' : startLabel}</button>
     {!locked && <QueueButton {...{ state, disabled, run, workerId }} order={namedAction} />}
+    {order.kind === 'craft' && <ProductionReplenishment {...{ state, disabled, run }} recipeId={order.recipeId} initialWorkerId={workerId} />}
     {order.kind === 'craft' && activityAssigned(current) && <small>Make now replaces the current order and its queue.</small>}
     {(locked || startBlocked) && <small className="attention">{locked ?? startBlocked}</small>}
   </div>
@@ -114,7 +116,7 @@ export function ProductionPanel({ skill, focus, ...props }: GamePanelProps & { s
   const options = productionOptions(state, skill)
   const tender = state.activities[TENDER_ID]
   const tenderHere = tender && orderSkill(tender.order) === skill
-  const [selection, setSelection] = useState(focus ?? '')
+  const [selection, setSelection] = useState(() => focus ?? options.find(option => sameOrder(tender?.order, option.order))?.key ?? options[0]?.key ?? '')
   const selected = options.find((option) => option.key === selection) ?? options.find((option) => sameOrder(tender?.order, option.order)) ?? options[0]
   const level = levelForXp(state.xp[skill])
   const gather = selected?.order.kind === 'gather'
