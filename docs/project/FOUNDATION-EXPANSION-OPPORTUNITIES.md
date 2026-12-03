@@ -2,6 +2,10 @@
 
 **Status:** reconciled capability assessment, December 2, 2026. This document explains delivered consumers and the remaining consequential decisions; it is not another backlog or implementation authorization. The [Current Release](CURRENT-RELEASE.md), [authority](../design/AUTHORITY.md), [Bible](../design/design-bible.md), [Idea Incubator](../design/idea-incubator.md), [autonomous roadmap](AUTONOMOUS-ROADMAP.md) and [master #6](https://github.com/silveralcid/Idle-Buds/issues/6) retain their ownership.
 
+## Later selected continuation
+
+The owner's later December 2 instruction selects independent saved authoring (F41 #141), fixed replenishment batches (F39A within #135), single-worker crafting chains (F40A within #136), then ordinary-craft reserve floors (F38 #134). [Current Release](CURRENT-RELEASE.md#production-capabilities-continuation) owns these new decisions. The ranking and unresolved-policy assessment below preserve the earlier investigation checkpoint; they are not the current implementation order. Live issues and the existing [continuation](../prompts/foundation-expansion-continuation.md) own subsequent delivery.
+
 ## Source and integration checkpoint
 
 The earlier foundation program ended at `a38febe97f8c1374bb5311c998e8f04bac108a05` through [PR #118](https://github.com/silveralcid/Idle-Buds/pull/118). Its [receipt](../evidence/tests/foundation-expansion-f26-2026-12-02.md) is historical evidence. All F28–F37 packets are integrated through gameplay main `a94bf8f9b8ce732308d0abbde39373b22477196e` ([PR #139](https://github.com/silveralcid/Idle-Buds/pull/139)). The [connected-program receipt](../evidence/tests/gameplay-expansion-2026-12-02.md) records the exact final gate, later documentation integration and remaining limitations; live GitHub owns subsequent changes.

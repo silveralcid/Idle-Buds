@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { AFFINITIES, CAPTURE_ITEMS, CHALLENGES, FOOD_DURATION, NODES, RECIPES, SPECIES, UPGRADES, ZONES } from '../src/data/catalog.ts'
-import { MAX_CAPTURE_RULES, MAX_ORDER_COUNT, MAX_PRESETS, MAX_PRODUCTION_PLANS, MAX_PRODUCTION_SETUPS, MAX_SETUP_WORKERS, MAX_QUEUE, PRESET_NAME_MAX, PRODUCTION_PLAN_NAME_MAX } from '../src/game/limits.ts'
+import { MAX_CAPTURE_RULES, MAX_ORDER_COUNT, MAX_PRESETS, MAX_PRODUCTION_PLANS, MAX_PRODUCTION_SETUPS, MAX_SETUP_WORKERS, MAX_QUEUE, PRESET_NAME_MAX, PRODUCTION_PLAN_NAME_MAX, PRODUCTION_INTENT_SNAPSHOT_MAX } from '../src/game/limits.ts'
 import { SCENARIOS } from './lab/scenarios.ts'
 
 const identifier = z.string().regex(/^[A-Za-z0-9_-]{1,128}$/)
@@ -14,6 +14,13 @@ const order = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('craft'), recipeId: defined(RECIPES), count: amount(MAX_ORDER_COUNT).nullable().optional(), markMaker: z.boolean().optional() }),
   z.strictObject({ kind: z.literal('battle'), zoneId: defined(ZONES), count }),
 ])
+const productionOrder = z.discriminatedUnion('kind', [order.options[0], order.options[1]])
+const productionOrders = z.array(productionOrder).min(1).max(MAX_QUEUE + 1)
+const productionName = z.string().min(1).max(PRODUCTION_PLAN_NAME_MAX)
+const productionPlan = z.strictObject({ name: productionName, orders: productionOrders })
+const productionSetup = z.strictObject({ name: productionName,
+  workers: z.array(z.strictObject({ workerId: identifier, orders: productionOrders })).min(1).max(MAX_SETUP_WORKERS) })
+const intentSnapshot = z.string().min(1).max(PRODUCTION_INTENT_SNAPSHOT_MAX)
 const captureItem = z.enum(['skip', ...Object.keys(CAPTURE_ITEMS)])
 const filter = z.discriminatedUnion('condition', [
   z.strictObject({ condition: z.enum(['new', 'undiscovered', 'any']).describe('new: not currently owned; undiscovered: never recorded as discovered; any: all encounters.'), itemId: captureItem }),
@@ -47,10 +54,12 @@ export const commandSchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.enum(['savePreset', 'renamePreset']), slot: z.number().int().min(0).max(MAX_PRESETS - 1), name: z.string().min(1).max(PRESET_NAME_MAX) }),
   z.strictObject({ type: z.enum(['applyPreset', 'clearPreset']), slot: z.number().int().min(0).max(MAX_PRESETS - 1) }),
   z.strictObject({ type: z.literal('saveProductionPlan'), slot: z.number().int().min(0).max(MAX_PRODUCTION_PLANS - 1), name: z.string().min(1).max(PRODUCTION_PLAN_NAME_MAX), workerId }),
+  z.strictObject({ type: z.literal('authorProductionPlan'), slot: z.number().int().min(0).max(MAX_PRODUCTION_PLANS - 1), plan: productionPlan, expected: intentSnapshot }),
   z.strictObject({ type: z.literal('renameProductionPlan'), slot: z.number().int().min(0).max(MAX_PRODUCTION_PLANS - 1), name: z.string().min(1).max(PRODUCTION_PLAN_NAME_MAX) }),
   z.strictObject({ type: z.literal('applyProductionPlan'), slot: z.number().int().min(0).max(MAX_PRODUCTION_PLANS - 1), workerId }),
   z.strictObject({ type: z.literal('clearProductionPlan'), slot: z.number().int().min(0).max(MAX_PRODUCTION_PLANS - 1) }),
   z.strictObject({ type: z.literal('saveProductionSetup'), slot: z.number().int().min(0).max(MAX_PRODUCTION_SETUPS - 1), name: z.string().min(1).max(PRODUCTION_PLAN_NAME_MAX), workerIds: z.array(identifier).min(1).max(MAX_SETUP_WORKERS) }),
+  z.strictObject({ type: z.literal('authorProductionSetup'), slot: z.number().int().min(0).max(MAX_PRODUCTION_SETUPS - 1), setup: productionSetup, expected: intentSnapshot }),
   z.strictObject({ type: z.literal('renameProductionSetup'), slot: z.number().int().min(0).max(MAX_PRODUCTION_SETUPS - 1), name: z.string().min(1).max(PRODUCTION_PLAN_NAME_MAX) }),
   z.strictObject({ type: z.literal('applyProductionSetup'), slot: z.number().int().min(0).max(MAX_PRODUCTION_SETUPS - 1), workerIds: z.array(identifier).min(1).max(MAX_SETUP_WORKERS) }),
   z.strictObject({ type: z.literal('clearProductionSetup'), slot: z.number().int().min(0).max(MAX_PRODUCTION_SETUPS - 1) }),

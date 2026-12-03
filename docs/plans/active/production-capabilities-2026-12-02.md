@@ -1,0 +1,27 @@
+# Production capabilities continuation
+
+**Status:** implementation in progress, not acceptance evidence.
+**Owner:** Chat Mode root, sole integration writer.
+**Start:** `6e1059613f4614e095faa7530fdce280155abb8d`, fetched live; no open PRs or competing claimed writers found. Existing worktrees preserved.
+**Authority:** new December 2 continuation instruction; [selected scope](../../project/CURRENT-RELEASE.md#production-capabilities-continuation). Earlier F28–F37 outcomes remain integrated.
+
+## Delivery order and ownership
+
+| Packet | Work and scope owner | Acceptance boundary | Status |
+| --- | --- | --- | --- |
+| [F41 #141](https://github.com/silveralcid/Idle-Buds/issues/141) | Root: rules/commands/docs. Authoring UI lane: plan/setup editors and shared order editor. Independent test lanes: new unit/database and browser files. | Stable local drafts, structural validation separate from application, conflict-safe saved intent; real PostgreSQL and desktop/narrow acceptance. | Qualified runtime `f7d21b7`; publication on `prod/f41-saved-authoring` |
+| [F39A #135](https://github.com/silveralcid/Idle-Buds/issues/135) | Fixed replenishment batches using finite orders. | Inventory plus awarded pending output, authoritative recalculation and stale confirmation; no adaptive maintenance. | Implementation and acceptance in isolated branch |
+| [F40A #136](https://github.com/silveralcid/Idle-Buds/issues/136) | One-worker finite crafting compiler. | Independent dependency/rounding queues, all-order eligibility, at most six orders, exact preview confirmation. | Implementation and acceptance in isolated branch |
+| [F38 #134](https://github.com/silveralcid/Idle-Buds/issues/134) | Ordinary-craft input floors and shared planning. | Bounded reserve hold preserves elapsed cycles; floor establishment counted once across branches; full scheduler parity. | Selected after shared contracts stabilize |
+
+## Reuse and verification
+
+Adapt current plan/setup validation, ordinary start/queue preflight, material and worker previews, authenticated transactions/receipts, Vitest, PostgreSQL and Playwright. Existing React/native form controls are sufficient; no dependency or public implementation import is justified. Retain save schema 4 and rules 2 unless a specific compatibility requirement demonstrates otherwise. No balance/content expansion, external deployment, Actions, new scheduler, reservations or generic automation.
+
+Run focused checks during edits; before merging obtain affected pure rules, real database and actual desktop/narrow UI acceptance on the exact candidate and integration base. Root serializes browser/fixed-port tools; all Vitest execution uses `VITEST_MAX_WORKERS=1`. At a meaningful combined checkpoint run the registered gate, repository/docs/content checks and applicable restore. Source-bound results belong in the linked issue/PR and dated evidence, not inferred from this plan.
+
+Fresh Node 24.22.3/npm 11.19.1, PostgreSQL 18.7 and Chromium 158 are available. The fresh interface probe still throws `uv_interface_addresses`; [#120](https://github.com/silveralcid/Idle-Buds/issues/120) remains an independent LAN prerequisite blocker. Human/device acceptance is separate. A broad reserve scheduler rewrite or unavailable affected acceptance checkpoints that packet; it does not stop independent work.
+
+## Current next action
+
+Publish the qualified F41 candidate after final documentation checks and verify exact published tree and live base before integration. Its [receipt](../../evidence/tests/production-authoring-f41-2026-12-02.md) records 740 automated passes and 28 final affected desktop/narrow passes. F39A is active on `prod/f39a-replenishment`, F40A on `prod/f40a-crafting-chains`; neither has completed database/browser acceptance yet. Root owns `prod/f38-reserve-floors` for the later bounded hold path, not a scheduler replacement. Update the existing [continuation](../../prompts/foundation-expansion-continuation.md) at each integration checkpoint. Revert a faulty feature through a reviewed forward commit; never rewrite history or reset legitimate saves.

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { applyCommand } from '../../src/game/index.ts'
-import { compareProductionWorker } from '../../src/ui/worker-model.ts'
+import { compareProductionSetupWorker, compareProductionWorker } from '../../src/ui/worker-model.ts'
 import { progressedFixture } from '../../tools/fixtures.ts'
 import type { ProductionOrder } from '../../src/game/types.ts'
 
@@ -70,6 +70,21 @@ describe('actual production worker comparison', () => {
     state.productionPlans = [{ name: 'Existing plan', orders: [kit] }]
     const before = structuredClone(state)
     expect(compareProductionWorker(state, 'tender', [kit], 'plan')).toMatchObject({ replacing: state.activities.tender, waiting: 'Inventory full. Completed output is waiting.', error: undefined })
+    expect(state).toEqual(before)
+  })
+
+  it('compares whole-setup skill swaps without suppressing original replacement facts', () => {
+    let state = fixture()
+    const mining = state.buds[0].id, crafting = state.buds[4].id
+    const scrap: ProductionOrder = { kind: 'gather', nodeId: 'earth-scrap', count: 4 }
+    state = applyCommand(state, { type: 'startActivity', workerId: mining, order: scrap }, state.lastAt).state
+    state = applyCommand(state, { type: 'startActivity', workerId: crafting, order: kit }, state.lastAt).state
+    const before = structuredClone(state)
+    const setup = { name: 'Swap', workers: [{ workerId: mining, orders: [kit] }, { workerId: crafting, orders: [scrap] }] }
+    expect(compareProductionWorker(state, mining, [kit], 'plan').error).toContain('Another Bud')
+    expect(compareProductionSetupWorker(state, setup, 0, mining)).toMatchObject({ error: undefined, replacing: before.activities[mining] })
+    expect(compareProductionSetupWorker(state, setup, 1, crafting)).toMatchObject({ error: undefined, replacing: before.activities[crafting] })
+    expect(compareProductionSetupWorker(state, setup, 0, crafting).error).toBeTruthy()
     expect(state).toEqual(before)
   })
 

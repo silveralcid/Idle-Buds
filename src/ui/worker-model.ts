@@ -2,10 +2,11 @@ import { NODES, RECIPES, SPECIES } from '../data/index.ts'
 import { activityDuration, startActivity } from '../game/activities.ts'
 import { activityAssigned } from '../game/breeding.ts'
 import { RuleError, TENDER_ID } from '../game/limits.ts'
-import { productionPlanPreview } from '../game/production-plans.ts'
+import { draftProductionPlanPreview } from '../game/production-plans.ts'
+import { draftProductionSetupPreview } from '../game/production-setups.ts'
 import { workRequirements } from '../game/requirements.ts'
 import { assertGameCommand } from '../game/validate.ts'
-import type { PlayerView, ProductionOrder, ProductionSkill } from '../game/types.ts'
+import type { PlayerView, ProductionOrder, ProductionSetup, ProductionSkill } from '../game/types.ts'
 
 export interface WorkerOrderView {
   order: ProductionOrder
@@ -47,7 +48,7 @@ export function compareProductionWorker(state: PlayerView, workerId: string, ord
     }
     if (mode === 'plan') {
       // The actual F24 preflight owns all-order and no-displacement safeguards.
-      const preview = productionPlanPreview({ ...state, productionPlans: [{ name: 'Comparison', orders }] }, 0, workerId)
+      const preview = draftProductionPlanPreview(state, { name: 'Comparison', orders }, workerId)
       result.error = preview.error
       if (preview.activity?.status === 'blocked') result.waiting = preview.activity.stopReason
     } else {
@@ -61,4 +62,14 @@ export function compareProductionWorker(state: PlayerView, workerId: string, ord
     result.error = error.message
   }
   return result
+}
+
+/** A mapped worker is eligible as part of the entire setup, including explicit skill swaps. */
+export function compareProductionSetupWorker(state: PlayerView, setup: ProductionSetup, entry: number, workerId: string): WorkerOrderComparison {
+  const row = compareProductionWorker(state, workerId, setup.workers[entry].orders, 'plan')
+  const next = { ...setup, workers: setup.workers.map((worker, index) => index === entry ? { ...worker, workerId } : worker) }
+  const preview = draftProductionSetupPreview(state, next, next.workers.map(worker => worker.workerId))
+  row.error = preview.error
+  row.waiting = preview.activities?.[workerId].status === 'blocked' ? preview.activities[workerId].stopReason : undefined
+  return row
 }

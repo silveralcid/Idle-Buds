@@ -1,11 +1,14 @@
 import { useState } from 'react'
 import { MAX_PRODUCTION_SETUPS, MAX_SETUP_WORKERS, PRODUCTION_PLAN_NAME_MAX, TENDER_ID } from '../game/limits.ts'
-import { productionOrderCount, productionPlanSaveReason } from '../game/production-plans.ts'
-import { inspectProductionSetup, productionSetupPreview, productionSetupSaveReason } from '../game/production-setups.ts'
-import type { ProductionOrder } from '../game/types.ts'
+import { authorProductionPlanReason, productionIntentSnapshot, productionOrderCount, productionPlanSaveReason } from '../game/production-plans.ts'
+import { authorProductionSetupReason, draftProductionSetupPreview, inspectProductionSetup, productionSetupPreview, productionSetupSaveReason } from '../game/production-setups.ts'
+import type { ProductionOrder, ProductionSetup } from '../game/types.ts'
 import { activityName, budName, budOptionLabel, number } from './view-model.ts'
 import { Modal, type GamePanelProps } from './shared.tsx'
 import { MaterialPlanner } from './material-plan.tsx'
+import { ProductionOrderEditor } from './production-order-editor.tsx'
+import { editableProductionOrders, newProductionOrder } from './production-model.ts'
+import { WorkerComparison } from './worker-comparison.tsx'
 
 interface SetupDialog {
   kind: 'save' | 'rename' | 'apply' | 'clear'
@@ -24,6 +27,7 @@ function SetupOrders({ orders, state }: { orders: ProductionOrder[]; state?: Gam
 export function ProductionSetups({ state, disabled, run }: Pick<GamePanelProps, 'state' | 'disabled' | 'run'>) {
   const [workerIds, setWorkerIds] = useState<string[]>([])
   const [dialog, setDialog] = useState<SetupDialog | null>(null)
+  const [authoring, setAuthoring] = useState<number | null>(null)
   const available = [{ id: TENDER_ID, label: 'Tender' }, ...state.buds.map(bud => ({ id: bud.id, label: budOptionLabel(state, bud) }))]
   const configured = available.filter(worker => Object.hasOwn(state.activities, worker.id) || workerIds.includes(worker.id))
   const missing = workerIds.filter(id => !available.some(worker => worker.id === id))
@@ -36,7 +40,7 @@ export function ProductionSetups({ state, disabled, run }: Pick<GamePanelProps, 
 
   return <section className="surface stack" aria-label="Production setups">
     <div className="spread"><h2>Production setups</h2><small>Reusable work for several workers</small></div>
-    <p className="muted">Save up to three named setups with 1–{MAX_SETUP_WORKERS} workers. Choose the current work to save, then explicitly map every saved entry before applying. Individual production plans stay separate.</p>
+    <p className="muted">Prepare up to three named setups with 1–{MAX_SETUP_WORKERS} workers, or capture their current work. Edit orders and worker mappings without changing live production, then apply separately. Individual production plans stay separate.</p>
     <details><summary>Choose workers to save ({workerIds.length}/{MAX_SETUP_WORKERS})</summary>
       <div className="stack tight">
         {!configured.length && !missing.length && <p>Configure gathering or crafting before saving a setup.</p>}
@@ -53,7 +57,7 @@ export function ProductionSetups({ state, disabled, run }: Pick<GamePanelProps, 
           onChange={() => setWorkerIds(current => current.filter(worker => worker !== id))} />Unavailable worker · {id}. Remove this selection.</label>)}
       </div>
     </details>
-    {saveReason && <small className="muted">To save: {saveReason}</small>}
+    {saveReason && <small className="muted">To capture current work: {saveReason}</small>}
     {Array.from({ length: MAX_PRODUCTION_SETUPS }, (_, slot) => {
       const exists = Boolean(state.productionSetups?.[slot])
       const current = exists ? inspectProductionSetup(state, slot) : undefined
@@ -68,6 +72,7 @@ export function ProductionSetups({ state, disabled, run }: Pick<GamePanelProps, 
         </div>)}
         {current?.error && <p className="shortfall">{current.error} Replace or delete this saved setup.</p>}
         <div className="row">
+          <button className="small" disabled={disabled} onClick={() => setAuthoring(slot)}>{exists ? 'Edit setup' : 'Create setup'}</button>
           <button className="small" disabled={disabled || Boolean(saveReason)} onClick={() => open('save')}>{exists ? 'Replace saved setup' : 'Save selected work'}</button>
           {exists && <>
             <button className="small" disabled={disabled || !setup} onClick={() => open('rename')}>Rename setup</button>
@@ -120,5 +125,70 @@ export function ProductionSetups({ state, disabled, run }: Pick<GamePanelProps, 
         </div>
       </form>
     </Modal>}
+    {authoring !== null && <SetupAuthoringDialog {...{ state, disabled, run }} slot={authoring} close={() => setAuthoring(null)} />}
   </section>
+}
+
+function SetupAuthoringDialog({ state, disabled, run, slot, close }: Pick<GamePanelProps, 'state' | 'disabled' | 'run'> & {
+  slot: number; close: () => void
+}) {
+  const [expected] = useState(() => productionIntentSnapshot(state.productionSetups?.[slot] ?? null))
+  const [wasSaved] = useState(() => Boolean(state.productionSetups?.[slot]))
+  const [replacingUnreadable] = useState(() => {
+    const saved = state.productionSetups?.[slot]
+    return Boolean(saved) && !(Array.isArray(saved?.workers) && saved.workers.length > 0 && saved.workers.length <= MAX_SETUP_WORKERS
+      && saved.workers.every(worker => worker && typeof worker.workerId === 'string' && editableProductionOrders(worker.orders)))
+  })
+  const [setup, setSetup] = useState<ProductionSetup>(() => {
+    const saved = state.productionSetups?.[slot]
+    return { name: typeof saved?.name === 'string' ? saved.name : `Setup ${slot + 1}`, workers: saved && !replacingUnreadable
+      ? saved.workers.map(worker => ({ workerId: worker.workerId, orders: structuredClone(worker.orders) })) : [{ workerId: TENDER_ID, orders: [newProductionOrder()] }] }
+  })
+  const available = [{ id: TENDER_ID, label: 'Tender' }, ...state.buds.map(bud => ({ id: bud.id, label: budOptionLabel(state, bud) }))]
+  const changed = expected !== productionIntentSnapshot(state.productionSetups?.[slot] ?? null)
+  const reason = authorProductionSetupReason(state, setup)
+  const preview = !reason ? draftProductionSetupPreview(state, setup, setup.workers.map(worker => worker.workerId)) : undefined
+  const updateWorker = (index: number, value: ProductionSetup['workers'][number]) => setSetup({ ...setup, workers: setup.workers.map((worker, at) => at === index ? value : worker) })
+  return <Modal title={wasSaved ? 'Edit production setup' : 'Create production setup'} close={close}>
+    <form className="stack" onSubmit={async event => {
+      event.preventDefault()
+      if (reason || changed) return
+      if (await run({ type: 'authorProductionSetup', slot, setup, expected })) close()
+    }}>
+      <p>Save future work for explicitly mapped owned workers. Current production continues; applying this setup is a separate action.</p>
+      {replacingUnreadable && <p className="attention">The previous saved entries cannot be read. This draft starts with one new entry. Saving replaces the unreadable saved setup.</p>}
+      <label>Setup name<input required maxLength={PRODUCTION_PLAN_NAME_MAX} value={setup.name} disabled={disabled} onChange={event => setSetup({ ...setup, name: event.target.value })} /></label>
+      {setup.workers.map((worker, index) => {
+        const known = available.some(option => option.id === worker.workerId)
+        const orderReason = authorProductionPlanReason({ name: setup.name, orders: worker.orders })
+        return <article className="stack tight" aria-label={`Draft setup entry ${index + 1}`} key={index}>
+          <h3>Entry {index + 1}</h3>
+          <label>Worker for entry {index + 1}<select value={worker.workerId} disabled={disabled} onChange={event => updateWorker(index, { ...worker, workerId: event.target.value })}>
+            {!known && <option value={worker.workerId} disabled>{worker.workerId ? `Unavailable worker · ${worker.workerId}` : 'Choose a worker'}</option>}
+            {available.map(option => <option key={option.id} value={option.id}>{option.label}</option>)}
+          </select></label>
+          <ProductionOrderEditor state={state} orders={worker.orders} onChange={orders => updateWorker(index, { ...worker, orders })} disabled={disabled} />
+          {!orderReason && <WorkerComparison state={state} orders={worker.orders} mode="plan" selectedId={worker.workerId} onSelect={workerId => updateWorker(index, { ...worker, workerId })} disabled={disabled} setupContext={{ setup, entry: index }} />}
+          <button type="button" className="small" disabled={disabled || setup.workers.length === 1} onClick={() => setSetup({ ...setup, workers: setup.workers.filter((_, at) => at !== index) })}>Remove worker</button>
+        </article>
+      })}
+      <button type="button" className="small" disabled={disabled || setup.workers.length >= MAX_SETUP_WORKERS}
+        onClick={() => setSetup({ ...setup, workers: [...setup.workers, { workerId: '', orders: [newProductionOrder()] }] })}>Add worker</button>
+      <section className="stack tight" aria-label="Application preview">
+        <h3>Application preview</h3>
+        {preview?.error && <p className="attention">Cannot apply now: {preview.error} You can still save this setup.</p>}
+        {preview?.activities && <>
+          <p>All mapped entries can apply together. Saving keeps current work running.</p>
+          {Object.entries(preview.activities).filter(([, activity]) => activity.status === 'blocked').map(([id, activity]) => <p key={id} className="attention">{budName(state, id)} will wait: {activity.stopReason}</p>)}
+        </>}
+        <p className="muted">The entire setup is checked again when applied. Current worker commitments can prevent application without preventing preparation.</p>
+      </section>
+      {reason && <p className="shortfall">Cannot save: {reason}</p>}
+      {changed && <p className="shortfall" role="alert">This saved setup changed since the editor opened. Your draft is still here. Cancel and reopen the slot to edit the current version.</p>}
+      <div className="row">
+        <button type="submit" className="primary" disabled={disabled || Boolean(reason) || changed}>Save setup</button>
+        <button type="button" disabled={disabled} onClick={close}>Cancel</button>
+      </div>
+    </form>
+  </Modal>
 }

@@ -1,5 +1,5 @@
 import { getBud, queueActivity, startActivity } from './activities.ts'
-import { MAX_PRODUCTION_PLANS, MAX_QUEUE, PRODUCTION_PLAN_NAME_MAX, requireRule, RuleError, TENDER_ID } from './limits.ts'
+import { MAX_PRODUCTION_PLANS, MAX_QUEUE, PRODUCTION_PLAN_NAME_MAX, PRODUCTION_INTENT_SNAPSHOT_MAX, requireRule, RuleError, TENDER_ID } from './limits.ts'
 import { assertGameCommand } from './validate.ts'
 import type { Activity, GameState, PlayerView, ProductionPlan, ProductionOrder } from './types.ts'
 
@@ -32,7 +32,7 @@ function validatePlan(value: unknown): asserts value is ProductionPlan {
     try { assertGameCommand({ type: 'startActivity', order }) }
     catch (error) {
       if (!(error instanceof RuleError)) throw error
-      throw new RuleError(`Saved production order ${index + 1} is invalid or refers to unavailable content. Save the plan again from current work.`)
+      throw new RuleError(`Saved production order ${index + 1} is invalid or refers to unavailable content. Edit its orders using current content.`)
     }
     requireRule(order.kind !== 'battle', 'Production plans contain gathering or crafting only.')
   }
@@ -64,6 +64,48 @@ export function saveProductionPlan(state: GameState, slot: number, name: string,
   return `Production plan ${plan.name} saved.`
 }
 
+/** Saving future intent checks content and queue structure, never current unlocks or commitments. */
+export function validateAuthoredProductionPlan(plan: ProductionPlan): void {
+  validatePlan(plan)
+  requireRule(plan.orders.length === 1 || plan.orders.every(order => productionOrderCount(order) !== null),
+    'A continuous order must stand alone. Use finite counts for every queued order.')
+}
+
+export function authorProductionPlanReason(plan: ProductionPlan): string | undefined {
+  try { validateAuthoredProductionPlan(plan); return undefined }
+  catch (error) {
+    if (!(error instanceof RuleError)) throw error
+    return error.message
+  }
+}
+
+/** JSONB may reorder object keys; arrays and all configured values remain significant. */
+export function productionIntentSnapshot(value: unknown): string {
+  return JSON.stringify(value ?? null, (_key, entry: unknown) => entry && typeof entry === 'object' && !Array.isArray(entry)
+    ? Object.fromEntries(Object.entries(entry).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0)) : entry)
+}
+
+export function assertProductionIntentUnchanged(current: unknown, expected: string): void {
+  requireRule(typeof expected === 'string' && expected.length >= 1 && expected.length <= PRODUCTION_INTENT_SNAPSHOT_MAX,
+    'Invalid saved production snapshot.')
+  let snapshot: string
+  try { snapshot = productionIntentSnapshot(JSON.parse(expected)) }
+  catch { throw new RuleError('Invalid saved production snapshot.') }
+  requireRule(productionIntentSnapshot(current) === snapshot,
+    'This saved slot changed while you were editing. Close the editor and reopen it before saving.')
+}
+
+/** The command transaction serializes this compare-and-save with all other account commands. */
+export function authorProductionPlan(state: GameState, slot: number, plan: ProductionPlan, expected: string): string {
+  slotIndex(slot)
+  validateAuthoredProductionPlan(plan)
+  assertProductionIntentUnchanged(state.productionPlans?.[slot], expected)
+  const next = structuredClone(plan)
+  next.name = planName(next.name)
+  store(state, slot, next)
+  return `Production plan ${next.name} saved. Live work continues unchanged.`
+}
+
 export function renameProductionPlan(state: GameState, slot: number, name: string): string {
   const plan = saved(state, slot)
   plan.name = planName(name)
@@ -81,8 +123,7 @@ export function clearProductionPlan(state: GameState, slot: number): string {
  * so ownership, mastery, aptitude, commitments and queue rules cannot drift from application.
  * Shortages and pending rewards produce the scheduler's normal blocked assignment.
  */
-function prepare(state: PlayerView, slot: number, workerId: string, at: number): { activity: Activity; zoneId: PlayerView['zoneId'] } {
-  const plan = saved(state, slot)
+export function prepareProductionPlan(state: PlayerView, plan: ProductionPlan, workerId: string, at: number): { activity: Activity; zoneId: PlayerView['zoneId'] } {
   validatePlan(plan)
   const candidate = structuredClone(state)
   const [first, ...queue] = structuredClone(plan.orders)
@@ -94,8 +135,18 @@ function prepare(state: PlayerView, slot: number, workerId: string, at: number):
 }
 
 export function productionPlanPreview(state: PlayerView, slot: number, workerId: string): { activity?: Activity; error?: string } {
-  try { return { activity: prepare(state, slot, workerId, state.lastAt).activity } }
+  try { return { activity: prepareProductionPlan(state, saved(state, slot), workerId, state.lastAt).activity } }
   catch (error) {
+    if (!(error instanceof RuleError)) throw error
+    return { error: error.message }
+  }
+}
+
+export function draftProductionPlanPreview(state: PlayerView, plan: ProductionPlan, workerId: string): { activity?: Activity; error?: string } {
+  try {
+    validateAuthoredProductionPlan(plan)
+    return { activity: prepareProductionPlan(state, plan, workerId, state.lastAt).activity }
+  } catch (error) {
     if (!(error instanceof RuleError)) throw error
     return { error: error.message }
   }
@@ -111,7 +162,7 @@ export function productionPlanSaveReason(state: PlayerView, workerId: string): s
 
 /** Commit only after every order is accepted; no pending reward, input, ownership or unrelated activity is moved. */
 export function applyProductionPlan(state: GameState, slot: number, workerId: string, at: number): string {
-  const next = prepare(state, slot, workerId, at)
+  const next = prepareProductionPlan(state, saved(state, slot), workerId, at)
   state.activities[workerId] = next.activity
   state.zoneId = next.zoneId
   return `Production plan ${saved(state, slot).name} applied${next.activity.status === 'blocked' ? ' and waiting' : ''}.`

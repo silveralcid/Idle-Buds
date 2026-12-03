@@ -1,8 +1,23 @@
 import { NODES, RECIPES } from '../data/index.ts'
 import { isRedundantNode } from '../data/item-index.ts'
+import { MAX_QUEUE } from '../game/limits.ts'
 import { unmet, workRequirements, zoneRequirements } from '../game/requirements.ts'
-import type { ActivityOrder, PlayerView, ProductionSkill } from '../game/types.ts'
+import type { ActivityOrder, PlayerView, ProductionOrder, ProductionSkill } from '../game/types.ts'
 import { itemName } from './view-model.ts'
+
+export function newProductionOrder(): ProductionOrder {
+  return { kind: 'gather', nodeId: Object.keys(NODES)[0], count: 1 }
+}
+
+/** Rendering guard only: retired references remain editable; authoritative save validation stays in game rules. */
+export function editableProductionOrders(value: unknown): value is ProductionOrder[] {
+  return Array.isArray(value) && value.length > 0 && value.length <= MAX_QUEUE + 1 && value.every(order => {
+    if (!order || typeof order !== 'object' || Array.isArray(order)) return false
+    const count = order.count === undefined || typeof order.count === 'number' && Number.isFinite(order.count)
+    return order.kind === 'gather' && typeof order.nodeId === 'string' && count
+      || order.kind === 'craft' && typeof order.recipeId === 'string' && (count || order.count === null)
+  })
+}
 
 export interface ProductionOption {
   key: string

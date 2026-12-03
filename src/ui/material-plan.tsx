@@ -7,7 +7,7 @@ import { SourceList } from './item-links.tsx'
 import { itemName, number } from './view-model.ts'
 
 /** Read-only disclosure: intentionally receives no command callback. */
-export function MaterialPlanner({ state, order, onNavigate }: { state: PlayerView; order: ProductionOrder; onNavigate?: () => void }) {
+export function MaterialPlanner({ state, order, onNavigate, navigate = true }: { state: PlayerView; order: ProductionOrder; onNavigate?: () => void; navigate?: boolean }) {
   const [open, setOpen] = useState(false)
   const [choices, setChoices] = useState<MaterialChoices>({})
   const plan = open ? materialPlan(state, order, choices) : null
@@ -15,7 +15,8 @@ export function MaterialPlanner({ state, order, onNavigate }: { state: PlayerVie
     <summary>Plan materials</summary>
     {plan && <section className="stack tight" aria-label="Material dependency preview">
       {plan.output && <p><strong>{number(plan.cycles!)} {plan.cycles === 1 ? 'cycle' : 'cycles'} → {number(plan.output.quantity)} {itemName(plan.output.itemId)}</strong></p>}
-      {plan.output && <details><summary>Other sources for {itemName(plan.output.itemId)}</summary><SourceList state={state} itemId={plan.output.itemId} onNavigate={onNavigate} /></details>}
+      {plan.output && <details><summary>Other sources for {itemName(plan.output.itemId)}</summary><SourceList state={state} itemId={plan.output.itemId} onNavigate={onNavigate} navigate={navigate} /></details>}
+      {!navigate && <small className="muted">Sources are listed for this draft. Save or cancel the editor before navigating to another activity.</small>}
       <p className="muted">Inventory is shared across this preview and counted once. Each preview stands alone. Existing work can change stock; no materials are reserved and no work is started.</p>
       {plan.problems.map(problem => <p className="attention" key={problem}>{problem}</p>)}
       {plan.requirements.map(requirement => <small className={requirement.met ? 'muted' : 'attention'} key={requirement.label}>{requirement.label} · {requirement.met ? 'Met' : 'Not met'}</small>)}
@@ -37,7 +38,7 @@ export function MaterialPlanner({ state, order, onNavigate }: { state: PlayerVie
           {line.acquire > 0 && <strong className="attention">Acquire elsewhere: {number(line.acquire)}</strong>}
           {line.requirements.map(requirement => <small key={requirement.label} className={requirement.met ? 'muted' : 'attention'}>{requirement.label} · {requirement.met ? 'Met' : 'Not met'}</small>)}
           {[...new Set(line.problems)].map(problem => <small className="attention" key={problem}>{problem}</small>)}
-          <details><summary>Sources for {itemName(line.itemId)}</summary><SourceList state={state} itemId={line.itemId} onNavigate={onNavigate} /></details>
+          <details><summary>Sources for {itemName(line.itemId)}</summary><SourceList state={state} itemId={line.itemId} onNavigate={onNavigate} navigate={navigate} /></details>
         </article>)}
       </>}
     </section>}
