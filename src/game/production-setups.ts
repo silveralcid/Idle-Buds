@@ -1,6 +1,6 @@
 import { getBud, orderSkill, queueActivity, startActivity } from './activities.ts'
 import { MAX_PRODUCTION_SETUPS, MAX_SETUP_WORKERS, PRODUCTION_PLAN_NAME_MAX, requireRule, RuleError, TENDER_ID } from './limits.ts'
-import { captureProductionPlan, validateProductionPlan } from './production-plans.ts'
+import { assertProductionIntentUnchanged, captureProductionPlan, validateAuthoredProductionPlan, validateProductionPlan } from './production-plans.ts'
 import type { Activity, GameState, PlayerView, ProductionSetup } from './types.ts'
 
 const identifier = (value: unknown): value is string => typeof value === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(value)
@@ -86,6 +86,30 @@ export function saveProductionSetup(state: GameState, slot: number, name: string
   return `Production setup ${setup.name} saved.`
 }
 
+function validateAuthoredSetup(state: PlayerView, setup: ProductionSetup): void {
+  validateSetup(setup)
+  mapping(state, setup.workers.map(entry => entry.workerId))
+  for (const entry of setup.workers) validateAuthoredProductionPlan({ name: setup.name, orders: entry.orders })
+}
+
+export function authorProductionSetupReason(state: PlayerView, setup: ProductionSetup): string | undefined {
+  try { validateAuthoredSetup(state, setup); return undefined }
+  catch (error) {
+    if (!(error instanceof RuleError)) throw error
+    return error.message
+  }
+}
+
+export function authorProductionSetup(state: GameState, slot: number, setup: ProductionSetup, expected: string): string {
+  slotIndex(slot)
+  validateAuthoredSetup(state, setup)
+  assertProductionIntentUnchanged(state.productionSetups?.[slot], expected)
+  const next = structuredClone(setup)
+  next.name = setupName(next.name)
+  store(state, slot, next)
+  return `Production setup ${next.name} saved. Live work continues unchanged.`
+}
+
 export function renameProductionSetup(state: GameState, slot: number, name: string): string {
   const setup = saved(state, slot)
   setup.name = setupName(name)
@@ -103,8 +127,8 @@ export function clearProductionSetup(state: GameState, slot: number): string {
 interface PreparedSetup { activities: Record<string, Activity>; zoneId: PlayerView['zoneId'] }
 
 /** Rehearse all manual assignments on one private copy. Only selected workers can be replaced. */
-function prepare(state: PlayerView, slot: number, workerIds: string[], at: number): PreparedSetup {
-  const setup = saved(state, slot)
+function prepare(state: PlayerView, setup: ProductionSetup, workerIds: string[], at: number): PreparedSetup {
+  validateSetup(setup)
   mapping(state, workerIds, setup.workers.length)
   const skills = new Set<string>()
   for (const [index, workerId] of workerIds.entries()) {
@@ -134,8 +158,18 @@ function prepare(state: PlayerView, slot: number, workerIds: string[], at: numbe
 }
 
 export function productionSetupPreview(state: PlayerView, slot: number, workerIds: string[]): { activities?: Record<string, Activity>; error?: string } {
-  try { return { activities: prepare(state, slot, workerIds, state.lastAt).activities } }
+  try { return { activities: prepare(state, saved(state, slot), workerIds, state.lastAt).activities } }
   catch (error) {
+    if (!(error instanceof RuleError)) throw error
+    return { error: error.message }
+  }
+}
+
+export function draftProductionSetupPreview(state: PlayerView, setup: ProductionSetup, workerIds: string[]): { activities?: Record<string, Activity>; error?: string } {
+  try {
+    validateAuthoredSetup(state, setup)
+    return { activities: prepare(state, setup, workerIds, state.lastAt).activities }
+  } catch (error) {
     if (!(error instanceof RuleError)) throw error
     return { error: error.message }
   }
@@ -151,7 +185,7 @@ export function productionSetupSaveReason(state: PlayerView, workerIds: string[]
 
 /** No live assignments, inventory or pending output change until the entire configuration passes. */
 export function applyProductionSetup(state: GameState, slot: number, workerIds: string[], at: number): string {
-  const next = prepare(state, slot, workerIds, at)
+  const next = prepare(state, saved(state, slot), workerIds, at)
   Object.assign(state.activities, next.activities)
   state.zoneId = next.zoneId
   const waiting = Object.values(next.activities).filter(activity => activity.status === 'blocked').length

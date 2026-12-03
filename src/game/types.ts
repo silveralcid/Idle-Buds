@@ -306,10 +306,12 @@ export type GameCommand =
   | { type: 'savePreset' | 'renamePreset'; slot: number; name: string }
   | { type: 'applyPreset' | 'clearPreset'; slot: number }
   | { type: 'saveProductionPlan'; slot: number; name: string; workerId?: string }
+  | { type: 'authorProductionPlan'; slot: number; plan: ProductionPlan; expected: string }
   | { type: 'renameProductionPlan'; slot: number; name: string }
   | { type: 'applyProductionPlan'; slot: number; workerId?: string }
   | { type: 'clearProductionPlan'; slot: number }
   | { type: 'saveProductionSetup'; slot: number; name: string; workerIds: string[] }
+  | { type: 'authorProductionSetup'; slot: number; setup: ProductionSetup; expected: string }
   | { type: 'renameProductionSetup'; slot: number; name: string }
   | { type: 'applyProductionSetup'; slot: number; workerIds: string[] }
   | { type: 'clearProductionSetup'; slot: number }

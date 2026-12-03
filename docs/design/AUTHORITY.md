@@ -10,6 +10,12 @@
 
 The [Current Release Specification](../project/CURRENT-RELEASE.md) records the current local/private gameplay envelope. The [autonomous roadmap](../project/AUTONOMOUS-ROADMAP.md) and linked GitHub issues own execution order and acceptance. Implementation authorization and measured acceptance remain separate: merged code does not establish that every engineering gate has passed.
 
+## Owner-selected production capabilities continuation (December 2, 2026)
+
+After F28–F37, a new explicit owner instruction selected independent saved-plan/setup authoring first (F41 #141), fixed replenishment batches (F39A within #135), bounded single-worker finite crafting chains (F40A within #136), then ordinary-craft reserve floors (F38 #134). These are new continuation decisions, not choices retroactively attributed to the previous connected-gameplay program. [Current Release](../project/CURRENT-RELEASE.md#production-capabilities-continuation) owns their bounded semantics and [the active plan](../plans/active/production-capabilities-2026-12-02.md) owns lane coordination.
+
+The instruction authorizes repository reconciliation, necessary issues, implementation, local dependencies/verification, isolated branches, publication, PRs and integration of verified work into `main`, with one integration writer. Continue through executable independent packets without routine approval requests. Preserve release limits, earned progress, architecture, C05 deferral and disabled Actions. Public deployment, commercial release, paid infrastructure and unrelated projects remain unauthorized. Broader adaptive targets and multi-worker/gathering chain execution remain outside the first slices.
+
 ## Owner-selected connected gameplay expansion (December 2, 2026)
 
 Following F20–F27 at `a38febe97f8c1374bb5311c998e8f04bac108a05`, Silver explicitly selected F28–F31: finite material planning, actual-order worker comparison, pinned existing goals/milestones and owned equipment comparison. The instruction authorizes implementation, real local verification, issues, isolated branches, commits, PRs and integration into `main` entirely through available Chat Mode tools, with one integration writer and no routine approval interruptions.

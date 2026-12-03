@@ -1,21 +1,24 @@
 import { useState } from 'react'
 import { TENDER_ID } from '../game/limits.ts'
-import type { PlayerView, ProductionOrder } from '../game/types.ts'
+import type { PlayerView, ProductionOrder, ProductionSetup } from '../game/types.ts'
 import { activityName, budName, budOptionLabel, number } from './view-model.ts'
-import { compareProductionWorker } from './worker-model.ts'
+import { compareProductionSetupWorker, compareProductionWorker } from './worker-model.ts'
 
-export function WorkerComparison({ state, orders, mode, selectedId, onSelect, disabled = false, selectTender = true }: {
+export function WorkerComparison({ state, orders, mode, selectedId, onSelect, disabled = false, selectTender = true, setupContext }: {
   state: PlayerView; orders: ProductionOrder[]; mode: 'order' | 'plan'; selectedId: string
   onSelect?: (id: string) => void; disabled?: boolean; selectTender?: boolean
+  setupContext?: { setup: ProductionSetup; entry: number }
 }) {
   const [open, setOpen] = useState(false)
   return <details className="stack tight" onToggle={event => setOpen(event.currentTarget.open)}>
     <summary>Compare workers for this {mode}</summary>
     {open && <section className="stack tight" aria-label={`Worker comparison for this ${mode}`}>
       <p className="muted">Cycle times are theoretical for these orders and current stats. Materials, storage, commitments and the offline cap affect completion. Selecting a worker does not start work.</p>
+      {setupContext && <p className="muted">Eligibility checks this worker for entry {setupContext.entry + 1} together with the entire draft setup.</p>}
       {selectedId !== TENDER_ID && !state.buds.some(bud => bud.id === selectedId) && <p className="attention">Selected worker is unavailable. Choose a worker explicitly.</p>}
       {[TENDER_ID, ...state.buds.map(bud => bud.id)].map(workerId => {
-        const row = compareProductionWorker(state, workerId, orders, mode)
+        const row = setupContext ? compareProductionSetupWorker(state, setupContext.setup, setupContext.entry, workerId)
+          : compareProductionWorker(state, workerId, orders, mode)
         const bud = state.buds.find(entry => entry.id === workerId)
         const label = bud ? budOptionLabel(state, bud) : 'Tender'
         return <article className="surface subtle stack tight" key={workerId} aria-label={`${label} work comparison`}>

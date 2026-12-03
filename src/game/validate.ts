@@ -1,5 +1,5 @@
 import { AFFINITIES, CAPTURE_ITEMS, CHALLENGES, FOOD_DURATION, NODES, RECIPES, SPECIES, UPGRADES, ZONES } from '../data/catalog.ts'
-import { MAX_CAPTURE_RULES, MAX_ORDER_COUNT, MAX_PRESETS, MAX_PRODUCTION_PLANS, MAX_PRODUCTION_SETUPS, MAX_SETUP_WORKERS, MAX_QUEUE, PRESET_NAME_MAX, PRODUCTION_PLAN_NAME_MAX, requireRule } from './limits.ts'
+import { MAX_CAPTURE_RULES, MAX_ORDER_COUNT, MAX_PRESETS, MAX_PRODUCTION_PLANS, MAX_PRODUCTION_SETUPS, MAX_SETUP_WORKERS, MAX_QUEUE, PRESET_NAME_MAX, PRODUCTION_PLAN_NAME_MAX, PRODUCTION_INTENT_SNAPSHOT_MAX, requireRule } from './limits.ts'
 import type { GameCommand } from './types.ts'
 
 const TECHNIQUES = ['Guard', 'Strike', 'Mend']
@@ -60,6 +60,29 @@ function setupWorkers(value: unknown): boolean {
   return arrayOf(value, MAX_SETUP_WORKERS, id) && (value as unknown[]).length > 0
 }
 
+function intentSnapshot(value: unknown): boolean {
+  return typeof value === 'string' && value.length >= 1 && value.length <= PRODUCTION_INTENT_SNAPSHOT_MAX
+}
+
+function productionName(value: unknown): boolean {
+  return typeof value === 'string' && value.length >= 1 && value.length <= PRODUCTION_PLAN_NAME_MAX
+}
+
+function productionOrders(value: unknown): boolean {
+  return arrayOf(value, MAX_QUEUE + 1, entry => record(entry) && entry.kind !== 'battle' && order(entry))
+    && (value as unknown[]).length > 0
+}
+
+function productionPlan(value: unknown): boolean {
+  return record(value) && keys(value, ['name', 'orders']) && productionName(value.name) && productionOrders(value.orders)
+}
+
+function productionSetup(value: unknown): boolean {
+  return record(value) && keys(value, ['name', 'workers']) && productionName(value.name)
+    && arrayOf(value.workers, MAX_SETUP_WORKERS, entry => record(entry) && keys(entry, ['workerId', 'orders'])
+      && id(entry.workerId) && productionOrders(entry.orders)) && (value.workers as unknown[]).length > 0
+}
+
 function captureFilter(value: unknown): boolean {
   if (!record(value) || !keys(value, ['condition', 'itemId', 'value'])) return false
   if (value.itemId !== 'skip' && !definedId(CAPTURE_ITEMS, value.itemId)) return false
@@ -114,12 +137,16 @@ function command(value: Record<string, unknown>): boolean {
     case 'clearPreset': return matches('slot') && presetSlot(value.slot)
     case 'saveProductionPlan': return matches('slot', 'name', 'workerId') && worker && productionPlanSlot(value.slot)
       && typeof value.name === 'string' && value.name.length >= 1 && value.name.length <= PRODUCTION_PLAN_NAME_MAX
+    case 'authorProductionPlan': return matches('slot', 'plan', 'expected') && productionPlanSlot(value.slot)
+      && productionPlan(value.plan) && intentSnapshot(value.expected)
     case 'renameProductionPlan': return matches('slot', 'name') && productionPlanSlot(value.slot)
       && typeof value.name === 'string' && value.name.length >= 1 && value.name.length <= PRODUCTION_PLAN_NAME_MAX
     case 'applyProductionPlan': return matches('slot', 'workerId') && worker && productionPlanSlot(value.slot)
     case 'clearProductionPlan': return matches('slot') && productionPlanSlot(value.slot)
     case 'saveProductionSetup': return matches('slot', 'name', 'workerIds') && setupWorkers(value.workerIds) && productionSetupSlot(value.slot)
       && typeof value.name === 'string' && value.name.length >= 1 && value.name.length <= PRODUCTION_PLAN_NAME_MAX
+    case 'authorProductionSetup': return matches('slot', 'setup', 'expected') && productionSetupSlot(value.slot)
+      && productionSetup(value.setup) && intentSnapshot(value.expected)
     case 'renameProductionSetup': return matches('slot', 'name') && productionSetupSlot(value.slot)
       && typeof value.name === 'string' && value.name.length >= 1 && value.name.length <= PRODUCTION_PLAN_NAME_MAX
     case 'applyProductionSetup': return matches('slot', 'workerIds') && setupWorkers(value.workerIds) && productionSetupSlot(value.slot)
