@@ -1,5 +1,5 @@
 import { CATALOG, type ContentCatalog } from '../data/catalog.ts'
-import { getBud } from './activities.ts'
+import { getBud, queueActivity } from './activities.ts'
 import { MAX_ORDER_COUNT, PRODUCTION_INTENT_SNAPSHOT_MAX, requireRule, RuleError, TENDER_ID } from './limits.ts'
 import { itemCount } from './progression.ts'
 import { prepareProductionPlan, productionIntentSnapshot } from './production-plans.ts'
@@ -46,7 +46,7 @@ export function calculateReplenishment(state: PlayerView, recipeId: string, desi
   return { recipeId, itemId, desiredStock, inventoryStock, pendingStock, countedStock, cycles, expectedOutput }
 }
 
-/** Cycle progress is deliberately excluded; changed configured work needs a new replacement confirmation. */
+/** Cycle progress is deliberately excluded; changed configured work needs a new confirmation. */
 export function productionWorkSnapshot(state: PlayerView, workerId: string): string {
   const activity = state.activities[workerId]
   return productionIntentSnapshot(activity ? { order: activity.order, queue: activity.queue } : null)
@@ -61,22 +61,36 @@ function ownedWorker(state: PlayerView, workerId: string): void {
   if (workerId !== TENDER_ID) getBud(state, workerId)
 }
 
-export function replenishmentPreview(state: PlayerView, recipeId: string, workerId: string, desiredStock: number): {
+function prepareQueuedBatch(state: PlayerView, batch: ReplenishmentBatch, workerId: string): Activity {
+  const candidate = structuredClone(state)
+  queueActivity(candidate, workerId, batchPlan(batch).orders[0])
+  return candidate.activities[workerId]
+}
+
+function previewBatch(state: PlayerView, recipeId: string, workerId: string, desiredStock: number, placement: 'replace' | 'queue'): {
   batch?: ReplenishmentBatch; activity?: Activity; error?: string
 } {
   let batch: ReplenishmentBatch | undefined
   try {
     batch = calculateReplenishment(state, recipeId, desiredStock)
     ownedWorker(state, workerId)
-    return { batch, ...(batch.cycles > 0 ? { activity: prepareProductionPlan(state, batchPlan(batch), workerId, state.lastAt).activity } : {}) }
+    return { batch, ...(batch.cycles > 0 ? { activity: placement === 'queue' ? prepareQueuedBatch(state, batch, workerId)
+      : prepareProductionPlan(state, batchPlan(batch), workerId, state.lastAt).activity } : {}) }
   } catch (error) {
     if (!(error instanceof RuleError)) throw error
     return { batch, error: error.message }
   }
 }
 
-/** Called after ordinary command-time reconciliation. No condition is stored in the resulting activity. */
-export function replenishProduction(state: GameState, command: Extract<GameCommand, { type: 'replenishProduction' }>, at: number): string {
+export function replenishmentPreview(state: PlayerView, recipeId: string, workerId: string, desiredStock: number) {
+  return previewBatch(state, recipeId, workerId, desiredStock, 'replace')
+}
+
+export function queuedReplenishmentPreview(state: PlayerView, recipeId: string, workerId: string, desiredStock: number) {
+  return previewBatch(state, recipeId, workerId, desiredStock, 'queue')
+}
+
+function confirmedBatch(state: PlayerView, command: Extract<GameCommand, { type: 'replenishProduction' | 'queueReplenishment' }>): ReplenishmentBatch {
   const batch = calculateReplenishment(state, command.recipeId, command.desiredStock)
   ownedWorker(state, command.workerId)
   requireRule(boundedCount(command.expectedCycles), 'Invalid confirmed replenishment quantity.')
@@ -86,11 +100,26 @@ export function replenishProduction(state: GameState, command: Extract<GameComma
   try { expectedWork = productionIntentSnapshot(JSON.parse(command.expectedWork)) }
   catch { throw new RuleError('Invalid confirmed work snapshot.') }
   // A target met during reconciliation safely keeps all existing work, even if an earlier preview needed a batch.
-  if (batch.cycles === 0) return 'Stock already satisfies the requested quantity. Current work was kept.'
-  requireRule(batch.cycles === command.expectedCycles && productionWorkSnapshot(state, command.workerId) === expectedWork,
+  if (batch.cycles > 0) requireRule(batch.cycles === command.expectedCycles && productionWorkSnapshot(state, command.workerId) === expectedWork,
     'Stock or configured work changed. Refresh the replenishment preview and confirm again.')
+  return batch
+}
+
+/** Called after ordinary command-time reconciliation. No condition is stored in the resulting activity. */
+export function replenishProduction(state: GameState, command: Extract<GameCommand, { type: 'replenishProduction' }>, at: number): string {
+  const batch = confirmedBatch(state, command)
+  if (batch.cycles === 0) return 'Stock already satisfies the requested quantity. Current work was kept.'
   const next = prepareProductionPlan(state, batchPlan(batch), command.workerId, at)
   state.activities[command.workerId] = next.activity
   state.zoneId = next.zoneId
   return `Fixed replenishment batch started: ${batch.cycles} cycles, ${batch.expectedOutput} output${next.activity.status === 'blocked' ? '; waiting for ordinary production requirements' : ''}.`
+}
+
+/** Append only after ordinary admission succeeds, preserving the authoritative current activity. */
+export function queueReplenishment(state: GameState, command: Extract<GameCommand, { type: 'queueReplenishment' }>): string {
+  const batch = confirmedBatch(state, command)
+  if (batch.cycles === 0) return 'Stock already satisfies the requested quantity. Current work was kept.'
+  const next = prepareQueuedBatch(state, batch, command.workerId)
+  state.activities[command.workerId].queue = next.queue
+  return `Fixed replenishment batch queued: ${batch.cycles} cycles, ${batch.expectedOutput} output. Current work and existing queued orders are kept.`
 }

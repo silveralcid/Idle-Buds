@@ -223,7 +223,7 @@ export function useGame() {
         } else apply(reply, false)
         // Replenishment can validly keep work unchanged; show its authoritative no-op or fixed-batch receipt.
         // Other successful commands are already reflected in the screen itself.
-        setNotice(command.command.type === 'replenishProduction' && reply.message ? { text: reply.message } : null)
+        setNotice((command.command.type === 'replenishProduction' || command.command.type === 'queueReplenishment') && reply.message ? { text: reply.message } : null)
         pending.current = null
         setRetry(null)
       })

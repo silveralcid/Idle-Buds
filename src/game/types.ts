@@ -325,4 +325,5 @@ export type GameCommand =
   | { type: 'queueProductionSetup'; slot: number; workerIds: string[]; expected: string }
   | { type: 'clearProductionSetup'; slot: number }
   | { type: 'replenishProduction'; recipeId: string; workerId: string; desiredStock: number; expectedCycles: number; expectedWork: string }
+  | { type: 'queueReplenishment'; recipeId: string; workerId: string; desiredStock: number; expectedCycles: number; expectedWork: string }
   | { type: 'attemptChallenge'; challengeId: string }
