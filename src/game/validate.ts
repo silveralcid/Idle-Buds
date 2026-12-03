@@ -175,6 +175,8 @@ function command(value: Record<string, unknown>): boolean {
     case 'renameProductionSetup': return matches('slot', 'name') && productionSetupSlot(value.slot)
       && typeof value.name === 'string' && value.name.length >= 1 && value.name.length <= PRODUCTION_PLAN_NAME_MAX
     case 'applyProductionSetup': return matches('slot', 'workerIds') && setupWorkers(value.workerIds) && productionSetupSlot(value.slot)
+    case 'queueProductionSetup': return matches('slot', 'workerIds', 'expected') && setupWorkers(value.workerIds)
+      && productionSetupSlot(value.slot) && intentSnapshot(value.expected)
     case 'clearProductionSetup': return matches('slot') && productionSetupSlot(value.slot)
     default: return false
   }

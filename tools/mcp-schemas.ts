@@ -74,6 +74,7 @@ export const commandSchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('authorProductionSetup'), slot: z.number().int().min(0).max(MAX_PRODUCTION_SETUPS - 1), setup: productionSetup, expected: intentSnapshot }),
   z.strictObject({ type: z.literal('renameProductionSetup'), slot: z.number().int().min(0).max(MAX_PRODUCTION_SETUPS - 1), name: z.string().min(1).max(PRODUCTION_PLAN_NAME_MAX) }),
   z.strictObject({ type: z.literal('applyProductionSetup'), slot: z.number().int().min(0).max(MAX_PRODUCTION_SETUPS - 1), workerIds: z.array(identifier).min(1).max(MAX_SETUP_WORKERS) }),
+  z.strictObject({ type: z.literal('queueProductionSetup'), slot: z.number().int().min(0).max(MAX_PRODUCTION_SETUPS - 1), workerIds: z.array(identifier).min(1).max(MAX_SETUP_WORKERS), expected: intentSnapshot }),
   z.strictObject({ type: z.literal('clearProductionSetup'), slot: z.number().int().min(0).max(MAX_PRODUCTION_SETUPS - 1) }),
   z.strictObject({ type: z.literal('attemptChallenge'), challengeId: defined(CHALLENGES) }),
   z.strictObject({ type: z.literal('setMealPlan'), itemId: defined(FOOD_DURATION).nullable(), reserve: z.number().int().min(0).max(10_000).optional() }),
