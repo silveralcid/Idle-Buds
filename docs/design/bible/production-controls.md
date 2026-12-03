@@ -2,6 +2,14 @@
 
 Canonical detail owner for the production continuation and its bounded follow-ups, under [progression and production](06-progression-and-production.md). [Current Release](../../project/CURRENT-RELEASE.md#production-capabilities-continuation) retains scope authority. These decisions were selected after the earlier foundation program.
 
+## Edit a waiting production quantity (F51)
+
+Each waiting finite gathering or crafting order can have its count edited from 1 through 10,000 without reconstructing the tail or restarting current work. The explicit worker, position, definition and maker choice remain fixed. Omitted crafting count means one finite cycle. Battle orders, running orders and continuous work are outside this action; zero is not a removal shortcut.
+
+The local editor shows the revised ordinary order and existing material preview. Cancel and inspection issue no gameplay commands, and polling preserves the typed count. Saving uses a bounded canonical confirmation of the explicit worker/index, current configured order and entire waiting tail. Normal elapsed progress, remaining counts, pause/holds and stock changes do not invalidate it; changed configured work requires reopening. A visually identical replacement is the same ordinary intent, not a new general revision framework.
+
+After normal command reconciliation, validate structure/ownership/count and rehearse ordinary queue admission on a private candidate, then restore its position. Preserve a completed prefix's sole waiting entry during admission; privately free a slot first only when the five-entry queue is full. Editing a full five-entry queue needs no extra slot. Commit only the validated tail. Material shortages are advisory under existing admission rules; the edit does not reserve inputs, resume paused work or alter current deadlines, partial cycles, pending output, inventory, unselected workers or saved intent. [F51 #165](https://github.com/silveralcid/Idle-Buds/issues/165) owns implementation and acceptance. No save-shape, scheduler or balance change is selected.
+
 ## Direct finite gathering (F48)
 
 Gathering pages offer an optional local preparation dialog before any work changes. Choose a canonical node in that gathering skill, an explicit Tender or owned Bud, and 1–10,000 integer cycles. The existing resource buttons still start continuous gathering. Local selectors, worker comparisons and Cancel send no commands, and ordinary polling preserves the draft. Missing workers remain visibly unavailable until explicitly replaced.

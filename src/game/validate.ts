@@ -134,6 +134,8 @@ function command(value: Record<string, unknown>): boolean {
     case 'queueActivity': return matches('order', 'workerId') && worker && order(value.order)
     case 'removeQueued': return matches('workerId', 'index') && worker && position(value.index)
     case 'moveQueued': return matches('workerId', 'index', 'to') && worker && position(value.index) && position(value.to)
+    case 'editQueuedProductionCount': return matches('workerId', 'index', 'count', 'expected') && id(value.workerId) && position(value.index)
+      && typeof value.count === 'number' && Number.isSafeInteger(value.count) && value.count >= 1 && value.count <= MAX_ORDER_COUNT && intentSnapshot(value.expected)
     case 'pauseActivity':
     case 'resumeActivity':
     case 'stopActivity': return matches('workerId') && worker

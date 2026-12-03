@@ -5,6 +5,7 @@ import { levelForXp, workerCapacity } from '../game/progression.ts'
 import { activityAssigned } from '../game/breeding.ts'
 import { activityDuration, orderSkill } from '../game/activities.ts'
 import { MAX_ORDER_COUNT, TENDER_ID } from '../game/limits.ts'
+import { productionOrderCount } from '../game/production-plans.ts'
 import { equipRequirements, queueRequirements, unmet, workRequirements } from '../game/requirements.ts'
 import type { Activity, ActivityOrder, Bud, Gear, PlayerView, ProductionSkill } from '../game/types.ts'
 import { Amounts, BudMark, Empty } from './shared.tsx'
@@ -32,7 +33,7 @@ export function ActivityMonitor(props: GamePanelProps) {
   </section>
 }
 
-export function Assignment({ activity, state, now, disabled, run }: GamePanelProps & { activity: Activity }) {
+export function Assignment({ activity, state, now, disabled, run, onEditQueuedProduction }: GamePanelProps & { activity: Activity }) {
   const running = activity.nextAt !== null
   const assigned = activityAssigned(activity)
   const remaining = running ? Math.max(0, activity.nextAt! - now) : activity.remainingMs
@@ -47,13 +48,13 @@ export function Assignment({ activity, state, now, disabled, run }: GamePanelPro
         <button className="small quiet" disabled={disabled} onClick={() => void run({ type: 'stopActivity', workerId: activity.workerId })}>Stop</button>
       </div>}
     </div>
-    <ActivityQueue {...{ activity, state, disabled, run }} />
+    <ActivityQueue {...{ activity, state, disabled, run, onEditQueuedProduction }} />
     {activity.status === 'blocked' && activity.stopReason?.includes('Inventory full') && <a className="assignment-storage" href="#inventory">Manage inventory</a>}
   </div>
 }
 
 /** Shared waiting-order controls for production assignments and the Tender's patrol. */
-export function ActivityQueue({ activity, state, disabled, run }: Pick<GamePanelProps, 'state' | 'disabled' | 'run'> & { activity: Activity }) {
+export function ActivityQueue({ activity, state, disabled, run, onEditQueuedProduction }: Pick<GamePanelProps, 'state' | 'disabled' | 'run' | 'onEditQueuedProduction'> & { activity: Activity }) {
   if (!activity.queue.length) return null
   return <ol className="assignment-queue clean-list" aria-label={`${budName(state, activity.workerId)} queue`}>{activity.queue.map((order, index) => {
     const name = activityName(order), count = order.count ?? 1, last = index === activity.queue.length - 1
@@ -61,6 +62,7 @@ export function ActivityQueue({ activity, state, disabled, run }: Pick<GamePanel
     return <li key={index} className="queue-entry stack tight">
       <div className="spread"><span><small>{index + 1}.</small> <strong>{name} × {number(count)}</strong></span>
         <span className="row">
+          {order.kind !== 'battle' && productionOrderCount(order) !== null && <button className="small quiet" aria-label={`Edit ${name} quantity`} disabled={disabled} onClick={() => onEditQueuedProduction(activity.workerId, index)}>Edit count</button>}
           <button className="small quiet" aria-label={`Move ${name} up`} disabled={disabled || index === 0} onClick={() => void run({ type: 'moveQueued', workerId: activity.workerId, index, to: index - 1 })}>Up</button>
           <button className="small quiet" aria-label={`Move ${name} down`} disabled={disabled || last} onClick={() => void run({ type: 'moveQueued', workerId: activity.workerId, index, to: index + 1 })}>Down</button>
           <button className="small quiet" aria-label={`Remove ${name} from queue`} disabled={disabled} onClick={() => void run({ type: 'removeQueued', workerId: activity.workerId, index })}>Remove</button>
