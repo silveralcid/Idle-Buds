@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { AFFINITIES, CAPTURE_ITEMS, CHALLENGES, FOOD_DURATION, NODES, RECIPES, SPECIES, UPGRADES, ZONES } from '../src/data/catalog.ts'
+import { AFFINITIES, CAPTURE_ITEMS, CHALLENGES, FOOD_DURATION, ITEM_DEFINITIONS, NODES, RECIPES, SPECIES, UPGRADES, ZONES } from '../src/data/catalog.ts'
 import { MAX_CAPTURE_RULES, MAX_ORDER_COUNT, MAX_PRESETS, MAX_PRODUCTION_PLANS, MAX_PRODUCTION_SETUPS, MAX_SETUP_WORKERS, MAX_QUEUE, PRESET_NAME_MAX, PRODUCTION_PLAN_NAME_MAX, PRODUCTION_INTENT_SNAPSHOT_MAX } from '../src/game/limits.ts'
 import { SCENARIOS } from './lab/scenarios.ts'
 
@@ -21,6 +21,13 @@ const productionPlan = z.strictObject({ name: productionName, orders: production
 const productionSetup = z.strictObject({ name: productionName,
   workers: z.array(z.strictObject({ workerId: identifier, orders: productionOrders })).min(1).max(MAX_SETUP_WORKERS) })
 const intentSnapshot = z.string().min(1).max(PRODUCTION_INTENT_SNAPSHOT_MAX)
+const finiteCraftOrder = z.strictObject({ kind: z.literal('craft'), recipeId: defined(RECIPES), count: amount(MAX_ORDER_COUNT), markMaker: z.boolean().optional() })
+const chainChoices = z.partialRecord(defined(ITEM_DEFINITIONS), defined(RECIPES).nullable()).refine(choices => Object.entries(choices).every(([itemId, recipeId]) => {
+  if (recipeId === null) return true
+  if (recipeId === undefined) return false
+  const output = RECIPES[recipeId].output
+  return 'itemId' in output && output.itemId === itemId
+}), 'A chosen recipe must produce its mapped material.')
 const captureItem = z.enum(['skip', ...Object.keys(CAPTURE_ITEMS)])
 const filter = z.discriminatedUnion('condition', [
   z.strictObject({ condition: z.enum(['new', 'undiscovered', 'any']).describe('new: not currently owned; undiscovered: never recorded as discovered; any: all encounters.'), itemId: captureItem }),
@@ -59,6 +66,7 @@ export const commandSchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('authorProductionPlan'), slot: z.number().int().min(0).max(MAX_PRODUCTION_PLANS - 1), plan: productionPlan, expected: intentSnapshot }),
   z.strictObject({ type: z.literal('renameProductionPlan'), slot: z.number().int().min(0).max(MAX_PRODUCTION_PLANS - 1), name: z.string().min(1).max(PRODUCTION_PLAN_NAME_MAX) }),
   z.strictObject({ type: z.literal('applyProductionPlan'), slot: z.number().int().min(0).max(MAX_PRODUCTION_PLANS - 1), workerId }),
+  z.strictObject({ type: z.literal('applyProductionChain'), workerId: identifier, root: finiteCraftOrder, choices: chainChoices, expected: intentSnapshot }),
   z.strictObject({ type: z.literal('clearProductionPlan'), slot: z.number().int().min(0).max(MAX_PRODUCTION_PLANS - 1) }),
   z.strictObject({ type: z.literal('saveProductionSetup'), slot: z.number().int().min(0).max(MAX_PRODUCTION_SETUPS - 1), name: z.string().min(1).max(PRODUCTION_PLAN_NAME_MAX), workerIds: z.array(identifier).min(1).max(MAX_SETUP_WORKERS) }),
   z.strictObject({ type: z.literal('authorProductionSetup'), slot: z.number().int().min(0).max(MAX_PRODUCTION_SETUPS - 1), setup: productionSetup, expected: intentSnapshot }),

@@ -17,6 +17,7 @@ import { ProductionReplenishment } from './production-replenishment.tsx'
 import { MaterialPlanner } from './material-plan.tsx'
 import { WorkerComparison } from './worker-comparison.tsx'
 import { compareProductionWorker } from './worker-model.ts'
+import { ProductionChainControls } from './production-chains.tsx'
 import type { ProductionOption } from './production-model.ts'
 import type { GamePanelProps } from './shared.tsx'
 import './production.css'
@@ -106,6 +107,7 @@ export function OrderControls({ state, disabled, run, order, startLabel, locked,
     <button className="primary" aria-label={startLabel} disabled={disabled || Boolean(locked) || Boolean(workerPreview?.error) || (active && order.kind !== 'craft')} onClick={() => void run({ type: 'startActivity', order: namedAction, workerId })}>{active && order.kind !== 'craft' ? 'Active' : startLabel}</button>
     {!locked && <QueueButton {...{ state, disabled, run, workerId }} order={namedAction} />}
     {order.kind === 'craft' && <ProductionReplenishment {...{ state, disabled, run }} recipeId={order.recipeId} initialWorkerId={workerId} />}
+    {namedAction.kind === 'craft' && <ProductionChainControls {...{ state, disabled, run, workerId }} order={namedAction} />}
     {order.kind === 'craft' && activityAssigned(current) && <small>Make now replaces the current order and its queue.</small>}
     {(locked || startBlocked) && <small className="attention">{locked ?? startBlocked}</small>}
   </div>

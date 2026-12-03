@@ -84,6 +84,7 @@ export type ActivityOrder =
 
 /** Saved production intent uses the same orders as the live scheduler, without battle or worker state. */
 export type ProductionOrder = Exclude<ActivityOrder, { kind: 'battle' }>
+export type FiniteCraftOrder = Extract<ProductionOrder, { kind: 'craft' }> & { count: number }
 export interface ProductionPlan {
   name: string
   orders: ProductionOrder[]
@@ -309,6 +310,7 @@ export type GameCommand =
   | { type: 'authorProductionPlan'; slot: number; plan: ProductionPlan; expected: string }
   | { type: 'renameProductionPlan'; slot: number; name: string }
   | { type: 'applyProductionPlan'; slot: number; workerId?: string }
+  | { type: 'applyProductionChain'; workerId: string; root: FiniteCraftOrder; choices: Readonly<Record<string, string | null>>; expected: string }
   | { type: 'clearProductionPlan'; slot: number }
   | { type: 'saveProductionSetup'; slot: number; name: string; workerIds: string[] }
   | { type: 'authorProductionSetup'; slot: number; setup: ProductionSetup; expected: string }

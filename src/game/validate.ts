@@ -1,4 +1,4 @@
-import { AFFINITIES, CAPTURE_ITEMS, CHALLENGES, FOOD_DURATION, NODES, RECIPES, SPECIES, UPGRADES, ZONES } from '../data/catalog.ts'
+import { AFFINITIES, CAPTURE_ITEMS, CHALLENGES, FOOD_DURATION, ITEM_DEFINITIONS, NODES, RECIPES, SPECIES, UPGRADES, ZONES } from '../data/catalog.ts'
 import { MAX_CAPTURE_RULES, MAX_ORDER_COUNT, MAX_PRESETS, MAX_PRODUCTION_PLANS, MAX_PRODUCTION_SETUPS, MAX_SETUP_WORKERS, MAX_QUEUE, PRESET_NAME_MAX, PRODUCTION_PLAN_NAME_MAX, PRODUCTION_INTENT_SNAPSHOT_MAX, requireRule } from './limits.ts'
 import type { GameCommand } from './types.ts'
 
@@ -87,6 +87,17 @@ function productionSetup(value: unknown): boolean {
       && id(entry.workerId) && productionOrders(entry.orders)) && (value.workers as unknown[]).length > 0
 }
 
+function chainChoices(value: unknown): boolean {
+  return record(value) && Reflect.ownKeys(value).every(itemId => {
+    if (typeof itemId !== 'string' || !definedId(ITEM_DEFINITIONS, itemId)) return false
+    const recipeId = value[itemId]
+    if (recipeId === null) return true
+    if (!definedId(RECIPES, recipeId)) return false
+    const output = RECIPES[recipeId as string].output
+    return 'itemId' in output && output.itemId === itemId
+  })
+}
+
 function captureFilter(value: unknown): boolean {
   if (!record(value) || !keys(value, ['condition', 'itemId', 'value'])) return false
   if (value.itemId !== 'skip' && !definedId(CAPTURE_ITEMS, value.itemId)) return false
@@ -149,6 +160,9 @@ function command(value: Record<string, unknown>): boolean {
     case 'renameProductionPlan': return matches('slot', 'name') && productionPlanSlot(value.slot)
       && typeof value.name === 'string' && value.name.length >= 1 && value.name.length <= PRODUCTION_PLAN_NAME_MAX
     case 'applyProductionPlan': return matches('slot', 'workerId') && worker && productionPlanSlot(value.slot)
+    case 'applyProductionChain': return matches('workerId', 'root', 'choices', 'expected') && id(value.workerId)
+      && record(value.root) && value.root.kind === 'craft' && typeof value.root.count === 'number' && order(value.root)
+      && chainChoices(value.choices) && intentSnapshot(value.expected)
     case 'clearProductionPlan': return matches('slot') && productionPlanSlot(value.slot)
     case 'saveProductionSetup': return matches('slot', 'name', 'workerIds') && setupWorkers(value.workerIds) && productionSetupSlot(value.slot)
       && typeof value.name === 'string' && value.name.length >= 1 && value.name.length <= PRODUCTION_PLAN_NAME_MAX

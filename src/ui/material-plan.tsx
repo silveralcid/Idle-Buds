@@ -7,9 +7,14 @@ import { SourceList } from './item-links.tsx'
 import { itemName, number } from './view-model.ts'
 
 /** Read-only disclosure: intentionally receives no command callback. */
-export function MaterialPlanner({ state, order, onNavigate, navigate = true }: { state: PlayerView; order: ProductionOrder; onNavigate?: () => void; navigate?: boolean }) {
+export function MaterialPlanner({ state, order, onNavigate, navigate = true, choices: suppliedChoices, onChoicesChange }: {
+  state: PlayerView; order: ProductionOrder; onNavigate?: () => void; navigate?: boolean
+  choices?: MaterialChoices; onChoicesChange?: (choices: MaterialChoices) => void
+}) {
   const [open, setOpen] = useState(false)
-  const [choices, setChoices] = useState<MaterialChoices>({})
+  const [localChoices, setLocalChoices] = useState<MaterialChoices>({})
+  const choices = suppliedChoices ?? localChoices
+  const setChoices = onChoicesChange ?? setLocalChoices
   const plan = open ? materialPlan(state, order, choices) : null
   return <details className="material-planner stack tight" onToggle={event => setOpen(event.currentTarget.open)}>
     <summary>Plan materials</summary>
@@ -29,7 +34,7 @@ export function MaterialPlanner({ state, order, onNavigate, navigate = true }: {
           <h4>{itemName(line.itemId)}</h4>
           <p>Needed {number(line.needed)} · Owned {number(line.owned)} · Use from stock {number(line.fromInventory)} · Missing {number(line.needed - line.fromInventory)}</p>
           <small>Used for: {line.parents.map(itemName).join(', ')}</small>
-          {line.recipes.length > 0 && line.needed > line.fromInventory && <label>Recipe for {itemName(line.itemId)}<select value={Object.hasOwn(choices, line.itemId) ? choices[line.itemId] ?? 'other-source' : line.recipes.length === 1 ? line.recipes[0] : ''} onChange={event => setChoices(current => ({ ...current, [line.itemId]: event.target.value === 'other-source' ? null : event.target.value }))}>
+          {line.recipes.length > 0 && line.needed > line.fromInventory && <label>Recipe for {itemName(line.itemId)}<select value={Object.hasOwn(choices, line.itemId) ? choices[line.itemId] ?? 'other-source' : line.recipes.length === 1 ? line.recipes[0] : ''} onChange={event => setChoices({ ...choices, [line.itemId]: event.target.value === 'other-source' ? null : event.target.value })}>
             {line.recipes.length > 1 && <option value="">Choose a recipe</option>}
             {line.recipes.map(id => <option value={id} key={id}>{RECIPES[id].name}</option>)}
             <option value="other-source">Acquire elsewhere</option>
