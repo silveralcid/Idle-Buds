@@ -110,13 +110,21 @@ test('a pinned upgrade keeps its exact target after a purchase advances the next
   fixture.upgrades = { tool: 2, worker: 2, storage: 1, remote: 0 }
   fixture.inventory.fiber = 10
   await seed(username, fixture)
+  // A slow first state response must not skip the conditional onboarding/goal controls.
+  await page.route('**/api/state', async route => {
+    const response = await route.fetch()
+    await new Promise(resolve => setTimeout(resolve, 300))
+    await route.fulfill({ response })
+  }, { times: 1 })
   await page.reload()
+  await expect(page.getByRole('heading', { name: 'Your outpost', level: 1 })).toBeVisible()
   if (await page.getByRole('region', { name: 'First expedition', exact: true }).isVisible()) {
     await page.getByRole('button', { name: 'Menu', exact: true }).click()
     await page.getByRole('button', { name: 'Hide onboarding', exact: true }).click()
   }
   const commands = watchCommands(page)
   const goals = page.getByRole('region', { name: 'Next goals', exact: true })
+  await expect(goals).toBeVisible()
   const more = goals.getByRole('button', { name: /Show more goals/ })
   if (await more.isVisible()) await more.click()
   await goals.getByRole('button', { name: 'Pin Storage Racks 2/3', exact: true }).click()
