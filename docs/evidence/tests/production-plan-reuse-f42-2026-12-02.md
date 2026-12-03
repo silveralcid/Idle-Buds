@@ -72,3 +72,23 @@ Save schema 4 and battle rules 2 are unchanged. Saving may perform ordinary elap
 The renewed interface probe still failed `uv_interface_addresses`. [LAN #120](https://github.com/silveralcid/Idle-Buds/issues/120) remains **BLOCKED** in this host; its tests were not rerun, skipped through a flag, weakened or satisfied with invented interfaces. Full Vitest/browser sweep, full registered gate, Lab, dependency audit, content validation and cold restore were **NOT RUN for F42**: only an existing UI entrypoint changed, with no game/server/tool/dependency contracts changed. Their prior [817 automated / 184 ordinary browser, Lab and restore results](production-capabilities-2026-12-02.md) remain historical and source-bound. The previously recorded combined gate remains **FAIL_OR_BLOCKED**, not superseded by these targeted passes.
 
 Physical-device and human gameplay acceptance remain unexecuted. Broader adaptive replenishment [#135](https://github.com/silveralcid/Idle-Buds/issues/135), broader chains [#136](https://github.com/silveralcid/Idle-Buds/issues/136) and deferred C05 [#45](https://github.com/silveralcid/Idle-Buds/issues/45) retain their existing status. The [canonical continuation](../../prompts/foundation-expansion-continuation.md) names the next concrete acceptance action.
+
+## December 3 checkpoint reconciliation
+
+The owner's later request was to continue through all checkpoints. Live GitHub and a fresh clone both confirmed main `c7731773f2139c37f25ac41d23c71071962031ca`, tree `e26c5cf1ee50234ba323bfaddfcf2384e7e9020a`, with F42 merged through [#148](https://github.com/silveralcid/Idle-Buds/pull/148) and #147 closed. No PR was open. Open issues were #6, #45, #120, #135 and #136. Independent review of their bodies and relevant comments found no later policy selection for adaptive targets or broader chains. All five selected production capabilities are complete; no selected implementation packet was left pending.
+
+The previous local checkout and verification installation were absent. A fresh clone restored the canonical source without modifying runtime code. Read-only prerequisite probes at **2026-12-03 12:13:44 UTC** observed:
+
+| Prerequisite | Actual observation |
+| --- | --- |
+| Node / npm | `v24.22.3` / `11.19.1`, both version commands exited 0 |
+| `node:os.networkInterfaces()` | Exit 1, `ERR_SYSTEM_ERROR` with `uv_interface_addresses returned Unknown system error 1` |
+| Visible network devices | `/proc/net/dev` listed only `lo`; no genuine private IPv4 interface was available for the existing LAN preflight |
+| Browser | `/usr/bin/chromium --version` exited 127 because `/usr/lib/chromium/chromium` was missing; the previously qualified task-local Chromium path was also absent |
+| Application dependencies | No `node_modules` directory in the restored checkout |
+
+Raw probe data is in ignored `.repo-local/verification/checkpoint-environment-2026-12-03.json`. The browser and dependency observations describe this session only. No installer repair loop, replacement interface, skip flag, runtime change, owner database access or public service was introduced. The LAN suite was **NOT RUN**, with its prerequisite **BLOCKED**; no new unit/database/browser/Lab/restore pass is claimed. Earlier acceptance in this receipt remains valid only for its recorded source/environment. The historical full registered gate remains **FAIL_OR_BLOCKED**.
+
+The executable repository checkpoint was documentation reconciliation: record F42's actual merge in the existing continuation and update #120's pre-F42 source checkpoint. This documentation-only work preserves all gameplay code, tests, policies and historical failures. The next actual LAN acceptance must use the unchanged desktop/narrow tests on an authorized capable host. Physical-device and human comprehension/enjoyment observations remain **NOT YET OBSERVED** in the existing packet. Broader #135/#136 behavior still needs a bounded policy selection; C05 remains deferred. These outstanding requirements are not completed by marking every issue closed.
+
+Fresh documentation verification passed: **79/79 repository helper tests**, common links/routes, strict documentation budgets and `git diff --check`. Independent review checked the actual two-file diff against live PR metadata and the raw environment receipt, with no substantive finding. These checks establish documentation/helper contracts only. Logs are ignored `.repo-local/verification/checkpoint-helpers.log`, `checkpoint-docs.log` and `checkpoint-budget.json`; #6 owns the published head, PR and resulting documentation merge.
