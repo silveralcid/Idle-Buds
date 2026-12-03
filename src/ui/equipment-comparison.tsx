@@ -1,15 +1,16 @@
 import { useState } from 'react'
 import { GEAR_DEFINITIONS } from '../data/index.ts'
-import type { Gear, GearSlot, PlayerView } from '../game/types.ts'
+import type { Gear, GearSlot } from '../game/types.ts'
 import { compareEquipment } from './equipment-model.ts'
+import type { GamePanelProps } from './shared.tsx'
 
 const gearLabel = (gear: Gear | null) => gear
   ? `${GEAR_DEFINITIONS[gear.definitionId].name} +${gear.bonus}${gear.technique ? ` · ${gear.technique}` : ''} · ${gear.id}${gear.maker ? ` · Made by ${gear.maker}` : ''}`
   : 'Unequipped'
 const delta = (before: number, after: number) => `${after > before ? '+' : ''}${after - before}`
 
-/** Presentation only: no command callback, saved state, gear copies or speculative rolls. */
-export function EquipmentComparison({ state, slot }: { state: PlayerView; slot: GearSlot }) {
+/** Inspection stays local; the explicit action applies the compared instance through the existing command. */
+export function EquipmentComparison({ state, slot, disabled, run }: Pick<GamePanelProps, 'state' | 'disabled' | 'run'> & { slot: GearSlot }) {
   const [choice, setChoice] = useState('')
   const gear = state.equipment.filter(entry => entry.slot === slot && Object.hasOwn(GEAR_DEFINITIONS, entry.definitionId)
     && GEAR_DEFINITIONS[entry.definitionId].slot === slot)
@@ -41,8 +42,12 @@ export function EquipmentComparison({ state, slot }: { state: PlayerView; slot: 
       </tbody></table>
       {result.requirements.map(requirement => <small key={requirement.label} className={requirement.met ? 'muted' : 'shortfall'}>{requirement.label} · Current Lv {requirement.current} · {requirement.met ? 'Met' : 'Not met'}</small>)}
       <p className={result.eligible ? 'muted' : 'shortfall'}>{result.eligible
-        ? result.candidate?.id === result.current?.id ? 'This is already equipped.' : 'Eligible now. Use the equipment selector above to apply this choice.'
+        ? result.candidate?.id === result.current?.id ? 'This is already equipped.' : 'Eligible now. Apply this choice below.'
         : `Cannot apply now: ${result.blockers.join(' ')}`}</p>
+      <button type="button" className="primary" disabled={disabled || !result.eligible || result.candidate?.id === result.current?.id} onClick={() => {
+        if (disabled || !result.eligible || result.candidate?.id === result.current?.id) return
+        void run({ type: 'equip', slot, gearId: result.candidate?.id ?? null })
+      }}>{result.candidate ? `Equip compared ${slot}` : `Unequip ${slot}`}</button>
       <small className="muted">Battle values use your current formation, including reserve rounding and Command bonuses, before triggered effects. These are equipment facts, not a prediction of victory. Previewing keeps your equipment and presets unchanged.</small>
     </div>)}
   </details>

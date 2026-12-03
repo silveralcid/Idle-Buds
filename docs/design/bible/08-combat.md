@@ -8,6 +8,14 @@ The authoritative server resolver remains the single source of results. Record i
 
 Use the same presentation for ranked history. Existing ranked snapshots can reconstruct their original starting lineup without recalculation; old PvE records without snapshots keep an explicitly identified log fallback. The November 26 simultaneous-hit instruction is superseded by the provisional December 1 battle rules version 2 below: seeded sequential first strike. Replay each recording with its recorded rules version. Broad stat balancing and final commissioned creature art remain later work.
 
+## Apply an exact compared equipment instance (F54)
+
+The December 3 continuation adds an explicit action to each owned-equipment comparison. Inspect an actual owned weapon or armor instance, then choose Equip compared weapon/armor to submit that exact instance ID through the existing equip command. Selecting the unequipped baseline exposes an explicit Unequip action. The original equipment selectors remain available; opening, changing or closing the comparison is still read-only.
+
+Current comparison eligibility explains skill, patrol and unequip-storage restrictions. Missing or escrowed selections cannot apply, currently equipped choices disable redundant application, and a later ownership or patrol change receives the ordinary authoritative refusal. An unavailable selection never substitutes another instance. Full storage permits an ordinary same-slot swap but still prevents unequipping without space. Busy, disconnected and unconfirmed-command states use the existing application restrictions. After a lost response, Retry retains the original command ID and exact instance even if the local comparison changes.
+
+Application changes the live loadout after normal elapsed-time reconciliation. It does not edit presets, published ranked defense, production intent, gear rolls or combat rules. Existing storage recovery may claim already-awarded pending output when an equipment action frees capacity. The action adds no command, save field, stat formula or balance policy. The comparison remains an account of current equipment effects, not a prediction of victory.
+
 ## Prepare finite patrol encounters (F50)
 
 Prepare patrol lets the player select one canonical zone and 1–10,000 encounters for the explicit Tender, then start/replace work or queue after existing finite work. It exposes ordinary finite battle orders; every resolved encounter, including defeat, consumes one count. The continuous patrol buttons remain available. Preview and Cancel issue no gameplay commands, and ordinary polling preserves the selected zone, count and placement.

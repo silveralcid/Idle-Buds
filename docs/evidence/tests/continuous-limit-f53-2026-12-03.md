@@ -87,7 +87,7 @@ Save schema 4, battle rules 2, eight migrations, dependencies, content and balan
 
 The fresh genuine-interface probe still fails with `uv_interface_addresses`. LAN browser cases were not rerun for this scoped packet; [#120](https://github.com/silveralcid/Idle-Buds/issues/120) remains open. The prior F52 full gate remains historical `FAIL_OR_BLOCKED`; the selected five-slot PASS here is not a full-gate or LAN acceptance claim. Physical-device and human gameplay observations remain separate. Broader adaptive targets #135, multi-worker/gathering/adaptive chains #136 and deferred C05 #45 are unchanged.
 
-Next: exact-tree publication and normal F53 integration, then reconcile F54 onto actual main and qualify its exact-instance action with the complete combined gate and separate restore. The [active plan](../../plans/active/production-limit-equipment-action-2026-12-03.md) and [canonical continuation](../../prompts/foundation-expansion-continuation.md) own the remaining work. No F55 is selected.
+The next action at this scoped checkpoint was exact-tree publication and normal F53 integration, followed by actual-base F54 qualification. The later [combined receipt](compared-equipment-f54-2026-12-03.md) records that continuation's full gate and separate restore. The [completed plan](../../plans/completed/production-limit-equipment-action-2026-12-03.md) and [canonical continuation](../../prompts/foundation-expansion-continuation.md) own the resulting checkpoint. No F55 is selected.
 
 ## Retained artifact hashes
 

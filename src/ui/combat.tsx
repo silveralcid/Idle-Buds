@@ -239,7 +239,7 @@ export function FormationPanel({ state, disabled, run }: GamePanelProps) {
             return <option key={gear.id} value={gear.id} disabled={Boolean(locked)}>{definition.name} +{gear.bonus}{gear.technique && ` · ${gear.technique}`}{gear.maker && ` · Made by ${gear.maker}`}{locked && ` · Requires ${locked.label}`}</option>
           })}
         </select></label>
-        <EquipmentComparison key={`${state.name}:${slot}`} state={state} slot={slot} />
+        <EquipmentComparison key={`${state.name}:${slot}`} state={state} slot={slot} disabled={disabled} run={run} />
       </div>)}
       <a href="#crafting">See equipment recipes</a>
     </section>
