@@ -294,6 +294,7 @@ export type GameCommand =
   | { type: 'queueActivity'; order: ActivityOrder; workerId?: string }
   | { type: 'removeQueued'; workerId?: string; index: number }
   | { type: 'moveQueued'; workerId?: string; index: number; to: number }
+  | { type: 'editQueuedProductionCount'; workerId: string; index: number; count: number; expected: string }
   | { type: 'pauseActivity' | 'resumeActivity' | 'stopActivity'; workerId?: string }
   | { type: 'travel' | 'unlockZone'; zoneId: ZoneId }
   | { type: 'buyUpgrade'; upgrade: Upgrade }

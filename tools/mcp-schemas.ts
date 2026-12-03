@@ -49,6 +49,7 @@ export const commandSchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.enum(['startActivity', 'queueActivity']), order, workerId }),
   z.strictObject({ type: z.literal('removeQueued'), workerId, index: z.number().int().min(0).max(MAX_QUEUE - 1) }),
   z.strictObject({ type: z.literal('moveQueued'), workerId, index: z.number().int().min(0).max(MAX_QUEUE - 1), to: z.number().int().min(0).max(MAX_QUEUE - 1) }),
+  z.strictObject({ type: z.literal('editQueuedProductionCount'), workerId: identifier, index: z.number().int().min(0).max(MAX_QUEUE - 1), count: amount(MAX_ORDER_COUNT), expected: intentSnapshot }),
   z.strictObject({ type: z.enum(['pauseActivity', 'resumeActivity', 'stopActivity']), workerId }),
   z.strictObject({ type: z.enum(['travel', 'unlockZone']), zoneId: defined(ZONES) }),
   z.strictObject({ type: z.literal('buyUpgrade'), upgrade: defined(UPGRADES) }),
