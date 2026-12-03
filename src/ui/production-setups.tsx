@@ -1,8 +1,8 @@
 import { useState } from 'react'
-import { MAX_PRODUCTION_SETUPS, MAX_SETUP_WORKERS, PRODUCTION_PLAN_NAME_MAX, TENDER_ID } from '../game/limits.ts'
+import { MAX_PRODUCTION_PLANS, MAX_PRODUCTION_SETUPS, MAX_SETUP_WORKERS, PRODUCTION_PLAN_NAME_MAX, TENDER_ID } from '../game/limits.ts'
 import { authorProductionPlanReason, productionIntentSnapshot, productionOrderCount, productionPlanSaveReason } from '../game/production-plans.ts'
 import { authorProductionSetupReason, draftProductionSetupPreview, inspectProductionSetup, productionSetupPreview, productionSetupSaveReason } from '../game/production-setups.ts'
-import type { ProductionOrder, ProductionSetup } from '../game/types.ts'
+import type { ProductionOrder, ProductionPlan, ProductionSetup } from '../game/types.ts'
 import { activityName, budName, budOptionLabel, number } from './view-model.ts'
 import { Modal, type GamePanelProps } from './shared.tsx'
 import { MaterialPlanner } from './material-plan.tsx'
@@ -24,6 +24,51 @@ function SetupOrders({ orders, state }: { orders: ProductionOrder[]; state?: Gam
   })}</ol>
 }
 
+function SavedPlanCopy({ state, entry, disabled, onCopy }: Pick<GamePanelProps, 'state' | 'disabled'> & {
+  entry: number; onCopy: (orders: ProductionOrder[]) => void
+}) {
+  const [review, setReview] = useState<{ slot: number; snapshot: string; plan: ProductionPlan | null } | null>(null)
+  const [copied, setCopied] = useState<string | null>(null)
+  const inspect = (slot: number) => {
+    const plan = state.productionPlans?.[slot] ?? null
+    setReview({ slot, snapshot: productionIntentSnapshot(plan), plan: structuredClone(plan) })
+    setCopied(null)
+  }
+  const reason = review ? review.plan ? authorProductionPlanReason(review.plan) : 'This saved plan slot is empty.' : undefined
+  const changed = Boolean(review && review.snapshot !== productionIntentSnapshot(state.productionPlans?.[review.slot] ?? null))
+  return <details>
+    <summary>Copy a saved plan</summary>
+    <div className="stack tight">
+      <label>Saved plan for entry {entry}<select value={review ? String(review.slot) : ''} disabled={disabled} onChange={event => {
+        if (event.target.value === '') { setReview(null); setCopied(null) }
+        else inspect(Number(event.target.value))
+      }}>
+        <option value="">Choose a saved plan</option>
+        {Array.from({ length: MAX_PRODUCTION_PLANS }, (_, slot) => {
+          const plan = state.productionPlans?.[slot]
+          return <option key={slot} value={slot}>Plan slot {slot + 1} · {typeof plan?.name === 'string' ? plan.name : plan ? 'Unavailable saved plan' : 'Empty'}</option>
+        })}
+      </select></label>
+      {review && <section className="stack tight" aria-label={`Saved plan preview for entry ${entry}`}>
+        {review.plan && !reason && <><strong>{review.plan.name}</strong><SetupOrders orders={review.plan.orders} /></>}
+        <p>Copying replaces only this entry’s draft orders. Its worker mapping stays the same. Save the setup, then apply it separately.</p>
+        {reason && <p className="shortfall">Cannot copy: {reason}</p>}
+        {changed && <p className="shortfall" role="alert">This saved plan changed since you reviewed it. Refresh the saved plan before copying.</p>}
+        <div className="row">
+          <button type="button" className="small" disabled={disabled || Boolean(reason) || changed} onClick={() => {
+            if (!review.plan || reason || changed || disabled) return
+            onCopy(structuredClone(review.plan.orders))
+            setCopied(review.plan.name)
+            setReview(null)
+          }}>Copy plan orders</button>
+          {changed && <button type="button" className="small" disabled={disabled} onClick={() => inspect(review.slot)}>Refresh saved plan</button>}
+        </div>
+      </section>}
+      {copied && <output>Plan orders copied from {copied}. This draft is independent of the saved plan; editing either one leaves the other unchanged.</output>}
+    </div>
+  </details>
+}
+
 export function ProductionSetups({ state, disabled, run }: Pick<GamePanelProps, 'state' | 'disabled' | 'run'>) {
   const [workerIds, setWorkerIds] = useState<string[]>([])
   const [dialog, setDialog] = useState<SetupDialog | null>(null)
@@ -40,7 +85,7 @@ export function ProductionSetups({ state, disabled, run }: Pick<GamePanelProps, 
 
   return <section className="surface stack" aria-label="Production setups">
     <div className="spread"><h2>Production setups</h2><small>Reusable work for several workers</small></div>
-    <p className="muted">Prepare up to three named setups with 1–{MAX_SETUP_WORKERS} workers, or capture their current work. Edit orders and worker mappings without changing live production, then apply separately. Individual production plans stay separate.</p>
+    <p className="muted">Prepare up to three named setups with 1–{MAX_SETUP_WORKERS} workers, or capture their current work. Edit orders, copy a saved plan into an entry and choose worker mappings without changing live production. Save and apply separately.</p>
     <details><summary>Choose workers to save ({workerIds.length}/{MAX_SETUP_WORKERS})</summary>
       <div className="stack tight">
         {!configured.length && !missing.length && <p>Configure gathering or crafting before saving a setup.</p>}
@@ -134,6 +179,7 @@ function SetupAuthoringDialog({ state, disabled, run, slot, close }: Pick<GamePa
 }) {
   const [expected] = useState(() => productionIntentSnapshot(state.productionSetups?.[slot] ?? null))
   const [wasSaved] = useState(() => Boolean(state.productionSetups?.[slot]))
+  const [copyReviewReset, setCopyReviewReset] = useState(0)
   const [replacingUnreadable] = useState(() => {
     const saved = state.productionSetups?.[slot]
     return Boolean(saved) && !(Array.isArray(saved?.workers) && saved.workers.length > 0 && saved.workers.length <= MAX_SETUP_WORKERS
@@ -167,9 +213,14 @@ function SetupAuthoringDialog({ state, disabled, run, slot, close }: Pick<GamePa
             {!known && <option value={worker.workerId} disabled>{worker.workerId ? `Unavailable worker · ${worker.workerId}` : 'Choose a worker'}</option>}
             {available.map(option => <option key={option.id} value={option.id}>{option.label}</option>)}
           </select></label>
+          <SavedPlanCopy key={`${copyReviewReset}:${index}:${worker.workerId}`} state={state} entry={index + 1} disabled={disabled}
+            onCopy={orders => updateWorker(index, { ...worker, orders })} />
           <ProductionOrderEditor state={state} orders={worker.orders} onChange={orders => updateWorker(index, { ...worker, orders })} disabled={disabled} />
           {!orderReason && <WorkerComparison state={state} orders={worker.orders} mode="plan" selectedId={worker.workerId} onSelect={workerId => updateWorker(index, { ...worker, workerId })} disabled={disabled} setupContext={{ setup, entry: index }} />}
-          <button type="button" className="small" disabled={disabled || setup.workers.length === 1} onClick={() => setSetup({ ...setup, workers: setup.workers.filter((_, at) => at !== index) })}>Remove worker</button>
+          <button type="button" className="small" disabled={disabled || setup.workers.length === 1} onClick={() => {
+            setSetup({ ...setup, workers: setup.workers.filter((_, at) => at !== index) })
+            setCopyReviewReset(current => current + 1)
+          }}>Remove worker</button>
         </article>
       })}
       <button type="button" className="small" disabled={disabled || setup.workers.length >= MAX_SETUP_WORKERS}
