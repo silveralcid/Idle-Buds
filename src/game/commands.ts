@@ -5,7 +5,7 @@ import { activityAssigned, hatchEgg, isBudCommitted, startBreeding } from './bre
 import { requireRule, TENDER_ID } from './limits.ts'
 import { canReceiveGear, spendCoins, takeItems, upgradeRequirement } from './progression.ts'
 import { applyPreset, clearPreset, renamePreset, savePreset } from './presets.ts'
-import { applyProductionPlan, authorProductionPlan, clearProductionPlan, renameProductionPlan, saveProductionPlan } from './production-plans.ts'
+import { applyProductionPlan, authorProductionPlan, clearProductionPlan, queueProductionPlan, renameProductionPlan, saveProductionPlan } from './production-plans.ts'
 import { applyProductionSetup, authorProductionSetup, clearProductionSetup, renameProductionSetup, saveProductionSetup } from './production-setups.ts'
 import { replenishProduction } from './production-replenishment.ts'
 import { setProductionReserve } from './production-reserves.ts'
@@ -124,6 +124,7 @@ export function executeCommand(state: GameState, command: GameCommand, now: numb
     case 'clearProductionPlan': return clearProductionPlan(state, command.slot)
     case 'setProductionReserve': return setProductionReserve(state, command.itemId, command.floor)
     case 'applyProductionPlan': return applyProductionPlan(state, command.slot, command.workerId ?? TENDER_ID, now)
+    case 'queueProductionPlan': return queueProductionPlan(state, command.slot, command.workerId, command.expected)
     case 'applyProductionChain': return applyProductionChain(state, command.root, command.workerId, command.choices, command.expected, now)
     case 'saveProductionSetup': return saveProductionSetup(state, command.slot, command.name, command.workerIds)
     case 'authorProductionSetup': return authorProductionSetup(state, command.slot, command.setup, command.expected)

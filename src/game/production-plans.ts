@@ -134,6 +134,51 @@ export function prepareProductionPlan(state: PlayerView, plan: ProductionPlan, w
   return { activity: candidate.activities[workerId], zoneId: candidate.zoneId }
 }
 
+/** Bind queue confirmation to its saved source and configured prefix, never elapsed cycle progress. */
+export function productionPlanQueueSnapshot(state: PlayerView, slot: number, workerId: string): string {
+  const activity = state.activities[workerId]
+  return productionIntentSnapshot({ slot, workerId, plan: state.productionPlans?.[slot] ?? null,
+    work: activity ? { order: activity.order, queue: activity.queue } : null })
+}
+
+/** The caller validates the saved source; ordinary queue admission validates every appended order. */
+function prepareProductionPlanQueue(state: PlayerView, plan: ProductionPlan, workerId: string): Activity {
+  const candidate = structuredClone(state)
+  for (const order of structuredClone(plan.orders)) queueActivity(candidate, workerId, order)
+  return candidate.activities[workerId]
+}
+
+export function productionPlanQueuePreview(state: PlayerView, slot: number, workerId: string): {
+  plan?: ProductionPlan; activity?: Activity; expected?: string; error?: string
+} {
+  let plan: ProductionPlan | undefined
+  try {
+    const source = saved(state, slot)
+    validatePlan(source)
+    plan = structuredClone(source)
+    return { plan, activity: prepareProductionPlanQueue(state, plan, workerId), expected: productionPlanQueueSnapshot(state, slot, workerId) }
+  } catch (error) {
+    if (!(error instanceof RuleError)) throw error
+    return { ...(plan && { plan }), error: error.message }
+  }
+}
+
+/** After ordinary reconciliation, append atomically while retaining the authoritative current activity. */
+export function queueProductionPlan(state: GameState, slot: number, workerId: string, expected: string): string {
+  const plan = saved(state, slot)
+  validatePlan(plan)
+  requireRule(typeof expected === 'string' && expected.length >= 1 && expected.length <= PRODUCTION_INTENT_SNAPSHOT_MAX,
+    'Invalid saved plan queue confirmation.')
+  let snapshot: string
+  try { snapshot = productionIntentSnapshot(JSON.parse(expected)) }
+  catch { throw new RuleError('Invalid saved plan queue confirmation.') }
+  requireRule(snapshot === productionPlanQueueSnapshot(state, slot, workerId),
+    'This saved plan or configured work changed. Refresh the queue preview and confirm again.')
+  const next = prepareProductionPlanQueue(state, plan, workerId)
+  state.activities[workerId].queue = next.queue
+  return `Production plan ${plan.name} queued with ${plan.orders.length} ${plan.orders.length === 1 ? 'order' : 'orders'}. Current work and existing queued orders are kept.`
+}
+
 export function productionPlanPreview(state: PlayerView, slot: number, workerId: string): { activity?: Activity; error?: string } {
   try { return { activity: prepareProductionPlan(state, saved(state, slot), workerId, state.lastAt).activity } }
   catch (error) {

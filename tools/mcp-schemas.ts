@@ -66,6 +66,7 @@ export const commandSchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('authorProductionPlan'), slot: z.number().int().min(0).max(MAX_PRODUCTION_PLANS - 1), plan: productionPlan, expected: intentSnapshot }),
   z.strictObject({ type: z.literal('renameProductionPlan'), slot: z.number().int().min(0).max(MAX_PRODUCTION_PLANS - 1), name: z.string().min(1).max(PRODUCTION_PLAN_NAME_MAX) }),
   z.strictObject({ type: z.literal('applyProductionPlan'), slot: z.number().int().min(0).max(MAX_PRODUCTION_PLANS - 1), workerId }),
+  z.strictObject({ type: z.literal('queueProductionPlan'), slot: z.number().int().min(0).max(MAX_PRODUCTION_PLANS - 1), workerId: identifier, expected: intentSnapshot }),
   z.strictObject({ type: z.literal('applyProductionChain'), workerId: identifier, root: finiteCraftOrder, choices: chainChoices, expected: intentSnapshot }),
   z.strictObject({ type: z.literal('clearProductionPlan'), slot: z.number().int().min(0).max(MAX_PRODUCTION_PLANS - 1) }),
   z.strictObject({ type: z.literal('setProductionReserve'), itemId: identifier, floor: z.number().int().min(0).max(10_000) }),

@@ -1,7 +1,7 @@
 import { useState } from 'react'
-import { MAX_PRODUCTION_PLANS, PRODUCTION_PLAN_NAME_MAX, TENDER_ID } from '../game/limits.ts'
-import { authorProductionPlanReason, draftProductionPlanPreview, productionIntentSnapshot, productionOrderCount, productionPlanPreview, productionPlanSaveReason } from '../game/production-plans.ts'
-import type { ProductionOrder, ProductionPlan } from '../game/types.ts'
+import { MAX_PRODUCTION_PLANS, MAX_QUEUE, PRODUCTION_PLAN_NAME_MAX, TENDER_ID } from '../game/limits.ts'
+import { authorProductionPlanReason, draftProductionPlanPreview, productionIntentSnapshot, productionOrderCount, productionPlanPreview, productionPlanQueuePreview, productionPlanQueueSnapshot, productionPlanSaveReason } from '../game/production-plans.ts'
+import type { ActivityOrder, ProductionPlan } from '../game/types.ts'
 import { activityName, budName, budOptionLabel, number } from './view-model.ts'
 import { Modal } from './shared.tsx'
 import { ProductionSetups } from './production-setups.tsx'
@@ -18,10 +18,10 @@ interface PlanDialog {
   workerId: string
 }
 
-function Orders({ orders, state }: { orders: ProductionOrder[]; state: GamePanelProps['state'] }) {
+function Orders({ orders, state }: { orders: ActivityOrder[]; state: GamePanelProps['state'] }) {
   return <ol className="stack tight">{orders.map((order, index) => {
-    const count = productionOrderCount(order)
-    return <li key={index}>{activityName(order)} · {count === null ? 'Continuously' : `${number(count)} ${count === 1 ? 'cycle' : 'cycles'}`}{order.kind === 'craft' && order.markMaker ? ' · Maker signature' : ''}<MaterialPlanner state={state} order={order} /></li>
+    const count = order.kind === 'battle' ? order.count ?? null : productionOrderCount(order)
+    return <li key={index}>{activityName(order)} · {count === null ? 'Continuously' : `${number(count)} ${count === 1 ? 'cycle' : 'cycles'}`}{order.kind === 'craft' && order.markMaker ? ' · Maker signature' : ''}{order.kind !== 'battle' && <MaterialPlanner state={state} order={order} />}</li>
   })}</ol>
 }
 
@@ -29,6 +29,7 @@ export function ProductionPlans({ state, disabled, run }: Pick<GamePanelProps, '
   const [worker, setWorker] = useState(TENDER_ID)
   const [dialog, setDialog] = useState<PlanDialog | null>(null)
   const [authoring, setAuthoring] = useState<{ slot: number; workerId: string } | null>(null)
+  const [queueing, setQueueing] = useState<{ slot: number; workerId: string; name: string } | null>(null)
   const workerId = worker
   const unavailable = worker !== TENDER_ID && !state.buds.some(bud => bud.id === worker)
   const saveReason = productionPlanSaveReason(state, workerId)
@@ -40,7 +41,7 @@ export function ProductionPlans({ state, disabled, run }: Pick<GamePanelProps, '
 
   return <><section className="surface stack" aria-label="Production plans">
     <div className="spread"><h2>Production plans</h2><small>Reusable work for one worker</small></div>
-    <p className="muted">Prepare or edit gathering and crafting plans while current work continues, or capture a worker’s configured orders. Save first, then apply separately to an eligible worker. Saved quantities restart from the beginning.</p>
+    <p className="muted">Prepare or edit gathering and crafting plans while current work continues, or capture a worker’s configured orders. Apply a saved plan to replace work, or queue a finite plan after existing finite work. Saved orders use their full configured quantities; queueing keeps current progress.</p>
     <label>Plan worker<select value={workerId} disabled={disabled} onChange={(event) => setWorker(event.target.value)}>
       <option value={TENDER_ID}>Tender</option>
       {unavailable && <option value={workerId} disabled>Unavailable worker</option>}
@@ -51,6 +52,7 @@ export function ProductionPlans({ state, disabled, run }: Pick<GamePanelProps, '
     {Array.from({ length: MAX_PRODUCTION_PLANS }, (_, slot) => {
       const plan = state.productionPlans?.[slot]
       const result = plan ? productionPlanPreview(state, slot, workerId) : undefined
+      const queueResult = plan ? productionPlanQueuePreview(state, slot, workerId) : undefined
       const readable = plan && editableProductionOrders(plan.orders)
       const open = (kind: PlanDialog['kind']) => setDialog({ kind, slot, name: plan?.name ?? `Plan ${slot + 1}`, workerId })
       return <article className="surface subtle stack tight production-plan-slot" key={slot} aria-label={`Production plan ${slot + 1}`}>
@@ -63,11 +65,13 @@ export function ProductionPlans({ state, disabled, run }: Pick<GamePanelProps, '
           {plan && <>
             <button className="small" disabled={disabled} onClick={() => open('rename')}>Rename</button>
             <button className="small primary" disabled={disabled || Boolean(result?.error)} onClick={() => open('apply')}>Apply plan</button>
+            <button className="small" disabled={disabled || !queueResult?.expected || Boolean(queueResult.error)} onClick={() => setQueueing({ slot, workerId, name: plan.name })}>Queue plan</button>
             <button className="small" disabled={disabled} onClick={() => open('clear')}>Delete</button>
           </>}
         </div>
         {result?.error && <small className="shortfall">Cannot apply to {budName(state, workerId)}: {result.error}</small>}
         {result?.activity?.status === 'blocked' && <small className="attention">Can apply and wait: {result.activity.stopReason}</small>}
+        {queueResult?.error && <small className="shortfall">Cannot queue to {budName(state, workerId)}: {queueResult.error}</small>}
       </article>
     })}
     {dialog && <Modal title={dialog.kind === 'apply' ? `Apply ${saved?.name ?? dialog.name}` : dialog.kind === 'clear' ? 'Delete production plan' : dialog.kind === 'save' ? 'Save production plan' : 'Rename production plan'} close={() => setDialog(null)}>
@@ -101,7 +105,62 @@ export function ProductionPlans({ state, disabled, run }: Pick<GamePanelProps, '
       </form>
     </Modal>}
     {authoring && <PlanAuthoringDialog {...{ state, disabled, run }} slot={authoring.slot} initialWorkerId={authoring.workerId} close={() => setAuthoring(null)} />}
+    {queueing && <QueuePlanDialog {...{ state, disabled, run }} slot={queueing.slot} workerId={queueing.workerId} initialName={queueing.name} close={() => setQueueing(null)} />}
   </section><ProductionSetups state={state} disabled={disabled} run={run} /></>
+}
+
+function QueuePlanDialog({ state, disabled, run, slot, workerId, initialName, close }: Pick<GamePanelProps, 'state' | 'disabled' | 'run'> & {
+  slot: number; workerId: string; initialName: string; close: () => void
+}) {
+  const capture = () => ({ ...productionPlanQueuePreview(state, slot, workerId), current: structuredClone(state.activities[workerId]) })
+  const [review, setReview] = useState(capture)
+  const [failed, setFailed] = useState(false)
+  const changed = review.expected !== undefined && review.expected !== productionPlanQueueSnapshot(state, slot, workerId)
+  const error = review.error ?? productionPlanQueuePreview(state, slot, workerId).error
+  const existing = review.current?.queue ?? []
+  const appended = review.plan?.orders ?? []
+  const total = existing.length + appended.length
+
+  return <Modal title={`Queue ${review.plan?.name ?? initialName}`} close={close}>
+    <form className="stack" onSubmit={async event => {
+      event.preventDefault()
+      if (disabled || changed || error || failed || !review.expected) return
+      if (await run({ type: 'queueProductionPlan', slot, workerId, expected: review.expected })) close()
+      else setFailed(true)
+    }}>
+      <p>Worker: <strong>{budName(state, workerId)}</strong></p>
+      <p>Append this saved plan after the existing queue. Current cycle progress, remaining quantities and earned output are kept. Paused work stays paused; queueing never starts or resumes it.</p>
+      <section className="surface subtle stack tight" aria-label="Current work kept">
+        <h3>Current work kept</h3>
+        {review.current ? <Orders orders={[review.current.order]} state={state} /> : <p>No current work to queue after.</p>}
+        <small className="muted">Shows the configured order at review. Its elapsed progress and remaining count are preserved.</small>
+      </section>
+      <section className="stack tight" aria-label="Existing queued orders">
+        <h3>Existing queued orders</h3>
+        {existing.length ? <Orders orders={existing} state={state} /> : <p>No waiting orders.</p>}
+      </section>
+      <section className="stack tight" aria-label="Saved orders to append">
+        <h3>Saved orders to append</h3>
+        {review.plan ? <Orders orders={appended} state={state} /> : <p>The saved plan is unavailable.</p>}
+      </section>
+      <section className="surface subtle stack tight" aria-label="Resulting queued orders">
+        <h3>Queue after confirmation</h3>
+        <p>{number(existing.length)} existing + {number(appended.length)} saved = {number(total)} of {MAX_QUEUE} waiting slots.</p>
+        <p>The existing orders stay first, followed by all saved orders in the sequence shown. Other workers and saved plans are unchanged.</p>
+      </section>
+      <p className="muted">Missing materials, protected stock or full storage can make later work wait under ordinary production rules. No materials are reserved. Each material preview stands alone.</p>
+      {error && <p className="shortfall">Cannot queue: {error}</p>}
+      {(changed || failed) && <p className="attention" role="alert">{changed
+        ? 'The saved plan or configured work changed. Refresh the queue preview before confirming.'
+        : 'Queueing was not confirmed. Review current work and refresh the queue preview before confirming again.'}
+        {failed && ' If the connection failed, close this dialog to use the existing command retry.'}</p>}
+      <div className="row">
+        <button className="primary" type="submit" disabled={disabled || changed || Boolean(error) || failed || !review.expected}>Confirm queueing</button>
+        <button type="button" disabled={disabled} onClick={() => { setReview(capture()); setFailed(false) }}>Refresh queue preview</button>
+        <button type="button" onClick={close}>Cancel</button>
+      </div>
+    </form>
+  </Modal>
 }
 
 function PlanAuthoringDialog({ state, disabled, run, slot, initialWorkerId, close }: Pick<GamePanelProps, 'state' | 'disabled' | 'run'> & {
