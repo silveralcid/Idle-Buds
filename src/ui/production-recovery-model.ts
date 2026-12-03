@@ -1,6 +1,7 @@
 import { recipeInputRequirements, workRequirements } from '../game/requirements.ts'
 import { RuleError } from '../game/limits.ts'
 import { productionOrderCount } from '../game/production-plans.ts'
+import { productionInputStock } from '../game/production-reserves.ts'
 import { assertGameCommand } from '../game/validate.ts'
 import type { Activity, PlayerView, ProductionOrder } from '../game/types.ts'
 import { activityName } from './view-model.ts'
@@ -9,7 +10,7 @@ export interface RecoveryOrder {
   position: number
   label: string
   missing: string[]
-  inputs: { id: string; required: number; owned: number; missing: number }[]
+  inputs: { id: string; required: number; owned: number; missing: number; floor?: number; protected?: number; spendable?: number; floorDeficit?: number }[]
   order?: ProductionOrder
 }
 
@@ -25,8 +26,12 @@ export function productionRecovery(state: PlayerView, activity: Activity): Recov
         : { ...order, count }
       return [{ position, label: activityName(order),
         missing: workRequirements(state, order).filter(entry => !entry.met).map(entry => entry.label),
-        inputs: order.kind === 'craft' ? recipeInputRequirements(state, order.recipeId).filter(entry => !entry.met)
-          .map(entry => ({ id: entry.itemId!, required: entry.amount!, owned: entry.owned!, missing: entry.amount! - entry.owned! })) : [],
+        inputs: order.kind === 'craft' ? recipeInputRequirements(state, order.recipeId).flatMap(entry => {
+          const stock = productionInputStock(state, entry.itemId!)
+          const missing = Math.max(0, entry.amount! + stock.floor - stock.owned)
+          return missing ? [{ id: entry.itemId!, required: entry.amount!, owned: stock.owned, missing,
+            ...(stock.floor > 0 && { floor: stock.floor, protected: stock.protected, spendable: stock.spendable, floorDeficit: stock.floorDeficit }) }] : []
+        }) : [],
         order: remaining,
       }]
     } catch (error) {

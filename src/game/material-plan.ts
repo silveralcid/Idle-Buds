@@ -3,6 +3,7 @@ import type { ContentCatalog, Recipe } from '../data/catalog.ts'
 import { itemSources } from '../data/item-index.ts'
 import { MAX_ORDER_COUNT } from './limits.ts'
 import { productionOrderCount } from './production-plans.ts'
+import { productionInputStock } from './production-reserves.ts'
 import { workRequirements } from './requirements.ts'
 import type { Requirement } from './requirements.ts'
 import type { PlayerView, ProductionOrder } from './types.ts'
@@ -13,6 +14,10 @@ export interface MaterialLine {
   itemId: string
   needed: number
   owned: number
+  floor: number
+  protected: number
+  spendable: number
+  floorDeficit: number
   fromInventory: number
   /** Quantity still needed from outside the selected recipe expansion. */
   acquire: number
@@ -69,6 +74,7 @@ export function materialPlan(state: PlayerView, order: ProductionOrder, choices:
   result.requirements = workRequirements(state, order, catalog)
   const stock = new Map<string, number>()
   const surplus = new Map<string, number>()
+  const floorDeficits = new Map<string, number>()
   const lines = new Map<string, MaterialLine>()
   let visits = 0
 
@@ -83,13 +89,13 @@ export function materialPlan(state: PlayerView, order: ProductionOrder, choices:
     }
     let line = lines.get(itemId)
     if (!line) {
-      const raw = Object.hasOwn(state.inventory, itemId) ? state.inventory[itemId] : 0
-      const owned = known(catalog, itemId) && Number.isSafeInteger(raw) && raw > 0 ? raw : 0
-      line = { itemId, needed: 0, owned, fromInventory: 0, acquire: 0, produced: 0, cycles: 0,
+      const available = productionInputStock(state, itemId, catalog)
+      line = { itemId, needed: 0, ...available, fromInventory: 0, acquire: 0, produced: 0, cycles: 0,
         recipes: itemSources(itemId, catalog).filter(source => source.kind === 'recipe').map(source => source.recipeId),
         requirements: [], parents: [], problems: [] }
       lines.set(itemId, line)
-      stock.set(itemId, owned)
+      stock.set(itemId, available.spendable)
+      floorDeficits.set(itemId, available.floorDeficit)
     }
     if (!positive(line.needed + amount)) {
       line.problems.push('Combined quantity exceeds the safe preview limit.')
@@ -107,8 +113,14 @@ export function materialPlan(state: PlayerView, order: ProductionOrder, choices:
     line.fromInventory += fromInventory
     const fromSurplus = Math.min(surplus.get(itemId) ?? 0, amount - fromInventory)
     surplus.set(itemId, (surplus.get(itemId) ?? 0) - fromSurplus)
-    const missing = amount - fromInventory - fromSurplus
+    // Establish an input's floor once across all branches; only excess above it is spendable.
+    const missing = amount - fromInventory - fromSurplus + (floorDeficits.get(itemId) ?? 0)
+    floorDeficits.set(itemId, 0)
     if (!missing) return
+    if (!positive(missing)) {
+      line.problems.push('Combined reserve and consumption exceed the safe preview limit.')
+      return
+    }
     const choice = Object.hasOwn(choices, itemId) ? choices[itemId] : undefined
     const selected = choice === undefined ? line.recipes.length === 1 ? line.recipes[0] : undefined : choice
     if (!selected || !line.recipes.includes(selected)) {

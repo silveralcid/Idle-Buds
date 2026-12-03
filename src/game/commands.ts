@@ -8,6 +8,7 @@ import { applyPreset, clearPreset, renamePreset, savePreset } from './presets.ts
 import { applyProductionPlan, authorProductionPlan, clearProductionPlan, renameProductionPlan, saveProductionPlan } from './production-plans.ts'
 import { applyProductionSetup, authorProductionSetup, clearProductionSetup, renameProductionSetup, saveProductionSetup } from './production-setups.ts'
 import { replenishProduction } from './production-replenishment.ts'
+import { setProductionReserve } from './production-reserves.ts'
 import { applyProductionChain } from './production-chains.ts'
 import { BATTLE_IDLE_MESSAGE, equipRequirements, requireMet, techniqueRequirements, UNEQUIP_STORAGE_MESSAGE, unlockEligibleZones, upgradeRequirements } from './requirements.ts'
 import type { GameCommand, GameState, ZoneId } from './types.ts'
@@ -121,6 +122,7 @@ export function executeCommand(state: GameState, command: GameCommand, now: numb
     case 'authorProductionPlan': return authorProductionPlan(state, command.slot, command.plan, command.expected)
     case 'renameProductionPlan': return renameProductionPlan(state, command.slot, command.name)
     case 'clearProductionPlan': return clearProductionPlan(state, command.slot)
+    case 'setProductionReserve': return setProductionReserve(state, command.itemId, command.floor)
     case 'applyProductionPlan': return applyProductionPlan(state, command.slot, command.workerId ?? TENDER_ID, now)
     case 'applyProductionChain': return applyProductionChain(state, command.root, command.workerId, command.choices, command.expected, now)
     case 'saveProductionSetup': return saveProductionSetup(state, command.slot, command.name, command.workerIds)

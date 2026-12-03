@@ -18,17 +18,18 @@ Primary sources: `src/game/production-chains.ts`, `src/game/material-plan.ts`, `
 
 ## Fresh verification
 
-All shared wrappers serialized with `VITEST_MAX_WORKERS=1`, real disposable PostgreSQL18.7, Node24.22.3 and Chromium158. Desktop1280×800 and narrow390×844 use separate server/database instances.
+All shared wrappers serialized with `VITEST_MAX_WORKERS=1`, real disposable PostgreSQL 18.7, Node 24.22.3 and Chromium 158. Desktop1280×800 and narrow390×844 use separate server/database instances.
 
 | Check | Observed result | Scope |
 | --- | --- | --- |
-| Isolated independent unit | PASS14/14 | Independently expected queues/rounding, shared stock, choices/cycles/bounds, manual equivalence, full-queue rejection, unselected work, offline/online, external spending/storage, unchanged queues after extra stock |
-| Isolated real PostgreSQL | PASS4/4 | Persist/restart, authentication/isolation, concurrent duplicate receipts, stale reconciliation/failure retry and final-prerequisite rejection |
-| Isolated browser | PASS14 unique cases across both viewports after test-label correction | Six new chain cases plus eight existing material/plan cases |
-| Integrated unit and PostgreSQL | PASS60/60 in7 files,22.53seconds |41 unit cases (chain/replenishment/material) and19 real PostgreSQL cases (chain/replenishment/plans/setups), exact integrated candidate |
-| Integrated affected browser | PASS30/30,15desktop +15narrow, zero skips;59.5/53.0seconds | Chain, replenishment, materials and saved-plan workflows on the exact integrated source, including the shared polling fix |
+| Isolated independent unit | PASS: 14/14 | Independently expected queues/rounding, shared stock, choices/cycles/bounds, manual equivalence, full-queue rejection, unselected work, offline/online, external spending/storage, unchanged queues after extra stock |
+| Isolated real PostgreSQL | PASS: 4/4 | Persist/restart, authentication/isolation, concurrent duplicate receipts, stale reconciliation/failure retry and final-prerequisite rejection |
+| Isolated browser | PASS: 14 unique cases across both viewports after test-label correction | Six new chain cases plus eight existing material/plan cases |
+| Integrated unit and PostgreSQL | PASS: 60/60 in7 files,22.53 seconds |41 unit cases (chain/replenishment/material) and19 real PostgreSQL cases (chain/replenishment/plans/setups), exact integrated candidate |
+| Integrated affected browser | PASS: 30/30,15 desktop +15 narrow, zero skips;59.5/53.0 seconds | Chain, replenishment, materials and saved-plan workflows on the exact integrated source, including the shared polling fix |
 | Typecheck, full lint and diff checks | PASS | Exact integrated source |
-| Final docs links/budgets | PASS | Final packet documentation |
+| Final documentation links | PASS | Final packet documentation |
+| Strict documentation budget | Initially failed: production owner 10,870 estimated tokens against 10,000 | Earlier receipt/PR overstated this result; corrected in F38 with a localized owner split, preserving anchors and limits |
 
 Integrated commands: `node tools/test.mjs unit tests/unit/production-chains.test.ts tests/unit/production-replenishment.test.ts tests/unit/material-plan.test.ts tests/integration/production-chains.test.ts tests/integration/production-replenishment.test.ts tests/integration/production-plans.test.ts tests/integration/production-setups.test.ts`, then `node tools/test.mjs browser production-chains.spec.ts production-replenishment.spec.ts material-plan.spec.ts production-plans.spec.ts`. Logs: `.repo-local/verification/f40a-integrated-unit-pg.log` and `f40a-integrated-browser.log`.
 
@@ -36,6 +37,6 @@ The isolated first browser run passed12/14; the two failures were test selectors
 
 ## Limits and next action
 
-Save schema4 and battle rules2 unchanged. Compilation inspects physical inventory only, excludes pending/escrow/unearned sources, does not select workers automatically, and does not gather, purchase, patrol, reserve or adapt. Broader multi-worker/gathering/adaptive execution remains open in #136; delivering F40A does not close it.
+Save schema 4 and battle rules 2 unchanged. Compilation inspects physical inventory only, excludes pending/escrow/unearned sources, does not select workers automatically, and does not gather, purchase, patrol, reserve or adapt. Broader multi-worker/gathering/adaptive execution remains open in #136; delivering F40A does not close it.
 
 No new full registered gate, full browser sweep, Lab/restore, LAN, physical-device or human enjoyment acceptance is claimed here. The final combined continuation checkpoint owns those executed results; LAN#120 remains independently blocked by the genuine private-interface prerequisite. Next selected implementation is F38 ordinary-craft input floors with bounded earned-cycle hold and shared reserve-aware accounting.

@@ -107,6 +107,7 @@ function ChainDialog({ state, disabled, run, initialRoot, initialWorkerId, close
         <p>{confirmed.replacing ? `Replaces ${activityName(confirmed.replacing.order)} and ${confirmed.replacing.queue.length} queued orders. Unfinished cycle progress is discarded.` : 'Starts new work for this worker.'} Completed output, pending rewards and unselected workers are kept.</p>
         <details><summary>Stock assumptions</summary><ul className="stack tight">{confirmed.materials.lines.map(line => <li key={line.itemId}>
           {itemName(line.itemId)}: {number(line.needed)} consumed · {number(line.fromInventory)} from {number(line.owned)} held · {number(line.produced)} crafted.
+          {line.floor > 0 && <> Floor {number(line.floor)} · protected {number(line.protected)} · spendable {number(line.spendable)} · floor deficit {number(line.floorDeficit)}.</>}
         </li>)}</ul></details>
         {preview.activity?.status === 'blocked' && <p className="attention">Will wait: {preview.activity.stopReason}</p>}
         {changed && <p className="shortfall" role="alert">The compiled chain or selected work changed. Preview the chain again before applying.</p>}
