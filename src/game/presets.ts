@@ -5,6 +5,7 @@ import type { FormationPreset, GameState, PlayerView } from './types.ts'
 
 const EMPTY_SLOT = 'This preset slot is empty.'
 const INVALID_SNAPSHOT = 'Invalid saved preset snapshot.'
+const INVALID_APPLICATION = 'Invalid preset application confirmation.'
 const identifier = (value: unknown): value is string => typeof value === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(value)
 
 function slotIndex(slot: number): number {
@@ -59,6 +60,35 @@ export function authorPresetReason(state: PlayerView, entry: FormationPreset): s
 /** Only configured fields matter; fixed key order survives PostgreSQL JSONB serialization. */
 export function presetIntentSnapshot(entry: FormationPreset | null | undefined): string {
   return JSON.stringify(entry == null ? null : { name: entry.name, budIds: entry.budIds, weapon: entry.weapon, armor: entry.armor })
+}
+
+function applicationSnapshot(slot: number, entry: FormationPreset | null | undefined): string {
+  return JSON.stringify({ type: 'applyPreset', slot, preset: JSON.parse(presetIntentSnapshot(entry)) })
+}
+
+/** Confirm the displayed saved source, without binding live formation, equipment or elapsed progress. */
+export function presetApplySnapshot(state: PlayerView, slot: number): string {
+  slotIndex(slot)
+  const snapshot = applicationSnapshot(slot, state.presets?.[slot])
+  requireRule(snapshot.length <= PRESET_INTENT_SNAPSHOT_MAX, INVALID_APPLICATION)
+  return snapshot
+}
+
+/** Omission is decoded only for historical same-ID receipt recovery, never for a new application. */
+function assertPresetApplicationUnchanged(state: PlayerView, slot: number, expected: string | undefined): void {
+  requireRule(expected !== undefined, 'Review this saved preset before applying it.')
+  requireRule(typeof expected === 'string' && expected.length >= 1 && expected.length <= PRESET_INTENT_SNAPSHOT_MAX, INVALID_APPLICATION)
+  let snapshot: string
+  try {
+    const parsed: unknown = JSON.parse(expected)
+    requireRule(parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed), INVALID_APPLICATION)
+    const entry = parsed as Record<string, unknown>
+    requireRule(Reflect.ownKeys(entry).every(key => key === 'type' || key === 'slot' || key === 'preset')
+      && entry.type === 'applyPreset' && entry.slot === slot && Object.hasOwn(entry, 'preset'), INVALID_APPLICATION)
+    if (entry.preset !== null) validatePreset(entry.preset)
+    snapshot = applicationSnapshot(slot, entry.preset as FormationPreset | null)
+  } catch { throw new RuleError(INVALID_APPLICATION) }
+  requireRule(snapshot === presetApplySnapshot(state, slot), 'This saved preset changed. Review it before applying.')
 }
 
 function assertPresetUnchanged(current: FormationPreset | null | undefined, expected: string): void {
@@ -119,9 +149,10 @@ export function clearPreset(state: GameState, slot: number): string {
 }
 
 /** All-or-nothing: every rule is checked first, then formation and loadout change together. */
-export function applyPreset(state: GameState, slot: number): string {
+export function applyPreset(state: GameState, slot: number, expected?: string): string {
   slotIndex(slot)
   requireMet(presetRequirements(state, slot))
+  assertPresetApplicationUnchanged(state, slot, expected)
   const entry = saved(state, slot)
   state.formation = [...entry.budIds]
   for (const gearSlot of ['weapon', 'armor'] as const) {

@@ -3,6 +3,7 @@ import { Pool } from 'pg'
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { buildApp } from '../../server/app.ts'
 import { applyCommand, inventoryCapacity } from '../../src/game/index.ts'
+import { productionSetupApplySnapshot } from '../../src/game/production-setups.ts'
 import type { GameCommand, GameState, PlayerView } from '../../src/game/types.ts'
 import { assertTestDatabase } from '../../tools/database-guard.ts'
 import { FIXTURE_PASSWORD, progressedFixture } from '../../tools/fixtures.ts'
@@ -67,7 +68,7 @@ describe('production setups through authenticated PostgreSQL commands', () => {
     expect((await player(cookie)).activities).toEqual({})
 
     const id = randomUUID()
-    const command: GameCommand = { type: 'applyProductionSetup', slot: 0, workerIds: ['tender', worker] }
+    const command: GameCommand = { type: 'applyProductionSetup', slot: 0, workerIds: ['tender', worker], expected: productionSetupApplySnapshot(await player(cookie), 0, ['tender', worker]) }
     const responses = await Promise.all([send(cookie, command, id), send(cookie, command, id)])
     responses.forEach(response => expect(response.statusCode, response.body).toBe(200))
     expect(responses[0].json()).toEqual(responses[1].json())
@@ -75,7 +76,7 @@ describe('production setups through authenticated PostgreSQL commands', () => {
     expect(responses[0].json<Response>().state.activities.tender.queue).toEqual([{ kind: 'craft', recipeId: 'scrap-blade', count: 1, markMaker: true }])
     const { rows: [receipt] } = await pool.query('SELECT count(*)::int AS n FROM command_receipts WHERE command_id=$1', [id])
     expect(receipt.n).toBe(1)
-    const reused = await send(cookie, { type: 'applyProductionSetup', slot: 0, workerIds: [worker, 'tender'] }, id)
+    const reused = await send(cookie, { ...command, workerIds: [worker, 'tender'] }, id)
     expect(reused.statusCode).toBe(409)
     now += 60_000
     const completed = await player(cookie)
@@ -111,7 +112,7 @@ describe('production setups through authenticated PostgreSQL commands', () => {
     now += 1_000
     await ok(cookie, { type: 'pauseActivity' })
     const before = await player(cookie)
-    const command: GameCommand = { type: 'applyProductionSetup', slot: 0, workerIds: ['tender', fixture.buds[0].id] }
+    const command: GameCommand = { type: 'applyProductionSetup', slot: 0, workerIds: ['tender', fixture.buds[0].id], expected: productionSetupApplySnapshot(before, 0, ['tender', fixture.buds[0].id]) }
     const id = randomUUID()
     const failed = await send(cookie, command, id)
     expect(failed.statusCode).toBe(409)
@@ -135,7 +136,7 @@ describe('production setups through authenticated PostgreSQL commands', () => {
     const before = await player(owner)
     const id = randomUUID()
     expect((await send('', { type: 'applyProductionSetup', slot: 0, workerIds: ['tender'] }, id)).statusCode).toBe(401)
-    const foreignSetup = await send(other, { type: 'applyProductionSetup', slot: 0, workerIds: ['tender'] }, id)
+    const foreignSetup = await send(other, { type: 'applyProductionSetup', slot: 0, workerIds: ['tender'], expected: productionSetupApplySnapshot(await player(other), 0, ['tender']) }, id)
     expect(foreignSetup.statusCode).toBe(409)
     expect(foreignSetup.json<Response>().message).toBe('This production setup slot is empty.')
     expect((await send(other, { type: 'saveProductionSetup', slot: 0, name: 'Foreign', workerIds: [fixture.buds[0].id] })).statusCode).toBe(409)
@@ -164,7 +165,7 @@ describe('production setups through authenticated PostgreSQL commands', () => {
     const offline = await register('setup_pending', fixture)
     const onlineFixture = structuredClone(fixture); onlineFixture.name = 'setup_online'
     const online = await register('setup_online', onlineFixture)
-    const command: GameCommand = { type: 'applyProductionSetup', slot: 0, workerIds: ['tender', worker] }
+    const command: GameCommand = { type: 'applyProductionSetup', slot: 0, workerIds: ['tender', worker], expected: productionSetupApplySnapshot(fixture, 0, ['tender', worker]) }
     const applied = await ok(offline, command)
     await ok(online, command)
     expect(applied.state.pendingRewards).toEqual(fixture.pendingRewards)

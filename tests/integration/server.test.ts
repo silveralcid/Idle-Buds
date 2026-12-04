@@ -5,6 +5,7 @@ import type { OutgoingHttpHeaders } from 'node:http'
 import { Pool } from 'pg'
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { buildApp } from '../../server/app.ts'
+import { presetApplySnapshot } from '../../src/game/presets.ts'
 import { moderate, reports } from '../../server/moderation.ts'
 import type { WorldCommand, WorldView } from '../../server/world-types.ts'
 import { NODES } from '../../src/data/index.ts'
@@ -456,7 +457,7 @@ describe('multiplayer settlements', () => {
     // Selling the saved Bud makes the preset unusable; nothing else changes.
     await command(a, { type: 'market.list', asset: { kind: 'bud', instanceId: scout.id }, quantity: 1, unitPrice: 100 })
     const before = (await player(a)).state
-    const refused = await send(a, { type: 'applyPreset', slot: 0 })
+    const refused = await send(a, { type: 'applyPreset', slot: 0, expected: presetApplySnapshot(before, 0) })
     expect(refused.statusCode).toBe(409)
     expect(refused.json<StateResponse>().message).toBe('1 Bud in this preset is no longer owned.')
     const after = (await player(a)).state

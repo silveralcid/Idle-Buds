@@ -170,7 +170,9 @@ function command(value: Record<string, unknown>): boolean {
     case 'authorPreset': return matches('slot', 'preset', 'expected') && presetSlot(value.slot) && formationPreset(value.preset)
       && typeof value.expected === 'string' && value.expected.length >= 1 && value.expected.length <= PRESET_INTENT_SNAPSHOT_MAX
     case 'attemptChallenge': return matches('challengeId') && definedId(CHALLENGES, value.challengeId)
-    case 'applyPreset':
+    // Preserve legacy decoding for receipt lookup; every new execution requires confirmation.
+    case 'applyPreset': return matches('slot', 'expected') && presetSlot(value.slot)
+      && (value.expected === undefined || (typeof value.expected === 'string' && value.expected.length >= 1 && value.expected.length <= PRESET_INTENT_SNAPSHOT_MAX))
     case 'clearPreset': return matches('slot') && presetSlot(value.slot)
     case 'saveProductionPlan': return matches('slot', 'name', 'workerId') && worker && productionPlanSlot(value.slot)
       && typeof value.name === 'string' && value.name.length >= 1 && value.name.length <= PRODUCTION_PLAN_NAME_MAX
@@ -178,7 +180,8 @@ function command(value: Record<string, unknown>): boolean {
       && productionPlan(value.plan) && intentSnapshot(value.expected)
     case 'renameProductionPlan': return matches('slot', 'name') && productionPlanSlot(value.slot)
       && typeof value.name === 'string' && value.name.length >= 1 && value.name.length <= PRODUCTION_PLAN_NAME_MAX
-    case 'applyProductionPlan': return matches('slot', 'workerId') && worker && productionPlanSlot(value.slot)
+    case 'applyProductionPlan': return matches('slot', 'workerId', 'expected') && worker && productionPlanSlot(value.slot)
+      && (value.expected === undefined || intentSnapshot(value.expected))
     case 'queueProductionPlan': return matches('slot', 'workerId', 'expected') && productionPlanSlot(value.slot)
       && id(value.workerId) && intentSnapshot(value.expected)
     case 'queueProductionChain':
@@ -194,7 +197,8 @@ function command(value: Record<string, unknown>): boolean {
       && productionSetup(value.setup) && intentSnapshot(value.expected)
     case 'renameProductionSetup': return matches('slot', 'name') && productionSetupSlot(value.slot)
       && typeof value.name === 'string' && value.name.length >= 1 && value.name.length <= PRODUCTION_PLAN_NAME_MAX
-    case 'applyProductionSetup': return matches('slot', 'workerIds') && setupWorkers(value.workerIds) && productionSetupSlot(value.slot)
+    case 'applyProductionSetup': return matches('slot', 'workerIds', 'expected') && setupWorkers(value.workerIds) && productionSetupSlot(value.slot)
+      && (value.expected === undefined || intentSnapshot(value.expected))
     case 'queueProductionSetup': return matches('slot', 'workerIds', 'expected') && setupWorkers(value.workerIds)
       && productionSetupSlot(value.slot) && intentSnapshot(value.expected)
     case 'clearProductionSetup': return matches('slot') && productionSetupSlot(value.slot)

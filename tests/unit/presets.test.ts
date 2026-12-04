@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { advance, applyCommand, buildFormation, inventoryCapacity, inventorySlotsUsed, publicState, resolveBattle, RuleError } from '../../src/game/index.ts'
 import type { FormationPreset, GameCommand, GameState } from '../../src/game/types.ts'
 import { BATTLE_IDLE_MESSAGE, presetRequirements, unmet, UNEQUIP_STORAGE_MESSAGE } from '../../src/game/requirements.ts'
+import { presetApplySnapshot } from '../../src/game/presets.ts'
 import { keyMoments } from '../../src/game/battle-playback.ts'
 import { commandSchema } from '../../tools/mcp-schemas.ts'
 import { progressedFixture } from '../../tools/fixtures.ts'
@@ -20,11 +21,16 @@ function base(): GameState {
   return state
 }
 
-const run = (state: GameState, command: GameCommand) => applyCommand(structuredClone(state), command, state.lastAt)
+// Existing synchronous eligibility cases apply a current reviewed card; independent confirmation cases cover omission and races.
+const reviewed = (state: GameState, command: GameCommand): GameCommand => command.type === 'applyPreset'
+  && Number.isInteger(command.slot) && command.slot >= 0 && command.slot < 3
+  ? { ...command, expected: presetApplySnapshot(state, command.slot) } : command
+const run = (state: GameState, command: GameCommand) => applyCommand(structuredClone(state), reviewed(state, command), state.lastAt)
 const ok = (state: GameState, ...commands: GameCommand[]) => commands.reduce((current, command) => run(current, command).state, state)
 
 /** The rejected command message; the input state must be left exactly as it was. */
 function refused(state: GameState, command: GameCommand): string {
+  command = reviewed(state, command)
   const before = structuredClone(state)
   let message = ''
   try { applyCommand(state, command, state.lastAt) } catch (failure) {
@@ -194,7 +200,7 @@ describe('presetRequirements agrees with applyPreset', () => {
     const current = advance(structuredClone(state), state.lastAt).state
     const missing = unmet(presetRequirements(publicState(current), slot))
     let message: string | null = null
-    try { applyCommand(structuredClone(state), { type: 'applyPreset', slot }, state.lastAt) } catch (failure) {
+    try { applyCommand(structuredClone(state), { type: 'applyPreset', slot, expected: presetApplySnapshot(state, slot) }, state.lastAt) } catch (failure) {
       if (!(failure instanceof RuleError)) throw failure
       message = failure.message
     }

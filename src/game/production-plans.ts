@@ -95,6 +95,18 @@ export function assertProductionIntentUnchanged(current: unknown, expected: stri
     'This saved slot changed while you were editing. Close the editor and reopen it before saving.')
 }
 
+/** Missing confirmation remains decodable only for historical same-ID receipt recovery. */
+export function assertProductionApplicationUnchanged(current: string, expected: string | undefined, kind: 'plan' | 'setup'): void {
+  requireRule(expected !== undefined, `Refresh the saved ${kind} review before applying.`)
+  requireRule(typeof expected === 'string' && expected.length >= 1 && expected.length <= PRODUCTION_INTENT_SNAPSHOT_MAX,
+    `Invalid saved ${kind} application confirmation.`)
+  let snapshot: string
+  try { snapshot = productionIntentSnapshot(JSON.parse(expected)) }
+  catch { throw new RuleError(`Invalid saved ${kind} application confirmation.`) }
+  requireRule(snapshot === current,
+    `This saved ${kind} or configured work changed. Refresh the review and confirm again.`)
+}
+
 /** The command transaction serializes this compare-and-save with all other account commands. */
 export function authorProductionPlan(state: GameState, slot: number, plan: ProductionPlan, expected: string): string {
   slotIndex(slot)
@@ -138,6 +150,13 @@ export function prepareProductionPlan(state: PlayerView, plan: ProductionPlan, w
 export function productionPlanQueueSnapshot(state: PlayerView, slot: number, workerId: string): string {
   const activity = state.activities[workerId]
   return productionIntentSnapshot({ slot, workerId, plan: state.productionPlans?.[slot] ?? null,
+    work: activity ? { order: activity.order, queue: activity.queue } : null })
+}
+
+/** Replacement reviews bind the exact saved source and configured work, never elapsed progress. */
+export function productionPlanApplySnapshot(state: PlayerView, slot: number, workerId: string): string {
+  const activity = state.activities[workerId]
+  return productionIntentSnapshot({ type: 'applyProductionPlan', slot, workerId, plan: state.productionPlans?.[slot] ?? null,
     work: activity ? { order: activity.order, queue: activity.queue } : null })
 }
 
@@ -206,11 +225,13 @@ export function productionPlanSaveReason(state: PlayerView, workerId: string): s
 }
 
 /** Commit only after every order is accepted; no pending reward, input, ownership or unrelated activity is moved. */
-export function applyProductionPlan(state: GameState, slot: number, workerId: string, at: number): string {
-  const next = prepareProductionPlan(state, saved(state, slot), workerId, at)
+export function applyProductionPlan(state: GameState, slot: number, workerId: string, at: number, expected?: string): string {
+  assertProductionApplicationUnchanged(productionPlanApplySnapshot(state, slot, workerId), expected, 'plan')
+  const plan = saved(state, slot)
+  const next = prepareProductionPlan(state, plan, workerId, at)
   state.activities[workerId] = next.activity
   state.zoneId = next.zoneId
-  return `Production plan ${saved(state, slot).name} applied${next.activity.status === 'blocked' ? ' and waiting' : ''}.`
+  return `Production plan ${plan.name} applied${next.activity.status === 'blocked' ? ' and waiting' : ''}.`
 }
 
 export function productionOrderCount(order: ProductionOrder): number | null {

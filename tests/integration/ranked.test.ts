@@ -6,6 +6,7 @@ import { buildApp } from '../../server/app.ts'
 import { moderate } from '../../server/moderation.ts'
 import type { WorldCommand, WorldView } from '../../server/world-types.ts'
 import { resolveBattle, RULES_VERSION } from '../../src/game/index.ts'
+import { presetApplySnapshot } from '../../src/game/presets.ts'
 import { noOpponentReason } from '../../src/game/ranked.ts'
 import type { RankedAvailability } from '../../src/game/ranked.ts'
 import type { BattleResult, BattleTeam, GameCommand, GameState, PlayerView } from '../../src/game/types.ts'
@@ -188,9 +189,9 @@ describe('ranked snapshots, retries and replays', () => {
     const { state } = await command(b, { type: 'equip', slot: 'weapon', gearId: null })
     await command(b, { type: 'equip', slot: 'armor', gearId: null })
     await command(b, { type: 'setFormation', budIds: [state.buds[2].id] })
-    await command(b, { type: 'savePreset', slot: 0, name: 'Solo' })
+    const savedPreset = await command(b, { type: 'savePreset', slot: 0, name: 'Solo' })
     await command(b, { type: 'setFormation', budIds: [] })
-    await command(b, { type: 'applyPreset', slot: 0 })
+    await command(b, { type: 'applyPreset', slot: 0, expected: presetApplySnapshot(savedPreset.state, 0) })
     await command(b, { type: 'setFormation', budIds: [] })
     for (const bud of state.buds) await command(b, { type: 'releaseBud', budId: bud.id, confirm: true })
     expect((await command(b, { type: 'setFormation', budIds: [] })).state.buds).toHaveLength(0)
