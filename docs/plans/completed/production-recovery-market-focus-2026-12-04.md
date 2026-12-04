@@ -1,6 +1,6 @@
 # Production dialog recovery and watched-market focus, December 4, 2026
 
-**Status:** #188 qualification complete; exact-tree integration pending. F58 implementation and browser acceptance are prepared for actual-base qualification.
+**Status:** implementation, applicable qualification and independent review complete. #188 is integrated; #189/#6 own final F58 publication and integration identities.
 **Base:** `a0a32f19d41c0d7dbce7ceb671bb0bcb4de06ac1`.
 **Order:** [production dialog recovery #188](https://github.com/silveralcid/Idle-Buds/issues/188), then [F58 #189](https://github.com/silveralcid/Idle-Buds/issues/189).
 **Integrator:** root alone owns Git/GitHub, documentation, evidence and runtime wrappers.
@@ -37,4 +37,10 @@ No broad suite rerun is needed to rediscover the missing LAN interface. Failed a
 
 ## #188 qualification checkpoint
 
-Unchanged-application `abd8037` reproduced 12 disabled-Cancel failures with two passing Escape controls. Clean corrected `1d37aeb` passed 104 affected browser cases (52 per viewport) and selected lint/typecheck/build/Lab/content; Lab passed four cases/34 assertions and content had no errors/warnings. Independent source/acceptance review found no blocker. The [#188 receipt](../../evidence/tests/production-dialog-recovery-2026-12-04.md) owns commands, preservation assertions, retained baseline failure and hashes. Root is finishing reviewed-tree publication/integration before F58's normal actual-main reconciliation.
+Unchanged-application `abd8037` reproduced 12 disabled-Cancel failures with two passing Escape controls. Clean corrected `1d37aeb` passed 104 affected browser cases (52 per viewport) and selected lint/typecheck/build/Lab/content; Lab passed four cases/34 assertions and content had no errors/warnings. Independent source/acceptance review found no blocker. The [#188 receipt](../../evidence/tests/production-dialog-recovery-2026-12-04.md) owns commands, preservation assertions, retained baseline failure and hashes. PR #190 integrated #188 at `ef71512f4c5c858740e5c19731a5176c8302b3de`, with reviewed/published/merged tree `7c1a1161d39feea24fad7e384e48bf3be4c816e9` and verified normal parents. F58 normally reconciled that actual main without conflicts.
+
+## F58 qualification checkpoint
+
+Actual-base `54a3f44` passed 64 affected automated cases across six files. Its first browser attempt retained 32 passes/six failures, corrected only in test selectors/fixture identities. Clean `0b0655f` passed all 38 affected browser cases, 19 per viewport, plus types/build/Lab/content; the same registered receipt remains FAIL_OR_BLOCKED for two accessibility markup warnings. Final runtime `e42f8c5` changes only those two status tags, passes eight dedicated browser cases and the selected lint/typecheck/build subset. No counts are added across sources. Independent review verified all 23 artifact hashes, including eight native logs, and all eight final screenshots with their stated limits. The [F58 receipt](../../evidence/tests/watched-market-focus-f58-2026-12-04.md) owns commands, artifact hashes and the retained failures.
+
+Canonical owners, START-HERE and continuation point to this completed implementation plan. Issues #188/#189/#6 own live exact-tree integration identities. No F59 is selected. Remaining acceptance is capable-host LAN followed by separate physical/human play; broader #135/#136 and deferred C05 keep their status.

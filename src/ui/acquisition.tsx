@@ -92,7 +92,7 @@ function MarketSnapshot({ id, state, world, marketUnavailable }: MarketData & { 
   </div>
 }
 
-export function MarketWatchlist({ state, world, marketUnavailable, marketWatches, setMarketWatches, stored }: MarketData & WatchControls & { stored: boolean }) {
+export function MarketWatchlist({ state, world, marketUnavailable, marketWatches, setMarketWatches, stored, onOpenMarket }: MarketData & WatchControls & { stored: boolean; onOpenMarket?: () => void }) {
   const [id, setId] = useState('')
   return <section className="surface stack" aria-label="Market watchlist">
     <div className="spread"><h2>Market watchlist</h2><small>{marketWatches.length}/{MAX_MARKET_WATCHES} watched definitions</small></div>
@@ -110,7 +110,9 @@ export function MarketWatchlist({ state, world, marketUnavailable, marketWatches
       return <article className="surface subtle stack tight" aria-label={target ? `${target.name} market watch` : 'Unavailable market watch'} key={key}>
         <h3>{target?.name ?? 'Unavailable market definition'}</h3>
         <MarketSnapshot id={key} state={state} world={world} marketUnavailable={marketUnavailable} />
-        {target && <div className="row"><a href={target.href}>Inspect {target.name} sources</a><a href="#market">Open market</a></div>}
+        {target && <div className="row"><a href={target.href}>Inspect {target.name} sources</a><a href={`#market/${key}`} onClick={event => {
+          if (event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) onOpenMarket?.()
+        }}>View {target.name} listings</a></div>}
         <button className="quiet small" onClick={() => setMarketWatches(toggleMarketWatch(marketWatches, key))}>{target ? `Stop watching ${target.name}` : 'Remove unavailable market watch'}</button>
       </article>
     })}</div>

@@ -111,7 +111,7 @@ Renewed December 4 work from `a0a32f19d41c0d7dbce7ceb671bb0bcb4de06ac1` selects 
 
 #188 enables four production author/capture/rename Cancel controls during an unconfirmed response so visible dismissal reaches original-request Retry. Preserve gameplay disabling, receipts and capture/rename semantics.
 
-F58 opens exact watched item/gear-definition listings through existing route focus and canonical matching. Keep loaded-snapshot limits, side/own filters, real cards and explicit trade commands. Same-target navigation returns to Listings; Clear removes focus. Invalid focus shows no substitutes; unavailable data hides stale focused offers. Browsing issues no command. Correct tax wording to existing floor rounding only. No endpoint, schema, scheduler, dependency or balance change. F58 qualifies on actual #188 main; the [plan](../plans/active/production-recovery-market-focus-2026-12-04.md) owns lanes and acceptance.
+F58 opens exact watched item/gear-definition listings through existing route focus and canonical matching. Keep loaded-snapshot limits, side/own filters, real cards and explicit trade commands. Same-target navigation returns to Listings; Clear removes focus. Invalid focus shows no substitutes; unavailable data hides stale focused offers. Browsing issues no command. Correct tax wording to existing floor rounding only. No endpoint, schema, scheduler, dependency or balance change. F58 qualified after merging actual #188 main; the [completed plan](../plans/completed/production-recovery-market-focus-2026-12-04.md) owns lanes and [receipt](../evidence/tests/watched-market-focus-f58-2026-12-04.md) owns source-bound results.
 
 ## Connected gameplay expansion
 
