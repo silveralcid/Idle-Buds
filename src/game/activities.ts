@@ -33,7 +33,7 @@ export function activityLane(workerId: string, order: ActivityOrder): string {
   return workerId === TENDER_ID ? TENDER_ID : orderSkill(order)!
 }
 
-function ensureEligible(state: PlayerView, workerId: string, order: ActivityOrder): void {
+export function ensureEligible(state: PlayerView, workerId: string, order: ActivityOrder): void {
   const bud = workerBud(state, workerId)
   if (bud) {
     requireRule(!state.formation.includes(bud.id), 'Remove this Bud from the battle formation first.')

@@ -34,7 +34,7 @@ export function ActivityMonitor(props: GamePanelProps) {
   </section>
 }
 
-export function Assignment({ activity, state, now, disabled, run, onEditQueuedProduction, onLimitContinuousProduction }: GamePanelProps & { activity: Activity }) {
+export function Assignment({ activity, state, now, disabled, run, onEditQueuedProduction, onLimitContinuousProduction, onExtendFiniteProduction }: GamePanelProps & { activity: Activity }) {
   const running = activity.nextAt !== null
   const assigned = activityAssigned(activity)
   const remaining = running ? Math.max(0, activity.nextAt! - now) : activity.remainingMs
@@ -46,6 +46,8 @@ export function Assignment({ activity, state, now, disabled, run, onEditQueuedPr
       {assigned && <div className="row">
         {activity.order.kind !== 'battle' && activity.status !== 'complete' && activity.remainingCount === null && productionOrderCount(activity.order) === null
           && <button className="small quiet" aria-label={`Limit ${activityName(activity.order)} cycles`} disabled={disabled} onClick={() => onLimitContinuousProduction(activity.workerId)}>Limit cycles</button>}
+        {activity.order.kind !== 'battle' && activity.status !== 'complete' && activity.remainingCount !== null && activity.remainingCount > 0 && productionOrderCount(activity.order) !== null
+          && <button className="small quiet" aria-label={`Add ${activityName(activity.order)} cycles`} disabled={disabled} onClick={() => onExtendFiniteProduction(activity.workerId)}>Add cycles</button>}
         {(running || activity.status === 'blocked') && <button className="small quiet" disabled={disabled} onClick={() => void run({ type: 'pauseActivity', workerId: activity.workerId })}>Pause</button>}
         {!running && activity.status === 'paused' && <button className="small quiet" disabled={disabled} onClick={() => void run({ type: 'resumeActivity', workerId: activity.workerId })}>Resume</button>}
         <button className="small quiet" disabled={disabled} onClick={() => void run({ type: 'stopActivity', workerId: activity.workerId })}>Stop</button>

@@ -12,6 +12,7 @@ import { setProductionReserve } from './production-reserves.ts'
 import { applyProductionChain, queueProductionChain } from './production-chains.ts'
 import { editQueuedProductionCount } from './queued-production.ts'
 import { limitContinuousProduction } from './continuous-production.ts'
+import { extendFiniteProduction } from './finite-production.ts'
 import { assertQueueActionUnchanged } from './queue-actions.ts'
 import { BATTLE_IDLE_MESSAGE, equipRequirements, requireMet, techniqueRequirements, UNEQUIP_STORAGE_MESSAGE, unlockEligibleZones, upgradeRequirements } from './requirements.ts'
 import type { GameCommand, GameState, ZoneId } from './types.ts'
@@ -42,6 +43,7 @@ export function executeCommand(state: GameState, command: GameCommand, now: numb
     }
     case 'editQueuedProductionCount': return editQueuedProductionCount(state, command.workerId, command.index, command.count, command.expected)
     case 'limitContinuousProduction': return limitContinuousProduction(state, command.workerId, command.count, command.expected)
+    case 'extendFiniteProduction': return extendFiniteProduction(state, command.workerId, command.additionalCount, command.expected)
     case 'pauseActivity': return pauseActivity(state, command.workerId ?? TENDER_ID, now)
     case 'resumeActivity': return resumeActivity(state, command.workerId ?? TENDER_ID, now)
     case 'stopActivity': return stopActivity(state, command.workerId ?? TENDER_ID)

@@ -141,6 +141,9 @@ function command(value: Record<string, unknown>): boolean {
       && typeof value.count === 'number' && Number.isSafeInteger(value.count) && value.count >= 1 && value.count <= MAX_ORDER_COUNT && intentSnapshot(value.expected)
     case 'limitContinuousProduction': return matches('workerId', 'count', 'expected') && id(value.workerId)
       && typeof value.count === 'number' && Number.isSafeInteger(value.count) && value.count >= 1 && value.count <= MAX_ORDER_COUNT && intentSnapshot(value.expected)
+    case 'extendFiniteProduction': return matches('workerId', 'additionalCount', 'expected') && id(value.workerId)
+      && !Object.hasOwn(Object.prototype, value.workerId) && typeof value.additionalCount === 'number'
+      && Number.isSafeInteger(value.additionalCount) && value.additionalCount >= 1 && value.additionalCount <= MAX_ORDER_COUNT && intentSnapshot(value.expected)
     case 'pauseActivity':
     case 'resumeActivity':
     case 'stopActivity': return matches('workerId') && worker
