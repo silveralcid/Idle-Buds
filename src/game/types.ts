@@ -297,6 +297,7 @@ export type GameCommand =
   | { type: 'moveQueued'; workerId?: string; index: number; to: number; expected?: string }
   | { type: 'editQueuedProductionCount'; workerId: string; index: number; count: number; expected: string }
   | { type: 'limitContinuousProduction'; workerId: string; count: number; expected: string }
+  | { type: 'extendFiniteProduction'; workerId: string; additionalCount: number; expected: string }
   | { type: 'pauseActivity' | 'resumeActivity' | 'stopActivity'; workerId?: string }
   | { type: 'travel' | 'unlockZone'; zoneId: ZoneId }
   | { type: 'buyUpgrade'; upgrade: Upgrade }
