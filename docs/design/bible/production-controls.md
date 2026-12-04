@@ -2,6 +2,14 @@
 
 Canonical detail owner for the production continuation and its bounded follow-ups, under [progression and production](06-progression-and-production.md). [Current Release](../../project/CURRENT-RELEASE.md#production-capabilities-continuation) retains scope authority. These decisions were selected after the earlier foundation program.
 
+## Confirm saved production deletion
+
+Delete plan/setup binds the command type, slot and entire canonical saved source reviewed by the player. A rename, edit, reordered entry, deletion or different recreation refuses before removing anything. Arrays remain ordered; object-key order is irrelevant. Current work, elapsed progress, inventory and other slots do not invalidate deletion, and their normal reconciliation remains unchanged. Identical recreated source retains the existing bounded-snapshot limitation.
+
+Deletion dialogs capture their source/name/orders through polling. Changed source or a refused attempt requires explicit Refresh review; Cancel remains available after an unconfirmed response to reach the existing original-ID Retry. Snapshot and command payload stay immutable after submission. Historical exact-payload success/refusal receipts replay before new execution; fresh missing confirmation refuses.
+
+Retired or unreadable raw source need not pass execution validation to be deleted, within the existing 8,192-character review limit. Oversized malformed data disables deletion locally with an explanation; the existing explicit capture replacement can recover the slot before deletion. The source is never truncated to manufacture a match. [#184](https://github.com/silveralcid/Idle-Buds/issues/184) owns qualification; no saved schema, work policy, save/rename behavior or scheduler changes.
+
 ## Preserve reviewed queue actions (#176)
 
 Remove, Up and Down act on the waiting order shown when clicked. They include a bounded canonical snapshot of the effective worker, action, source/destination positions and configured current order plus entire tail. The server compares it after ordinary elapsed-time reconciliation, before mutation. Promotion, replacement or another queue edit requires reviewing the refreshed queue; elapsed progress, pause/holds, remaining counts, inventory and pending output alone do not invalidate it. Current work, earned output, unselected workers and saved intent remain outside the removal/reorder mutation.

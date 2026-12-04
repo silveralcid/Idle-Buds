@@ -216,7 +216,7 @@ test('source changes require an explicit refresh before copying and cannot rewri
   await expect(source.locator('option[value="0"]')).toContainText('Later source', { timeout: 15_000 })
   await expect(source).toHaveValue('')
   await expect(order(first, 1).getByRole('spinbutton', { name: 'Quantity', exact: true })).toHaveValue('7')
-  await post(page, { type: 'clearProductionPlan', slot: 0 })
+  await post(page, { type: 'clearProductionPlan', slot: 0, expected: JSON.stringify({ type: 'clearProductionPlan', slot: 0, source: later }) })
   await expect(source.locator('option[value="0"]')).toContainText('Empty', { timeout: 15_000 })
   await expect(order(first, 1).getByRole('spinbutton', { name: 'Quantity', exact: true })).toHaveValue('7')
   await expect(dialog.getByLabel('Setup name', { exact: true })).toHaveValue('My copied draft')
@@ -259,7 +259,7 @@ test('retired, malformed, mixed continuous and empty source slots cannot replace
     await expect(order(first, 1).getByRole('spinbutton', { name: 'Quantity', exact: true })).toHaveValue('4')
   }
   await selectPlan(first, 1, 0)
-  await post(page, { type: 'clearProductionPlan', slot: 2 })
+  await post(page, { type: 'clearProductionPlan', slot: 2, expected: JSON.stringify({ type: 'clearProductionPlan', slot: 2, source: before.productionPlans![2] }) })
   await expect(first.getByRole('combobox', { name: 'Saved plan for entry 1', exact: true }).locator('option[value="2"]')).toContainText('Empty', { timeout: 15_000 })
   await selectPlan(first, 1, 2)
   await expect(first.getByRole('region', { name: 'Saved plan preview for entry 1', exact: true })).toContainText('Cannot copy:')

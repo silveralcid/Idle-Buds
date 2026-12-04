@@ -2,10 +2,10 @@ import { useState } from 'react'
 import type { ChallengeReward } from '../data/catalog.ts'
 import { ABILITIES, AFFINITIES, CAPTURE_ITEMS, CHALLENGE_COOLDOWN_MS, CHALLENGES, COMBAT_SKILLS, GEAR_DEFINITIONS, SPECIES, ZONES } from '../data/index.ts'
 import { buildFormation, isBudCommitted, levelForXp, MAX_CAPTURE_RULES, TENDER_ID } from '../game/index.ts'
-import { MAX_PRESETS, PRESET_NAME_MAX } from '../game/limits.ts'
+import { MAX_PRESETS, PRESET_INTENT_SNAPSHOT_MAX, PRESET_NAME_MAX } from '../game/limits.ts'
 import { activityAssigned } from '../game/breeding.ts'
 import { challengeRequirements } from '../game/challenges.ts'
-import { presetApplySnapshot } from '../game/presets.ts'
+import { presetApplySnapshot, presetDeletionSnapshot } from '../game/presets.ts'
 import type { CaptureFilter, GearSlot, ZoneId } from '../game/types.ts'
 import { BattleReplay } from './battle-replay.tsx'
 import { Empty } from './shared.tsx'
@@ -262,6 +262,8 @@ function PresetsSection({ state, disabled, run }: Pick<GamePanelProps, 'state' |
       const saved = state.presets?.[slot] ?? null
       const blocked = saved ? unmet(presetRequirements(state, slot)) : undefined
       const expected = saved ? presetApplySnapshot(state, slot) : undefined
+      const deletionExpected = saved ? presetDeletionSnapshot(state, slot) : undefined
+      const deletionTooLarge = deletionExpected !== undefined && deletionExpected.length > PRESET_INTENT_SNAPSHOT_MAX
       return <article className="surface subtle stack tight preset-slot" key={slot} aria-label={`Preset ${slot + 1}`}>
         {renaming?.slot === slot ? <form className="row" onSubmit={async (event) => {
           event.preventDefault()
@@ -278,9 +280,10 @@ function PresetsSection({ state, disabled, run }: Pick<GamePanelProps, 'state' |
           {saved && <>
             <button className="small" disabled={disabled} onClick={() => setRenaming({ slot, name: saved.name })}>Rename</button>
             <button className="small primary" disabled={disabled || Boolean(blocked)} onClick={() => void run({ type: 'applyPreset', slot, expected })}>Apply</button>
-            <button className="small" disabled={disabled} onClick={() => void run({ type: 'clearPreset', slot })}>Clear</button>
+            <button className="small" disabled={disabled || deletionTooLarge} onClick={() => void run({ type: 'clearPreset', slot, expected: deletionExpected })}>Clear</button>
           </>}
         </div>
+        {deletionTooLarge && <p className="attention" role="alert">This saved preset is too large to review for deletion. Replace the saved slot with a current formation capture before deleting.</p>}
         {blocked && <small className="shortfall">Cannot apply: {blocked.label}</small>}
       </article>
     })}

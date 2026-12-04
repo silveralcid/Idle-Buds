@@ -30,6 +30,9 @@ const productionApplyConfirmation = intentSnapshot.optional().describe(
 const presetApplyConfirmation = z.string().min(1).max(PRESET_INTENT_SNAPSHOT_MAX).optional().describe(
   'Required for every new application: JSON snapshot of type applyPreset, slot, and the reviewed preset { name, budIds, weapon, armor }. Omit only to replay a historical command with the same commandId and exact payload; new commands without confirmation are refused.',
 )
+const deletionConfirmation = (max: number) => z.string().min(1).max(max).optional().describe(
+  'Required for every new deletion: canonical JSON snapshot { type, slot, source } with the clear command type, selected slot, and exact raw reviewed saved source. Use the saved-slot deletion snapshot from current state; source edits or replacement refuse deletion. Omit only to replay a historical command with the same commandId and exact payload.',
+)
 const formationPreset = z.strictObject({ name: z.string().min(1).max(PRESET_NAME_MAX), budIds: z.array(identifier).max(5),
   weapon: identifier.nullable(), armor: identifier.nullable() })
 const finiteCraftOrder = z.strictObject({ kind: z.literal('craft'), recipeId: defined(RECIPES), count: amount(MAX_ORDER_COUNT), markMaker: z.boolean().optional() })
@@ -80,21 +83,21 @@ export const commandSchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('authorPreset'), slot: z.number().int().min(0).max(MAX_PRESETS - 1), preset: formationPreset,
     expected: z.string().min(1).max(PRESET_INTENT_SNAPSHOT_MAX) }),
   z.strictObject({ type: z.literal('applyPreset'), slot: z.number().int().min(0).max(MAX_PRESETS - 1), expected: presetApplyConfirmation }),
-  z.strictObject({ type: z.literal('clearPreset'), slot: z.number().int().min(0).max(MAX_PRESETS - 1) }),
+  z.strictObject({ type: z.literal('clearPreset'), slot: z.number().int().min(0).max(MAX_PRESETS - 1), expected: deletionConfirmation(PRESET_INTENT_SNAPSHOT_MAX) }),
   z.strictObject({ type: z.literal('saveProductionPlan'), slot: z.number().int().min(0).max(MAX_PRODUCTION_PLANS - 1), name: z.string().min(1).max(PRODUCTION_PLAN_NAME_MAX), workerId }),
   z.strictObject({ type: z.literal('authorProductionPlan'), slot: z.number().int().min(0).max(MAX_PRODUCTION_PLANS - 1), plan: productionPlan, expected: intentSnapshot }),
   z.strictObject({ type: z.literal('renameProductionPlan'), slot: z.number().int().min(0).max(MAX_PRODUCTION_PLANS - 1), name: z.string().min(1).max(PRODUCTION_PLAN_NAME_MAX) }),
   z.strictObject({ type: z.literal('applyProductionPlan'), slot: z.number().int().min(0).max(MAX_PRODUCTION_PLANS - 1), workerId, expected: productionApplyConfirmation }),
   z.strictObject({ type: z.literal('queueProductionPlan'), slot: z.number().int().min(0).max(MAX_PRODUCTION_PLANS - 1), workerId: identifier, expected: intentSnapshot }),
   z.strictObject({ type: z.enum(['applyProductionChain', 'queueProductionChain']), workerId: identifier, root: finiteCraftOrder, choices: chainChoices, expected: intentSnapshot }),
-  z.strictObject({ type: z.literal('clearProductionPlan'), slot: z.number().int().min(0).max(MAX_PRODUCTION_PLANS - 1) }),
+  z.strictObject({ type: z.literal('clearProductionPlan'), slot: z.number().int().min(0).max(MAX_PRODUCTION_PLANS - 1), expected: deletionConfirmation(PRODUCTION_INTENT_SNAPSHOT_MAX) }),
   z.strictObject({ type: z.literal('setProductionReserve'), itemId: identifier, floor: z.number().int().min(0).max(10_000) }),
   z.strictObject({ type: z.literal('saveProductionSetup'), slot: z.number().int().min(0).max(MAX_PRODUCTION_SETUPS - 1), name: z.string().min(1).max(PRODUCTION_PLAN_NAME_MAX), workerIds: z.array(identifier).min(1).max(MAX_SETUP_WORKERS) }),
   z.strictObject({ type: z.literal('authorProductionSetup'), slot: z.number().int().min(0).max(MAX_PRODUCTION_SETUPS - 1), setup: productionSetup, expected: intentSnapshot }),
   z.strictObject({ type: z.literal('renameProductionSetup'), slot: z.number().int().min(0).max(MAX_PRODUCTION_SETUPS - 1), name: z.string().min(1).max(PRODUCTION_PLAN_NAME_MAX) }),
   z.strictObject({ type: z.literal('applyProductionSetup'), slot: z.number().int().min(0).max(MAX_PRODUCTION_SETUPS - 1), workerIds: z.array(identifier).min(1).max(MAX_SETUP_WORKERS), expected: productionApplyConfirmation }),
   z.strictObject({ type: z.literal('queueProductionSetup'), slot: z.number().int().min(0).max(MAX_PRODUCTION_SETUPS - 1), workerIds: z.array(identifier).min(1).max(MAX_SETUP_WORKERS), expected: intentSnapshot }),
-  z.strictObject({ type: z.literal('clearProductionSetup'), slot: z.number().int().min(0).max(MAX_PRODUCTION_SETUPS - 1) }),
+  z.strictObject({ type: z.literal('clearProductionSetup'), slot: z.number().int().min(0).max(MAX_PRODUCTION_SETUPS - 1), expected: deletionConfirmation(PRODUCTION_INTENT_SNAPSHOT_MAX) }),
   z.strictObject({ type: z.literal('attemptChallenge'), challengeId: defined(CHALLENGES) }),
   z.strictObject({ type: z.literal('setMealPlan'), itemId: defined(FOOD_DURATION).nullable(), reserve: z.number().int().min(0).max(10_000).optional() }),
   z.strictObject({ type: z.literal('market.list'), asset, quantity: amount(1000), unitPrice: amount(1_000_000) }),

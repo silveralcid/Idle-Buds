@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { advance, applyCommand, buildFormation, inventoryCapacity, inventorySlotsUsed, publicState, resolveBattle, RuleError } from '../../src/game/index.ts'
 import type { FormationPreset, GameCommand, GameState } from '../../src/game/types.ts'
 import { BATTLE_IDLE_MESSAGE, presetRequirements, unmet, UNEQUIP_STORAGE_MESSAGE } from '../../src/game/requirements.ts'
-import { presetApplySnapshot } from '../../src/game/presets.ts'
+import { presetApplySnapshot, presetDeletionSnapshot } from '../../src/game/presets.ts'
 import { keyMoments } from '../../src/game/battle-playback.ts'
 import { commandSchema } from '../../tools/mcp-schemas.ts'
 import { progressedFixture } from '../../tools/fixtures.ts'
@@ -24,7 +24,9 @@ function base(): GameState {
 // Existing synchronous eligibility cases apply a current reviewed card; independent confirmation cases cover omission and races.
 const reviewed = (state: GameState, command: GameCommand): GameCommand => command.type === 'applyPreset'
   && Number.isInteger(command.slot) && command.slot >= 0 && command.slot < 3
-  ? { ...command, expected: presetApplySnapshot(state, command.slot) } : command
+  ? { ...command, expected: presetApplySnapshot(state, command.slot) }
+  : command.type === 'clearPreset' && Number.isInteger(command.slot) && command.slot >= 0 && command.slot < 3
+    ? { ...command, expected: presetDeletionSnapshot(state, command.slot) } : command
 const run = (state: GameState, command: GameCommand) => applyCommand(structuredClone(state), reviewed(state, command), state.lastAt)
 const ok = (state: GameState, ...commands: GameCommand[]) => commands.reduce((current, command) => run(current, command).state, state)
 

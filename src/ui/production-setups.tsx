@@ -1,7 +1,7 @@
 import { useState } from 'react'
-import { MAX_PRODUCTION_PLANS, MAX_PRODUCTION_SETUPS, MAX_QUEUE, MAX_SETUP_WORKERS, PRODUCTION_PLAN_NAME_MAX, TENDER_ID } from '../game/limits.ts'
+import { MAX_PRODUCTION_PLANS, MAX_PRODUCTION_SETUPS, MAX_QUEUE, MAX_SETUP_WORKERS, PRODUCTION_INTENT_SNAPSHOT_MAX, PRODUCTION_PLAN_NAME_MAX, TENDER_ID } from '../game/limits.ts'
 import { authorProductionPlanReason, productionIntentSnapshot, productionOrderCount, productionPlanSaveReason } from '../game/production-plans.ts'
-import { authorProductionSetupReason, draftProductionSetupPreview, inspectProductionSetup, productionSetupApplySnapshot, productionSetupPreview, productionSetupQueuePreview, productionSetupQueueSnapshot, productionSetupSaveReason } from '../game/production-setups.ts'
+import { authorProductionSetupReason, draftProductionSetupPreview, inspectProductionSetup, productionSetupApplySnapshot, productionSetupDeletionSnapshot, productionSetupPreview, productionSetupQueuePreview, productionSetupQueueSnapshot, productionSetupSaveReason } from '../game/production-setups.ts'
 import type { ActivityOrder, ProductionOrder, ProductionPlan, ProductionSetup } from '../game/types.ts'
 import { activityName, budName, budOptionLabel, number } from './view-model.ts'
 import { Modal, type GamePanelProps } from './shared.tsx'
@@ -11,7 +11,7 @@ import { editableProductionOrders, newProductionOrder } from './production-model
 import { WorkerComparison } from './worker-comparison.tsx'
 
 interface SetupDialog {
-  kind: 'save' | 'rename' | 'clear'
+  kind: 'save' | 'rename'
   slot: number
   name: string
   workerIds: string[]
@@ -72,6 +72,7 @@ function SavedPlanCopy({ state, entry, disabled, onCopy }: Pick<GamePanelProps, 
 export function ProductionSetups({ state, disabled, run }: Pick<GamePanelProps, 'state' | 'disabled' | 'run'>) {
   const [workerIds, setWorkerIds] = useState<string[]>([])
   const [dialog, setDialog] = useState<SetupDialog | null>(null)
+  const [deleting, setDeleting] = useState<number | null>(null)
   const [authoring, setAuthoring] = useState<number | null>(null)
   const [applying, setApplying] = useState<{ slot: number; name: string } | null>(null)
   const [queueing, setQueueing] = useState<{ slot: number; name: string } | null>(null)
@@ -124,17 +125,16 @@ export function ProductionSetups({ state, disabled, run }: Pick<GamePanelProps, 
             <button className="small" disabled={disabled || !setup} onClick={() => open('rename')}>Rename setup</button>
             <button className="small primary" disabled={disabled || !setup} onClick={() => setApplying({ slot, name: setup?.name ?? `Setup ${slot + 1}` })}>Apply setup</button>
             <button className="small" disabled={disabled || !setup} onClick={() => setQueueing({ slot, name: setup?.name ?? `Setup ${slot + 1}` })}>Queue setup</button>
-            <button className="small" disabled={disabled} onClick={() => open('clear')}>Delete setup</button>
+            <button className="small" disabled={disabled} onClick={() => setDeleting(slot)}>Delete setup</button>
           </>}
         </div>
       </article>
     })}
-    {dialog && <Modal title={dialog.kind === 'clear' ? 'Delete production setup' : dialog.kind === 'save' ? 'Save production setup' : 'Rename production setup'} close={() => setDialog(null)}>
+    {dialog && <Modal title={dialog.kind === 'save' ? 'Save production setup' : 'Rename production setup'} close={() => setDialog(null)}>
       <form className="stack" onSubmit={async event => {
         event.preventDefault()
         const success = await run(dialog.kind === 'save' ? { type: 'saveProductionSetup', slot: dialog.slot, name: dialog.name, workerIds: dialog.workerIds }
-          : dialog.kind === 'rename' ? { type: 'renameProductionSetup', slot: dialog.slot, name: dialog.name }
-            : { type: 'clearProductionSetup', slot: dialog.slot })
+          : { type: 'renameProductionSetup', slot: dialog.slot, name: dialog.name })
         if (success) setDialog(null)
       }}>
         {editing && <label>Setup name<input value={dialog.name} maxLength={PRODUCTION_PLAN_NAME_MAX} onChange={event => setDialog({ ...dialog, name: event.target.value })} /></label>}
@@ -144,18 +144,56 @@ export function ProductionSetups({ state, disabled, run }: Pick<GamePanelProps, 
           {state.productionSetups?.[dialog.slot] && <p className="attention">This replaces the saved setup in slot {dialog.slot + 1}.</p>}
           {dialogSaveReason && <p className="shortfall">{dialogSaveReason}</p>}
         </>}
-        {dialog.kind === 'clear' && <p>Delete this saved setup? Current production and individual plans continue unchanged.</p>}
         <div className="row">
           <button className="primary" type="submit" disabled={disabled || (editing && !dialog.name.trim()) || Boolean(dialogSaveReason)
-            || (dialog.kind === 'rename' && !saved)}>{dialog.kind === 'clear' ? 'Confirm setup deletion' : 'Save setup'}</button>
+            || (dialog.kind === 'rename' && !saved)}>Save setup</button>
           <button type="button" disabled={disabled} onClick={() => setDialog(null)}>Cancel</button>
         </div>
       </form>
     </Modal>}
+    {deleting !== null && <DeleteSetupDialog {...{ state, disabled, run }} slot={deleting} close={() => setDeleting(null)} />}
     {authoring !== null && <SetupAuthoringDialog {...{ state, disabled, run }} slot={authoring} close={() => setAuthoring(null)} />}
     {applying && <ApplySetupDialog {...{ state, disabled, run }} slot={applying.slot} initialName={applying.name} close={() => setApplying(null)} />}
     {queueing && <QueueSetupDialog {...{ state, disabled, run }} slot={queueing.slot} initialName={queueing.name} close={() => setQueueing(null)} />}
   </section>
+}
+
+function DeleteSetupDialog({ state, disabled, run, slot, close }: Pick<GamePanelProps, 'state' | 'disabled' | 'run'> & {
+  slot: number; close: () => void
+}) {
+  const capture = () => ({ source: structuredClone(state.productionSetups?.[slot] ?? null),
+    setup: structuredClone(inspectProductionSetup(state, slot).setup), expected: productionSetupDeletionSnapshot(state, slot) })
+  const [review, setReview] = useState(capture)
+  const [failed, setFailed] = useState(false)
+  const changed = review.expected !== productionSetupDeletionSnapshot(state, slot)
+  const tooLarge = review.expected.length > PRODUCTION_INTENT_SNAPSHOT_MAX
+  const name = typeof review.source?.name === 'string' ? review.source.name : `Setup ${slot + 1}`
+  return <Modal title="Delete production setup" close={close}>
+    <form className="stack" onSubmit={async event => {
+      event.preventDefault()
+      if (disabled || changed || failed || tooLarge || !review.source) return
+      if (await run({ type: 'clearProductionSetup', slot, expected: review.expected })) close()
+      else setFailed(true)
+    }}>
+      <p>Delete “{name}” from slot {slot + 1}? Current production and individual plans continue unchanged.</p>
+      {review.setup ? <section className="stack tight" aria-label="Saved setup to delete">
+        {review.setup.workers.map((worker, index) => <div className="stack tight" key={index}>
+          <strong>Entry {index + 1} · {budName(state, worker.workerId)}</strong>
+          <SetupOrders orders={worker.orders} state={state} />
+        </div>)}
+      </section> : <p>{review.source ? `This saved setup contains unavailable entries.${tooLarge ? '' : ' You can still delete the saved slot.'}` : 'This saved setup slot is empty.'}</p>}
+      {tooLarge && <p className="attention" role="alert">This saved setup is too large to review for deletion. Replace the saved slot with a current work capture before deleting.</p>}
+      {(changed || failed) && <p className="attention" role="alert">{changed
+        ? 'This saved setup changed. Refresh the review before deleting.'
+        : 'Deletion was not confirmed. Refresh the review before deleting again.'}
+        {failed && ' If the connection failed, close this dialog to use the existing command retry.'}</p>}
+      <div className="row">
+        <button className="primary" type="submit" disabled={disabled || changed || failed || tooLarge || !review.source}>Confirm setup deletion</button>
+        <button type="button" disabled={disabled} onClick={() => { setReview(capture()); setFailed(false) }}>Refresh review</button>
+        <button type="button" onClick={close}>Cancel</button>
+      </div>
+    </form>
+  </Modal>
 }
 
 function ApplySetupDialog({ state, disabled, run, slot, initialName, close }: Pick<GamePanelProps, 'state' | 'disabled' | 'run'> & {

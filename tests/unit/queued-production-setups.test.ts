@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { advance, applyCommand, assertGameCommand, inventoryCapacity, inventorySlotsUsed, publicState, RuleError } from '../../src/game/index.ts'
 import { executeCommand } from '../../src/game/commands.ts'
 import { PRODUCTION_INTENT_SNAPSHOT_MAX } from '../../src/game/limits.ts'
-import { productionSetupQueuePreview, productionSetupQueueSnapshot, queueProductionSetup } from '../../src/game/production-setups.ts'
+import { productionSetupDeletionSnapshot, productionSetupQueuePreview, productionSetupQueueSnapshot, queueProductionSetup } from '../../src/game/production-setups.ts'
 import type { GameCommand, GameState, ProductionOrder, ProductionSetup } from '../../src/game/types.ts'
 import { commandSchema } from '../../tools/mcp-schemas.ts'
 import { progressedFixture } from '../../tools/fixtures.ts'
@@ -236,7 +236,7 @@ describe('atomic queued production setups', () => {
       { type: 'removeQueued', workerId: state.buds[0].id, index: 0, expected: queueActionSnapshot(state, state.buds[0].id, { type: 'removeQueued', index: 0 }) },
       { type: 'startActivity', order: { kind: 'gather', nodeId: 'earth-scrap', count: 2 } },
     ] as GameCommand[]) rejects(run(state, change), confirmation, /saved setup or configured work changed/)
-    rejects(run(state, { type: 'clearProductionSetup', slot: 0 }), confirmation, 'This production setup slot is empty.')
+    rejects(run(state, { type: 'clearProductionSetup', slot: 0, expected: productionSetupDeletionSnapshot(state, 0) }), confirmation, 'This production setup slot is empty.')
     rejects(advance(state, 24_000).state, confirmation, /saved setup or configured work changed/)
   })
 

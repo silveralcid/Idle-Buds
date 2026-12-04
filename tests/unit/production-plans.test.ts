@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { advance, applyCommand, createPlayer, inventoryCapacity, inventorySlotsUsed, publicState, RuleError, SAVE_VERSION } from '../../src/game/index.ts'
 import { executeCommand } from '../../src/game/commands.ts'
-import { productionPlanApplySnapshot, applyProductionPlan, productionPlanPreview, productionPlanSaveReason } from '../../src/game/production-plans.ts'
+import { productionPlanApplySnapshot, productionPlanDeletionSnapshot, applyProductionPlan, productionPlanPreview, productionPlanSaveReason } from '../../src/game/production-plans.ts'
 import type { GameCommand, GameState, ProductionOrder } from '../../src/game/types.ts'
 import { commandSchema } from '../../tools/mcp-schemas.ts'
 import { progressedFixture } from '../../tools/fixtures.ts'
@@ -11,7 +11,9 @@ const blade: ProductionOrder = { kind: 'craft', recipeId: 'scrap-blade', count: 
 const scrap: ProductionOrder = { kind: 'gather', nodeId: 'earth-scrap', count: 2 }
 // Existing immediate-application cases now review current intent; stale/missing payloads have their own independent suite.
 const reviewed = (state: GameState, command: GameCommand): GameCommand => command.type === 'applyProductionPlan'
-  ? { ...command, expected: productionPlanApplySnapshot(state, command.slot, command.workerId ?? 'tender') } : command
+  ? { ...command, expected: productionPlanApplySnapshot(state, command.slot, command.workerId ?? 'tender') }
+  : command.type === 'clearProductionPlan' && Number.isInteger(command.slot) && command.slot >= 0 && command.slot < 3
+    ? { ...command, expected: productionPlanDeletionSnapshot(state, command.slot) } : command
 const run = (state: GameState, command: GameCommand, at = state.lastAt) => applyCommand(state, reviewed(state, command), at).state
 const base = () => progressedFixture('Planner', 0)
 const withPlan = (state = base(), orders: ProductionOrder[] = [kit, blade]) => {

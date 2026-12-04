@@ -1,6 +1,7 @@
 import { getBud, orderSkill, queueActivity, startActivity } from './activities.ts'
 import { MAX_PRODUCTION_SETUPS, MAX_SETUP_WORKERS, PRODUCTION_INTENT_SNAPSHOT_MAX, PRODUCTION_PLAN_NAME_MAX, requireRule, RuleError, TENDER_ID } from './limits.ts'
 import { assertProductionApplicationUnchanged, assertProductionIntentUnchanged, captureProductionPlan, productionIntentSnapshot, validateAuthoredProductionPlan, validateProductionPlan } from './production-plans.ts'
+import { assertSavedDeletionUnchanged, savedDeletionSnapshot } from './saved-deletion.ts'
 import type { Activity, GameState, PlayerView, ProductionSetup } from './types.ts'
 
 const identifier = (value: unknown): value is string => typeof value === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(value)
@@ -116,9 +117,14 @@ export function renameProductionSetup(state: GameState, slot: number, name: stri
   return `Production setup renamed to ${setup.name}.`
 }
 
-export function clearProductionSetup(state: GameState, slot: number): string {
+export function productionSetupDeletionSnapshot(state: PlayerView, slot: number): string {
+  return savedDeletionSnapshot('clearProductionSetup', slotIndex(slot), state.productionSetups?.[slot])
+}
+
+export function clearProductionSetup(state: GameState, slot: number, expected?: string): string {
   // A malformed or retired setup must remain deletable without affecting live work.
   const setup = state.productionSetups?.[slotIndex(slot)]
+  assertSavedDeletionUnchanged('clearProductionSetup', slot, setup, expected)
   requireRule(setup, 'This production setup slot is empty.')
   store(state, slot, null)
   return 'Production setup deleted.'

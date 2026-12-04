@@ -30,6 +30,12 @@ Apply carries a bounded snapshot of the card's displayed saved preset: command t
 
 The existing Apply action and original-request recovery remain. A lost response retries the same UUID and exact snapshot, allowing its immutable receipt to recover even if the source later changes. Old payloads without confirmation remain decodable for historical exact-payload receipt replay; every new eligible execution requires confirmation. Identical reconstructed presets remain indistinguishable within this bounded comparison. No new command, saved field, migration, combat formula or balance policy is introduced.
 
+## Confirm saved preset deletion
+
+Clear carries command type, slot and the exact canonical raw source shown by its card. Changed names, ordered Bud IDs, gear or other stored fields refuse before deletion. Current formation/loadout, progress and unrelated slots are excluded. Historical exact-payload receipts still recover before execution; fresh missing confirmation refuses. Snapshot identity cannot distinguish identical recreated source.
+
+Unreadable or retired references remain deletable within the existing 2,048-character review bound. Oversized malformed data disables Clear with a localized explanation and preserves the surrounding view and existing explicit Save current replacement route. No truncation, automatic replacement or new save field is introduced. [#184](https://github.com/silveralcid/Idle-Buds/issues/184) owns acceptance.
+
 ## Independently authored formation presets (F49)
 
 Players may create or edit any of the three saved formation presets while their live patrol or production continues. A local draft names zero to five explicitly owned Buds in frontline order and selects actual owned weapon/armor instances or unequipped. Add, remove, reorder and explicit remapping operate on that draft only. Capture-current, rename, clear and separate Apply remain available. Inspection and Cancel issue no gameplay commands, and ordinary polling does not replace local edits.

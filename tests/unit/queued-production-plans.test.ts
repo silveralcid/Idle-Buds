@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { advance, applyCommand, assertGameCommand, inventoryCapacity, inventorySlotsUsed, publicState, RuleError } from '../../src/game/index.ts'
 import { executeCommand } from '../../src/game/commands.ts'
 import { PRODUCTION_INTENT_SNAPSHOT_MAX } from '../../src/game/limits.ts'
-import { productionPlanQueuePreview, productionPlanQueueSnapshot, queueProductionPlan } from '../../src/game/production-plans.ts'
+import { productionPlanDeletionSnapshot, productionPlanQueuePreview, productionPlanQueueSnapshot, queueProductionPlan } from '../../src/game/production-plans.ts'
 import type { GameCommand, GameState, ProductionOrder } from '../../src/game/types.ts'
 import { commandSchema } from '../../tools/mcp-schemas.ts'
 import { progressedFixture } from '../../tools/fixtures.ts'
@@ -240,7 +240,7 @@ describe('queue saved finite plans without replacing current work', () => {
       { type: 'queueActivity', order: kit },
     ]
     for (const change of changes) rejects(run(state, change), confirmation, /saved plan or configured work changed/)
-    rejects(run(state, { type: 'clearProductionPlan', slot: 0 }), confirmation, 'This production plan slot is empty.')
+    rejects(run(state, { type: 'clearProductionPlan', slot: 0, expected: productionPlanDeletionSnapshot(state, 0) }), confirmation, 'This production plan slot is empty.')
     const reordered = run(state, { type: 'queueActivity', order: kit })
     rejects(run(reordered, { type: 'moveQueued', index: 1, to: 0, expected: queueActionSnapshot(reordered, 'tender', { type: 'moveQueued', index: 1, to: 0 }) }), request(reordered), /saved plan or configured work changed/)
     const advanced = advance(state, 24_000).state
