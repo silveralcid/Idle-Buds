@@ -115,11 +115,11 @@ F58 opens exact watched item/gear-definition listings through existing route foc
 
 ### Conditional continuation: fixed-plan and floor recovery
 
-[#192](https://github.com/silveralcid/Idle-Buds/issues/192) repairs disabled Cancel in batch/chain plan saving and floor editing after baseline reproduction. Enable only those two dismissals to expose original-request Retry; preserve Back/Save/draft guards, commands, conflicts, receipts and Escape. The [plan](../plans/active/fixed-recovery-acquisition-handoff-2026-12-04.md) owns source-bound acceptance.
+[#192](https://github.com/silveralcid/Idle-Buds/issues/192) repairs disabled Cancel in batch/chain plan saving and floor editing after baseline reproduction. Enable only those two dismissals to expose original-request Retry; preserve Back/Save/draft guards, commands, conflicts, receipts and Escape. The [plan](../plans/completed/fixed-recovery-acquisition-handoff-2026-12-04.md) owns source-bound acceptance.
 
 ### Conditional continuation: F59 acquisition production handoff
 
-After #192, [F59 #193](https://github.com/silveralcid/Idle-Buds/issues/193) carries an acquisition recipe and 1–10,000 cycles through `#skill/recipe/cycles/count` into finite production preparation. Default Tender and maker-off remain; navigation submits no command. Polling preserves edits; manual recipe selection clears the seed, while reload/new routes initialize theirs. Invalid counted routes show unavailable intent without substitution, with clear/manual recovery; invalid acquisition input offers no handoff. Legacy links and explicit Make/Queue keep current requirements, consequences and receipts. No worker, stock target, roll or upstream choice transfers. Qualify after actual #192 main; the shared plan owns execution.
+After #192, [F59 #193](https://github.com/silveralcid/Idle-Buds/issues/193) carries an acquisition recipe and 1–10,000 cycles through `#skill/recipe/cycles/count` into finite production preparation. Default Tender and maker-off remain; navigation submits no command. Polling preserves edits; manual recipe selection clears the seed, while reload/new routes initialize theirs. Invalid counted routes show unavailable intent without substitution, with clear/manual recovery; invalid acquisition input offers no handoff. Legacy links and explicit Make/Queue keep current requirements, consequences and receipts. No worker, stock target, roll or upstream choice transfers. Qualified on actual #192 main; the completed plan owns evidence.
 
 ## Connected gameplay expansion
 
