@@ -41,6 +41,27 @@ export function marketTarget(key: string) {
   return Object.hasOwn(catalog, id) ? { kind, id, name: kind === 'gear' ? catalog[id].name : itemLabel(id), href: `#inventory/${id}` } : null
 }
 
+/** A definition matches positive loaded listings, regardless of owner or side. */
+export function marketListingMatchesTarget(listing: MarketListing, target: NonNullable<ReturnType<typeof marketTarget>>) {
+  return listing.remaining > 0 && (target.kind === 'item'
+    ? listing.asset.kind === 'item' && listing.asset.itemId === target.id
+    : listing.asset.kind === 'gear' && listing.gear?.definitionId === target.id)
+}
+
+export type MarketListingFilter = 'all' | 'sell' | 'buy' | 'mine'
+
+/** Absent focus browses normally; an invalid explicit focus never substitutes another target. */
+export function marketListingView(listings: readonly MarketListing[], owner: string, focus: string | null, side: MarketListingFilter) {
+  const target = focus === null ? null : marketTarget(focus)
+  const invalid = focus !== null && target === null
+  return {
+    target, invalid,
+    listings: invalid ? [] : listings.filter(listing => listing.remaining > 0
+      && (!target || marketListingMatchesTarget(listing, target))
+      && (side === 'all' || (side === 'mine' ? listing.owner === owner : listing.side === side))),
+  }
+}
+
 export function equipmentAcquisition(state: PlayerView, id: string) {
   if (!Object.hasOwn(GEAR_DEFINITIONS, id)) return null
   return {
@@ -60,9 +81,7 @@ export function acquisitionMarket(state: Pick<PlayerView, 'name'>, world: WorldV
   if (!target) return { status: 'retired' as const }
   if (unavailable) return { status: 'unavailable' as const }
   if (!world) return { status: 'loading' as const }
-  const matches = (listing: MarketListing) => listing.owner !== state.name && listing.remaining > 0
-    && (target.kind === 'item' ? listing.asset.kind === 'item' && listing.asset.itemId === target.id
-      : listing.asset.kind === 'gear' && listing.gear?.definitionId === target.id)
+  const matches = (listing: MarketListing) => listing.owner !== state.name && marketListingMatchesTarget(listing, target)
   const offers = world.listings.filter(listing => listing.side === 'sell' && matches(listing))
   const orders = target.kind === 'item' ? world.listings.filter(listing => listing.side === 'buy' && matches(listing)) : []
   return {

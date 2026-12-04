@@ -104,7 +104,7 @@ function GameView({ state, game }: { state: PlayerView; game: Game }) {
     case 'nursery': panel = <NurseryPanel {...props} />; break
     case 'inventory': panel = <InventoryPanel key={focus ?? ''} {...props} {...acquisition} focus={focus} world={game.world} />; break
     case 'journal': panel = <JournalPanel state={state} seen={preferences.journalSeen} update={update} />; break
-    case 'market': panel = game.world && <MarketPanel world={game.world} {...worldProps} marketWatches={acquisition.marketWatches} setMarketWatches={acquisition.setMarketWatches} stored={stored} marketUnavailable={acquisition.marketUnavailable} />; break
+    case 'market': panel = game.world && <MarketPanel key={focus === null ? 'all' : `focus:${focus}`} focus={focus} world={game.world} {...worldProps} marketWatches={acquisition.marketWatches} setMarketWatches={acquisition.setMarketWatches} stored={stored} marketUnavailable={acquisition.marketUnavailable} />; break
     case 'community': panel = game.world && <CommunityPanel world={game.world} openChat={() => setChatMode('expanded')} {...worldProps} />; break
     case 'statistics': panel = <StatisticsPanel state={state} pins={preferences.pins} setPins={(pins) => update({ pins })} />; break
     case 'encyclopedia': panel = <EncyclopediaPanel state={state} focus={focus} world={!game.connected || game.worldUnavailable ? null : game.world} />; break

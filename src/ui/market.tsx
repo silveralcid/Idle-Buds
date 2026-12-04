@@ -7,21 +7,26 @@ import { Empty } from './shared.tsx'
 import { itemName, number, speciesName } from './view-model.ts'
 import type { GamePanelProps } from './shared.tsx'
 import { MarketWatchlist, WatchButton, type WatchControls } from './acquisition.tsx'
+import { marketListingView, type MarketListingFilter } from './acquisition-model.ts'
 
-export function MarketPanel({ world, marketWatches, setMarketWatches, stored, marketUnavailable, ...props }: GamePanelProps & WatchControls & { world: WorldView; stored: boolean; marketUnavailable: boolean }) {
+export function MarketPanel({ world, focus, marketWatches, setMarketWatches, stored, marketUnavailable, ...props }: GamePanelProps & WatchControls & { world: WorldView; focus: string | null; stored: boolean; marketUnavailable: boolean }) {
   const views = ['Listings', 'Post listing', 'Fund buy order', 'General store', 'Watchlist'] as const
   const [view, setView] = useState<typeof views[number]>('Listings')
+  const [side, setSide] = useState<MarketListingFilter>('all')
   const watches = { marketWatches, setMarketWatches }
   return <div className="stack">
     <header className="section-heading"><h1 tabIndex={-1}>Market</h1><p>{number(props.state.coins)} coins · Trade with Tenders or buy essentials from the general store.</p></header>
     {!world.tradingUnlocked && <p className="banner">Gather five items or finish a recipe to unlock player trading. The general store is open.</p>}
     {world.tradingUnlocked && !world.budTradeUnlocked && <p className="banner">Catch your first wild Bud to unlock buying Buds from other Tenders.</p>}
-    <div className="segmented" aria-label="Market view">{views.map((entry) => <button key={entry} aria-pressed={entry === view} onClick={() => setView(entry)}>{entry}</button>)}</div>
-    {view === 'Listings' && <Listings world={world} {...props} {...watches} />}
+    <div className="segmented" aria-label="Market view">{views.map((entry) => <button key={entry} aria-pressed={entry === view} onClick={() => {
+      if (focus === null && entry !== view) setSide('all')
+      setView(entry)
+    }}>{entry}</button>)}</div>
+    {view === 'Listings' && <Listings world={world} focus={focus} side={side} setSide={setSide} marketUnavailable={marketUnavailable} {...props} {...watches} />}
     {view === 'Post listing' && <OfferForm key="sell" buy={false} world={world} {...props} disabled={props.disabled || !world.tradingUnlocked} />}
     {view === 'Fund buy order' && <OfferForm key="buy" buy world={world} {...props} disabled={props.disabled || !world.tradingUnlocked} />}
     {view === 'General store' && <div className="grid">{world.store.map((line) => <StoreCard key={line.itemId} line={line} {...props} {...watches} />)}</div>}
-    {view === 'Watchlist' && <MarketWatchlist state={props.state} world={world} marketUnavailable={marketUnavailable} stored={stored} {...watches} />}
+    {view === 'Watchlist' && <MarketWatchlist state={props.state} world={world} marketUnavailable={marketUnavailable} stored={stored} onOpenMarket={() => setView('Listings')} {...watches} />}
   </div>
 }
 
@@ -64,14 +69,21 @@ function OfferForm({ buy, world, state, disabled, run }: GamePanelProps & { buy:
   </form>
 }
 
-function Listings({ world, ...props }: GamePanelProps & WatchControls & { world: WorldView }) {
-  const [side, setSide] = useState('all')
-  const listings = world.listings.filter((listing) => side === 'all' || (side === 'mine' ? listing.owner === props.state.name : listing.side === side))
-  return <section className="stack">
-    <div className="spread"><h2>Open orders and listings</h2><label>Show<select value={side} onChange={(event) => setSide(event.target.value)}><option value="all">All listings</option><option value="sell">Offered for sale</option><option value="buy">Funded buy orders</option><option value="mine">Your listings</option></select></label></div>
-    <p className="muted">Seller tax is 5%, rounded up to a whole coin. A completed clan goal reduces the rate to 3%. The seller always receives at least one coin.</p>
-    {listings.length === 0 && <Empty>{side === 'all' ? 'The player market is empty. Post a listing or visit the general store.' : 'No open listings match that filter.'}</Empty>}
-    <div className="grid">{listings.map((listing) => <ListingCard key={listing.id} listing={listing} world={world} {...props} />)}</div>
+function Listings({ world, focus, side, setSide, marketUnavailable, ...props }: GamePanelProps & WatchControls & { world: WorldView; focus: string | null; side: MarketListingFilter; setSide: (side: MarketListingFilter) => void; marketUnavailable: boolean }) {
+  const { target, invalid, listings } = marketListingView(world.listings, props.state.name, focus, side)
+  const unavailable = focus !== null && marketUnavailable
+  return <section className="stack" aria-label="Market listings">
+    <div className="spread"><h2>Open orders and listings</h2><label>Show<select value={side} onChange={(event) => setSide(event.target.value as MarketListingFilter)}><option value="all">All listings</option><option value="sell">Offered for sale</option><option value="buy">Funded buy orders</option><option value="mine">Your listings</option></select></label></div>
+    {focus !== null && <section className="surface subtle stack tight" aria-label="Market definition filter">
+      {target ? <><h3>Listings for {target.name}</h3><p className="muted">The loaded market snapshot may not include every offer. All listings includes your own postings; Show applies within this definition.</p></>
+        : <output className="attention">This market definition is unavailable. Clear the definition filter to browse loaded listings.</output>}
+      <a href="#market">Clear definition filter</a>
+    </section>}
+    <p className="muted">Seller tax is 5%, rounded down to a whole coin. A completed clan goal reduces the rate to 3%. The seller always receives at least one coin.</p>
+    {!invalid && (unavailable ? <output className="attention">Current market data is unavailable. Previous matching offers are not shown.</output> : <>
+      {listings.length === 0 && <Empty>{target ? `No ${target.name} listings match this filter in the loaded market snapshot.` : side === 'all' ? 'The player market is empty. Post a listing or visit the general store.' : 'No open listings match that filter.'}</Empty>}
+      <div className="grid">{listings.map((listing) => <ListingCard key={listing.id} listing={listing} world={world} {...props} />)}</div>
+    </>)}
   </section>
 }
 

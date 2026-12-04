@@ -1,7 +1,7 @@
 # Visible production dialog recovery, December 4, 2026
 
 **Issue:** [#188](https://github.com/silveralcid/Idle-Buds/issues/188). **Base:** `a0a32f19d41c0d7dbce7ceb671bb0bcb4de06ac1`.
-**Outcome:** reproduced, narrowly corrected and qualified with independent source/acceptance review. #188/#6 own final reviewed/published/merged identities. F58 follows on actual merged main.
+**Outcome:** reproduced, narrowly corrected, qualified and integrated through [PR #190](https://github.com/silveralcid/Idle-Buds/pull/190) at `ef71512f4c5c858740e5c19731a5176c8302b3de`. Reviewed/published/merged tree `7c1a1161d39feea24fad7e384e48bf3be4c816e9` matched exactly; #188/#6 own full identities. F58 follows on actual merged main.
 
 ## Failure and correction
 
