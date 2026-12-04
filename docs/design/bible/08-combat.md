@@ -36,6 +36,14 @@ Clear carries command type, slot and the exact canonical raw source shown by its
 
 Unreadable or retired references remain deletable within the existing 2,048-character review bound. Oversized malformed data disables Clear with a localized explanation and preserves the surrounding view and existing explicit Save current replacement route. No truncation, automatic replacement or new save field is introduced. [#184](https://github.com/silveralcid/Idle-Buds/issues/184) owns acceptance.
 
+## Inspect a whole-preset combat draft (F57)
+
+The existing preset editor shows canonical combat values for its exact ordered draft without applying that lineup or loadout. Each owned Bud retains its ID, position and affinity, with battle Attack/Health, Command Attack bonus, species/learned techniques and signature. The Tender shows raw values before reserve rounding, battle Attack/Health, solo/reserve role, primary discipline, weapon technique, armor effect and Resonance support. Both chosen owned gear instances contribute together; unequipped is an explicit choice.
+
+The projection uses current skills and owned Bud progress with the existing formation and battle-roster rules. It includes Command and reserve rounding before triggered effects, without drawing randomness, simulating an encounter, ranking teams or predicting victory. Polling refreshes current values while preserving the local draft. Editing the name does not hide otherwise valid numbers.
+
+Missing, foreign, escrowed or invalid references refuse the whole projection; no live asset or partial team is substituted. An unavailable selection stays visible for explicit removal/replacement. Ownership-valid drafts remain inspectable while patrol, work/breeding commitments, gear levels or storage block application, whose requirements remain separate. Preview and Cancel issue no gameplay command; Save still stores only the selected preset and Apply remains explicit. The [F57 receipt](../../evidence/tests/preset-combat-preview-f57-2026-12-04.md) and [#185](https://github.com/silveralcid/Idle-Buds/issues/185) own source-bound acceptance.
+
 ## Independently authored formation presets (F49)
 
 Players may create or edit any of the three saved formation presets while their live patrol or production continues. A local draft names zero to five explicitly owned Buds in frontline order and selects actual owned weapon/armor instances or unequipped. Add, remove, reorder and explicit remapping operate on that draft only. Capture-current, rename, clear and separate Apply remain available. Inspection and Cancel issue no gameplay commands, and ordinary polling does not replace local edits.

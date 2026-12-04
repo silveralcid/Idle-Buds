@@ -6,6 +6,7 @@ import { draftPresetRequirements, equipRequirements, unmet } from '../game/requi
 import type { FormationPreset, Gear, GearSlot, PlayerView } from '../game/types.ts'
 import { Modal, type GamePanelProps } from './shared.tsx'
 import { budOptionLabel } from './view-model.ts'
+import { PresetCombatPreview } from './preset-combat-preview.tsx'
 
 const gearLabel = (gear: Gear) => `${GEAR_DEFINITIONS[gear.definitionId].name} +${gear.bonus}${gear.technique ? ` · ${gear.technique}` : ''} · ${gear.id}${gear.maker ? ` · Made by ${gear.maker}` : ''}`
 const ownedGear = (state: PlayerView, slot: GearSlot) => state.equipment.filter(gear => gear.slot === slot && GEAR_DEFINITIONS[gear.definitionId]?.slot === slot)
@@ -95,6 +96,7 @@ export function PresetEditor({ state, disabled, run, slot, close }: Pick<GamePan
         <p>Lineup: {preset.budIds.length ? preset.budIds.map(budLabel).join(' → ') : 'Tender solo'}.</p>
         <p>Weapon: {equipmentLabel('weapon')}</p>
         <p>Armor: {equipmentLabel('armor')}</p>
+        <PresetCombatPreview state={state} preset={preset} />
         {!reason && (blockers.length ? <>
           <p className="attention">Cannot apply now. You can still save this preset.</p>
           <ul>{blockers.map((requirement, index) => <li key={index}>{requirement.label}</li>)}</ul>
