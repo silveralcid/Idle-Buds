@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { advance, applyCommand, assertGameCommand, createPlayer, inventoryCapacity, publicState, RuleError, SAVE_VERSION } from '../../src/game/index.ts'
 import { executeCommand } from '../../src/game/commands.ts'
-import { applyProductionSetup, inspectProductionSetup, productionSetupPreview, productionSetupSaveReason } from '../../src/game/production-setups.ts'
+import { productionSetupApplySnapshot, applyProductionSetup, inspectProductionSetup, productionSetupPreview, productionSetupSaveReason } from '../../src/game/production-setups.ts'
 import type { GameCommand, GameState, ProductionOrder, ProductionSetup } from '../../src/game/types.ts'
 import { commandSchema } from '../../tools/mcp-schemas.ts'
 import { progressedFixture } from '../../tools/fixtures.ts'
@@ -9,7 +9,10 @@ import { progressedFixture } from '../../tools/fixtures.ts'
 const scrap: ProductionOrder = { kind: 'gather', nodeId: 'earth-scrap', count: 6 }
 const kit: ProductionOrder = { kind: 'craft', recipeId: 'capture-kit', count: 2 }
 const blade: ProductionOrder = { kind: 'craft', recipeId: 'scrap-blade', count: 1, markMaker: true }
-const run = (state: GameState, command: GameCommand, at = state.lastAt) => applyCommand(state, command, at).state
+// Existing immediate-application cases now review current intent; stale/missing payloads have their own independent suite.
+const reviewed = (state: GameState, command: GameCommand): GameCommand => command.type === 'applyProductionSetup'
+  ? { ...command, expected: productionSetupApplySnapshot(state, command.slot, command.workerIds) } : command
+const run = (state: GameState, command: GameCommand, at = state.lastAt) => applyCommand(state, reviewed(state, command), at).state
 function base() { const state = progressedFixture('Setups', 0); state.formation = []; state.inventory = {}; return state }
 function withSetup(state = base(), orders: ProductionOrder[][] = [[scrap], [kit, blade]]): GameState {
   state.productionSetups = [{ name: 'Supplies', workers: orders.map((orders, index) => ({ workerId: index ? state.buds[0].id : 'tender', orders: structuredClone(orders) })) }]
@@ -19,6 +22,7 @@ const ids = (state: GameState) => state.productionSetups![0]!.workers.map(entry 
 
 /** Exercise the mutating dispatcher as well as its cloned wrapper to detect partial application. */
 function rejects(state: GameState, command: GameCommand, message: string) {
+  command = reviewed(state, command)
   const before = structuredClone(state)
   expect(() => applyCommand(state, command, state.lastAt)).toThrow(new RuleError(message))
   expect(state).toEqual(before)
@@ -209,7 +213,7 @@ describe('atomic multi-worker application', () => {
     for (let index = 0; index < inventoryCapacity(state); index++) state.equipment.push({ id: `full-${index}`, definitionId: 'scrap-blade', slot: 'weapon', bonus: 1 })
     state.pendingRewards = { tender: { items: { fiber: 2 }, gear: [] }, Crafting: { items: { 'capture-kit': 1 }, gear: [] } }
     const original = structuredClone(state)
-    applyProductionSetup(state, 0, ids(state), 0)
+    applyProductionSetup(state, 0, ids(state), 0, productionSetupApplySnapshot(state, 0, ids(state)))
     expect(state.pendingRewards).toEqual(original.pendingRewards)
     expect(state.equipment).toEqual(original.equipment)
     expect(Object.values(state.activities).map(activity => activity.stopReason)).toEqual([
@@ -252,7 +256,7 @@ describe('atomic multi-worker application', () => {
       const state = structuredClone(original)
       state.productionSetups![0] = setup as ProductionSetup
       const before = structuredClone(state)
-      expect(() => applyProductionSetup(state, 0, ['tender'], 0)).toThrow(RuleError)
+      expect(() => applyProductionSetup(state, 0, ['tender'], 0, productionSetupApplySnapshot(state, 0, ['tender']))).toThrow(RuleError)
       expect(state).toEqual(before)
       expect(inspectProductionSetup(publicState(state), 0).error).toBeTruthy()
       const deleted = run(state, { type: 'clearProductionSetup', slot: 0 })

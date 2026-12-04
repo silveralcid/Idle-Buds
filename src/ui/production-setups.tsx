@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { MAX_PRODUCTION_PLANS, MAX_PRODUCTION_SETUPS, MAX_QUEUE, MAX_SETUP_WORKERS, PRODUCTION_PLAN_NAME_MAX, TENDER_ID } from '../game/limits.ts'
 import { authorProductionPlanReason, productionIntentSnapshot, productionOrderCount, productionPlanSaveReason } from '../game/production-plans.ts'
-import { authorProductionSetupReason, draftProductionSetupPreview, inspectProductionSetup, productionSetupPreview, productionSetupQueuePreview, productionSetupQueueSnapshot, productionSetupSaveReason } from '../game/production-setups.ts'
+import { authorProductionSetupReason, draftProductionSetupPreview, inspectProductionSetup, productionSetupApplySnapshot, productionSetupPreview, productionSetupQueuePreview, productionSetupQueueSnapshot, productionSetupSaveReason } from '../game/production-setups.ts'
 import type { ActivityOrder, ProductionOrder, ProductionPlan, ProductionSetup } from '../game/types.ts'
 import { activityName, budName, budOptionLabel, number } from './view-model.ts'
 import { Modal, type GamePanelProps } from './shared.tsx'
@@ -11,7 +11,7 @@ import { editableProductionOrders, newProductionOrder } from './production-model
 import { WorkerComparison } from './worker-comparison.tsx'
 
 interface SetupDialog {
-  kind: 'save' | 'rename' | 'apply' | 'clear'
+  kind: 'save' | 'rename' | 'clear'
   slot: number
   name: string
   workerIds: string[]
@@ -73,6 +73,7 @@ export function ProductionSetups({ state, disabled, run }: Pick<GamePanelProps, 
   const [workerIds, setWorkerIds] = useState<string[]>([])
   const [dialog, setDialog] = useState<SetupDialog | null>(null)
   const [authoring, setAuthoring] = useState<number | null>(null)
+  const [applying, setApplying] = useState<{ slot: number; name: string } | null>(null)
   const [queueing, setQueueing] = useState<{ slot: number; name: string } | null>(null)
   const available = [{ id: TENDER_ID, label: 'Tender' }, ...state.buds.map(bud => ({ id: bud.id, label: budOptionLabel(state, bud) }))]
   const configured = available.filter(worker => Object.hasOwn(state.activities, worker.id) || workerIds.includes(worker.id))
@@ -80,7 +81,6 @@ export function ProductionSetups({ state, disabled, run }: Pick<GamePanelProps, 
   const saveReason = productionSetupSaveReason(state, workerIds)
   const inspection = dialog ? inspectProductionSetup(state, dialog.slot) : undefined
   const saved = inspection?.setup
-  const preview = dialog?.kind === 'apply' ? productionSetupPreview(state, dialog.slot, dialog.workerIds) : undefined
   const dialogSaveReason = dialog?.kind === 'save' ? productionSetupSaveReason(state, dialog.workerIds) : undefined
   const editing = dialog?.kind === 'save' || dialog?.kind === 'rename'
 
@@ -122,20 +122,19 @@ export function ProductionSetups({ state, disabled, run }: Pick<GamePanelProps, 
           <button className="small" disabled={disabled || Boolean(saveReason)} onClick={() => open('save')}>{exists ? 'Replace saved setup' : 'Save selected work'}</button>
           {exists && <>
             <button className="small" disabled={disabled || !setup} onClick={() => open('rename')}>Rename setup</button>
-            <button className="small primary" disabled={disabled || !setup} onClick={() => open('apply')}>Apply setup</button>
+            <button className="small primary" disabled={disabled || !setup} onClick={() => setApplying({ slot, name: setup?.name ?? `Setup ${slot + 1}` })}>Apply setup</button>
             <button className="small" disabled={disabled || !setup} onClick={() => setQueueing({ slot, name: setup?.name ?? `Setup ${slot + 1}` })}>Queue setup</button>
             <button className="small" disabled={disabled} onClick={() => open('clear')}>Delete setup</button>
           </>}
         </div>
       </article>
     })}
-    {dialog && <Modal title={dialog.kind === 'apply' ? `Apply setup: ${saved?.name ?? dialog.name}` : dialog.kind === 'clear' ? 'Delete production setup' : dialog.kind === 'save' ? 'Save production setup' : 'Rename production setup'} close={() => setDialog(null)}>
+    {dialog && <Modal title={dialog.kind === 'clear' ? 'Delete production setup' : dialog.kind === 'save' ? 'Save production setup' : 'Rename production setup'} close={() => setDialog(null)}>
       <form className="stack" onSubmit={async event => {
         event.preventDefault()
         const success = await run(dialog.kind === 'save' ? { type: 'saveProductionSetup', slot: dialog.slot, name: dialog.name, workerIds: dialog.workerIds }
           : dialog.kind === 'rename' ? { type: 'renameProductionSetup', slot: dialog.slot, name: dialog.name }
-            : dialog.kind === 'apply' ? { type: 'applyProductionSetup', slot: dialog.slot, workerIds: dialog.workerIds }
-              : { type: 'clearProductionSetup', slot: dialog.slot })
+            : { type: 'clearProductionSetup', slot: dialog.slot })
         if (success) setDialog(null)
       }}>
         {editing && <label>Setup name<input value={dialog.name} maxLength={PRODUCTION_PLAN_NAME_MAX} onChange={event => setDialog({ ...dialog, name: event.target.value })} /></label>}
@@ -145,36 +144,100 @@ export function ProductionSetups({ state, disabled, run }: Pick<GamePanelProps, 
           {state.productionSetups?.[dialog.slot] && <p className="attention">This replaces the saved setup in slot {dialog.slot + 1}.</p>}
           {dialogSaveReason && <p className="shortfall">{dialogSaveReason}</p>}
         </>}
-        {dialog.kind === 'apply' && <>
-          {saved?.workers.map((worker, index) => {
-            const id = dialog.workerIds[index] ?? ''
-            const known = available.some(option => option.id === id)
-            const replacing = state.activities[id]
-            const next = preview?.activities?.[id]
-            return <article className="surface subtle stack tight" aria-label={`Setup entry ${index + 1}`} key={index}>
-              <h3>Entry {index + 1}</h3><SetupOrders orders={worker.orders} />
-              <label>Worker for entry {index + 1}<select value={id} disabled={disabled} onChange={event => setDialog({ ...dialog, workerIds: dialog.workerIds.map((value, entry) => entry === index ? event.target.value : value) })}>
-                {!known && <option value={id} disabled>{id ? `Unavailable worker · ${id}` : 'Choose a worker'}</option>}
-                {available.map(option => <option key={option.id} value={option.id}>{option.label}</option>)}
-              </select></label>
-              <p>{replacing ? `Replaces ${activityName(replacing.order)} and ${replacing.queue.length} queued orders for ${budName(state, id)}. Unfinished cycle progress is discarded.` : 'Starts new work for this worker.'}</p>
-              {next?.status === 'blocked' && <p className="attention">Will wait: {next.stopReason}</p>}
-            </article>
-          })}
-          <p>Every selected entry must be valid before any work is replaced. All configured counts restart. Other workers, individual plans and completed output are kept. Missing inputs or full storage use the normal waiting and recovery rules.</p>
-          {preview?.error && <p className="shortfall">Cannot apply: {preview.error}</p>}
-        </>}
         {dialog.kind === 'clear' && <p>Delete this saved setup? Current production and individual plans continue unchanged.</p>}
         <div className="row">
           <button className="primary" type="submit" disabled={disabled || (editing && !dialog.name.trim()) || Boolean(dialogSaveReason)
-            || (dialog.kind === 'apply' && !preview?.activities) || (dialog.kind === 'rename' && !saved)}>{dialog.kind === 'apply' ? 'Confirm setup application' : dialog.kind === 'clear' ? 'Confirm setup deletion' : 'Save setup'}</button>
+            || (dialog.kind === 'rename' && !saved)}>{dialog.kind === 'clear' ? 'Confirm setup deletion' : 'Save setup'}</button>
           <button type="button" disabled={disabled} onClick={() => setDialog(null)}>Cancel</button>
         </div>
       </form>
     </Modal>}
     {authoring !== null && <SetupAuthoringDialog {...{ state, disabled, run }} slot={authoring} close={() => setAuthoring(null)} />}
+    {applying && <ApplySetupDialog {...{ state, disabled, run }} slot={applying.slot} initialName={applying.name} close={() => setApplying(null)} />}
     {queueing && <QueueSetupDialog {...{ state, disabled, run }} slot={queueing.slot} initialName={queueing.name} close={() => setQueueing(null)} />}
   </section>
+}
+
+function ApplySetupDialog({ state, disabled, run, slot, initialName, close }: Pick<GamePanelProps, 'state' | 'disabled' | 'run'> & {
+  slot: number; initialName: string; close: () => void
+}) {
+  const capture = (ids: string[]) => ({
+    setup: structuredClone(inspectProductionSetup(state, slot).setup), workerIds: [...ids],
+    expected: productionSetupApplySnapshot(state, slot, ids), current: ids.map(id => structuredClone(state.activities[id])),
+    workerNames: ids.map(id => id ? budName(state, id) : 'No worker selected'),
+  })
+  const [review, setReview] = useState(() => capture(inspectProductionSetup(state, slot).setup?.workers.map(worker => worker.workerId) ?? []))
+  const [workerIds, setWorkerIds] = useState(() => [...review.workerIds])
+  const [mappingChanged, setMappingChanged] = useState(false)
+  const [failed, setFailed] = useState(false)
+  const available = [{ id: TENDER_ID, label: 'Tender' }, ...state.buds.map(bud => ({ id: bud.id, label: budOptionLabel(state, bud) }))]
+  const changed = review.expected !== productionSetupApplySnapshot(state, slot, review.workerIds)
+  const preview = !changed ? productionSetupPreview(state, slot, review.workerIds) : undefined
+
+  function refresh() {
+    const source = inspectProductionSetup(state, slot).setup
+    // Keep explicit choices attached to source entries when those entries are reordered.
+    const ids = source?.workers.map(worker => {
+      const previous = review.setup?.workers.findIndex(entry => entry.workerId === worker.workerId) ?? -1
+      return previous >= 0 ? workerIds[previous] ?? '' : ''
+    }) ?? []
+    setWorkerIds(ids)
+    setReview(capture(ids))
+    setMappingChanged(false)
+    setFailed(false)
+  }
+
+  return <Modal title={`Apply setup: ${review.setup?.name ?? initialName}`} close={close}>
+    <form className="stack" onSubmit={async event => {
+      event.preventDefault()
+      if (disabled || changed || mappingChanged || failed || !review.setup || !preview?.activities) return
+      if (await run({ type: 'applyProductionSetup', slot, workerIds: [...review.workerIds], expected: review.expected })) close()
+      else setFailed(true)
+    }}>
+      <p>Choose each worker, then refresh to review the complete setup before confirming. A mapping change keeps the previous reviewed orders and work visible until you refresh.</p>
+      {review.setup?.workers.map((entry, index) => {
+        const id = workerIds[index] ?? ''
+        const known = available.some(worker => worker.id === id)
+        const reviewedId = review.workerIds[index] ?? ''
+        const current = review.current[index]
+        const next = preview?.activities?.[reviewedId]
+        return <article className="surface subtle stack tight" aria-label={`Setup entry ${index + 1}`} key={index}>
+          <h3>Entry {index + 1}</h3>
+          <section className="stack tight" aria-label={`Saved orders to apply for entry ${index + 1}`}>
+            <h4>Saved orders to apply</h4>
+            <SetupOrders orders={entry.orders} />
+          </section>
+          <label>Worker for entry {index + 1}<select value={id} disabled={disabled} onChange={event => {
+            setWorkerIds(workerIds.map((workerId, at) => at === index ? event.target.value : workerId))
+            setMappingChanged(true)
+          }}>
+            {!known && <option value={id} disabled>{id ? `Unavailable worker · ${id}` : 'Choose a worker'}</option>}
+            {available.map(worker => <option key={worker.id} value={worker.id}>{worker.label}</option>)}
+          </select></label>
+          <p>Reviewed worker: <strong>{review.workerNames[index]}</strong></p>
+          <section className="stack tight" aria-label={`Current work to replace for entry ${index + 1}`}>
+            <h4>Current work to replace</h4>
+            {current && <SetupOrders orders={[current.order, ...current.queue]} />}
+            <p>{current ? `Replaces ${activityName(current.order)} and ${current.queue.length} queued orders for ${review.workerNames[index]}. Unfinished cycle progress is discarded.` : 'Starts new work for this worker.'}</p>
+          </section>
+          {next?.status === 'blocked' && <p className="attention">Will wait: {next.stopReason}</p>}
+        </article>
+      })}
+      {!review.setup && <p>The saved setup is unavailable. Restore or edit it before applying.</p>}
+      <p>Every selected entry must be valid before any work is replaced. All configured counts restart. Other workers, individual plans and completed output are kept. Missing inputs or full storage use the normal waiting and recovery rules.</p>
+      {preview?.error && <p className="shortfall">Cannot apply: {preview.error}</p>}
+      {(changed || mappingChanged || failed) && <p className="attention" role="alert">{changed
+        ? 'The saved setup or configured work changed. Refresh the review before confirming.'
+        : mappingChanged ? 'Worker mappings changed. Refresh the review before confirming.'
+          : 'Setup application was not confirmed. Refresh the review before confirming again.'}
+        {failed && ' If the connection failed, close this dialog to use the existing command retry.'}</p>}
+      <div className="row">
+        <button className="primary" type="submit" disabled={disabled || changed || mappingChanged || failed || !review.setup || !preview?.activities}>Confirm setup application</button>
+        <button type="button" disabled={disabled} onClick={refresh}>Refresh review</button>
+        <button type="button" onClick={close}>Cancel</button>
+      </div>
+    </form>
+  </Modal>
 }
 
 function QueueSetupDialog({ state, disabled, run, slot, initialName, close }: Pick<GamePanelProps, 'state' | 'disabled' | 'run'> & {

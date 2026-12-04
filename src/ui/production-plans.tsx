@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { MAX_PRODUCTION_PLANS, MAX_QUEUE, PRODUCTION_PLAN_NAME_MAX, TENDER_ID } from '../game/limits.ts'
-import { authorProductionPlanReason, draftProductionPlanPreview, productionIntentSnapshot, productionOrderCount, productionPlanPreview, productionPlanQueuePreview, productionPlanQueueSnapshot, productionPlanSaveReason } from '../game/production-plans.ts'
+import { authorProductionPlanReason, draftProductionPlanPreview, productionIntentSnapshot, productionOrderCount, productionPlanApplySnapshot, productionPlanPreview, productionPlanQueuePreview, productionPlanQueueSnapshot, productionPlanSaveReason } from '../game/production-plans.ts'
 import type { ActivityOrder, ProductionPlan } from '../game/types.ts'
 import { activityName, budName, budOptionLabel, number } from './view-model.ts'
 import { Modal } from './shared.tsx'
@@ -12,7 +12,7 @@ import { editableProductionOrders, newProductionOrder } from './production-model
 import type { GamePanelProps } from './shared.tsx'
 
 interface PlanDialog {
-  kind: 'save' | 'rename' | 'apply' | 'clear'
+  kind: 'save' | 'rename' | 'clear'
   slot: number
   name: string
   workerId: string
@@ -29,14 +29,13 @@ export function ProductionPlans({ state, disabled, run }: Pick<GamePanelProps, '
   const [worker, setWorker] = useState(TENDER_ID)
   const [dialog, setDialog] = useState<PlanDialog | null>(null)
   const [authoring, setAuthoring] = useState<{ slot: number; workerId: string } | null>(null)
+  const [applying, setApplying] = useState<{ slot: number; workerId: string; name: string } | null>(null)
   const [queueing, setQueueing] = useState<{ slot: number; workerId: string; name: string } | null>(null)
   const workerId = worker
   const unavailable = worker !== TENDER_ID && !state.buds.some(bud => bud.id === worker)
   const saveReason = productionPlanSaveReason(state, workerId)
   const editing = dialog?.kind === 'save' || dialog?.kind === 'rename'
   const saved = dialog ? state.productionPlans?.[dialog.slot] : null
-  const preview = dialog?.kind === 'apply' ? productionPlanPreview(state, dialog.slot, dialog.workerId) : undefined
-  const replacing = dialog?.kind === 'apply' ? state.activities[dialog.workerId] : undefined
   const dialogSaveReason = dialog?.kind === 'save' ? productionPlanSaveReason(state, dialog.workerId) : undefined
 
   return <><section className="surface stack" aria-label="Production plans">
@@ -64,7 +63,7 @@ export function ProductionPlans({ state, disabled, run }: Pick<GamePanelProps, '
           <button className="small" disabled={disabled || Boolean(saveReason)} onClick={() => open('save')}>{plan ? 'Replace saved plan' : 'Save current work'}</button>
           {plan && <>
             <button className="small" disabled={disabled} onClick={() => open('rename')}>Rename</button>
-            <button className="small primary" disabled={disabled || Boolean(result?.error)} onClick={() => open('apply')}>Apply plan</button>
+            <button className="small primary" disabled={disabled || Boolean(result?.error)} onClick={() => setApplying({ slot, workerId, name: plan.name })}>Apply plan</button>
             <button className="small" disabled={disabled || !queueResult?.expected || Boolean(queueResult.error)} onClick={() => setQueueing({ slot, workerId, name: plan.name })}>Queue plan</button>
             <button className="small" disabled={disabled} onClick={() => open('clear')}>Delete</button>
           </>}
@@ -74,13 +73,12 @@ export function ProductionPlans({ state, disabled, run }: Pick<GamePanelProps, '
         {queueResult?.error && <small className="shortfall">Cannot queue to {budName(state, workerId)}: {queueResult.error}</small>}
       </article>
     })}
-    {dialog && <Modal title={dialog.kind === 'apply' ? `Apply ${saved?.name ?? dialog.name}` : dialog.kind === 'clear' ? 'Delete production plan' : dialog.kind === 'save' ? 'Save production plan' : 'Rename production plan'} close={() => setDialog(null)}>
+    {dialog && <Modal title={dialog.kind === 'clear' ? 'Delete production plan' : dialog.kind === 'save' ? 'Save production plan' : 'Rename production plan'} close={() => setDialog(null)}>
       <form className="stack" onSubmit={async (event) => {
         event.preventDefault()
         const success = await run(dialog.kind === 'save' ? { type: 'saveProductionPlan', slot: dialog.slot, name: dialog.name, workerId: dialog.workerId }
           : dialog.kind === 'rename' ? { type: 'renameProductionPlan', slot: dialog.slot, name: dialog.name }
-            : dialog.kind === 'apply' ? { type: 'applyProductionPlan', slot: dialog.slot, workerId: dialog.workerId }
-              : { type: 'clearProductionPlan', slot: dialog.slot })
+            : { type: 'clearProductionPlan', slot: dialog.slot })
         if (success) setDialog(null)
       }}>
         {editing && <label>Plan name<input value={dialog.name} maxLength={PRODUCTION_PLAN_NAME_MAX} onChange={(event) => setDialog({ ...dialog, name: event.target.value })} /></label>}
@@ -89,24 +87,66 @@ export function ProductionPlans({ state, disabled, run }: Pick<GamePanelProps, '
           {saved && <p className="attention">Replaces the saved plan “{saved.name}”.</p>}
           {dialogSaveReason && <p className="shortfall">{dialogSaveReason}</p>}
         </>}
-        {dialog.kind === 'apply' && <>
-          <p>Worker: <strong>{budName(state, dialog.workerId)}</strong></p>
-          {saved && <Orders orders={saved.orders} state={state} />}
-          <p>{replacing ? `Replaces ${activityName(replacing.order)} and its ${replacing.queue.length} queued ${replacing.queue.length === 1 ? 'order' : 'orders'}. Unfinished cycle progress is discarded.` : 'Starts new work for this worker.'} Completed output and pending rewards are kept.</p>
-          <p>All saved quantities start again. Missing inputs or full storage wait and resume automatically. Other workers are kept in place.</p>
-          {preview?.error && <p className="shortfall">Cannot apply: {preview.error}</p>}
-          {preview?.activity?.status === 'blocked' && <p className="attention">Will wait: {preview.activity.stopReason}</p>}
-        </>}
         {dialog.kind === 'clear' && <p>Delete “{saved?.name ?? dialog.name}”? Current production continues unchanged.</p>}
         <div className="row">
-          <button className="primary" type="submit" disabled={disabled || (editing && dialog.name.trim() === '') || Boolean(preview?.error) || Boolean(dialogSaveReason)}>{dialog.kind === 'apply' ? 'Confirm application' : dialog.kind === 'clear' ? 'Delete plan' : 'Save plan'}</button>
+          <button className="primary" type="submit" disabled={disabled || (editing && dialog.name.trim() === '') || Boolean(dialogSaveReason)}>{dialog.kind === 'clear' ? 'Delete plan' : 'Save plan'}</button>
           <button type="button" disabled={disabled} onClick={() => setDialog(null)}>Cancel</button>
         </div>
       </form>
     </Modal>}
     {authoring && <PlanAuthoringDialog {...{ state, disabled, run }} slot={authoring.slot} initialWorkerId={authoring.workerId} close={() => setAuthoring(null)} />}
+    {applying && <ApplyPlanDialog {...{ state, disabled, run }} slot={applying.slot} workerId={applying.workerId} initialName={applying.name} close={() => setApplying(null)} />}
     {queueing && <QueuePlanDialog {...{ state, disabled, run }} slot={queueing.slot} workerId={queueing.workerId} initialName={queueing.name} close={() => setQueueing(null)} />}
   </section><ProductionSetups state={state} disabled={disabled} run={run} /></>
+}
+
+function ApplyPlanDialog({ state, disabled, run, slot, workerId, initialName, close }: Pick<GamePanelProps, 'state' | 'disabled' | 'run'> & {
+  slot: number; workerId: string; initialName: string; close: () => void
+}) {
+  const capture = () => {
+    const plan = state.productionPlans?.[slot]
+    return {
+      plan: plan && editableProductionOrders(plan.orders) ? structuredClone(plan) : undefined,
+      current: structuredClone(state.activities[workerId]), expected: productionPlanApplySnapshot(state, slot, workerId),
+      workerName: budName(state, workerId),
+    }
+  }
+  const [review, setReview] = useState(capture)
+  const [failed, setFailed] = useState(false)
+  const changed = review.expected !== productionPlanApplySnapshot(state, slot, workerId)
+  const preview = !changed ? productionPlanPreview(state, slot, workerId) : undefined
+
+  return <Modal title={`Apply ${review.plan?.name ?? initialName}`} close={close}>
+    <form className="stack" onSubmit={async event => {
+      event.preventDefault()
+      if (disabled || changed || failed || !review.plan || !preview?.activity) return
+      if (await run({ type: 'applyProductionPlan', slot, workerId, expected: review.expected })) close()
+      else setFailed(true)
+    }}>
+      <p>Worker: <strong>{review.workerName}</strong></p>
+      <section className="stack tight" aria-label="Saved orders to apply">
+        <h3>Saved orders to apply</h3>
+        {review.plan ? <Orders orders={review.plan.orders} state={state} /> : <p>The saved plan is unavailable.</p>}
+      </section>
+      <section className="surface subtle stack tight" aria-label="Current work to replace">
+        <h3>Current work to replace</h3>
+        {review.current && <Orders orders={[review.current.order, ...review.current.queue]} state={state} />}
+        <p>{review.current ? `Replaces ${activityName(review.current.order)} and its ${review.current.queue.length} queued ${review.current.queue.length === 1 ? 'order' : 'orders'}. Unfinished cycle progress is discarded.` : 'Starts new work for this worker.'} Completed output and pending rewards are kept.</p>
+      </section>
+      <p>All saved quantities start again. Missing inputs or full storage wait and resume automatically. Other workers are kept in place.</p>
+      {preview?.error && <p className="shortfall">Cannot apply: {preview.error}</p>}
+      {preview?.activity?.status === 'blocked' && <p className="attention">Will wait: {preview.activity.stopReason}</p>}
+      {(changed || failed) && <p className="attention" role="alert">{changed
+        ? 'The saved plan or configured work changed. Refresh the review before confirming.'
+        : 'Application was not confirmed. Refresh the review before confirming again.'}
+        {failed && ' If the connection failed, close this dialog to use the existing command retry.'}</p>}
+      <div className="row">
+        <button className="primary" type="submit" disabled={disabled || changed || failed || !review.plan || !preview?.activity}>Confirm application</button>
+        <button type="button" disabled={disabled} onClick={() => { setReview(capture()); setFailed(false) }}>Refresh review</button>
+        <button type="button" onClick={close}>Cancel</button>
+      </div>
+    </form>
+  </Modal>
 }
 
 function QueuePlanDialog({ state, disabled, run, slot, workerId, initialName, close }: Pick<GamePanelProps, 'state' | 'disabled' | 'run'> & {

@@ -3,6 +3,7 @@ import { Pool } from 'pg'
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { buildApp } from '../../server/app.ts'
 import { applyCommand } from '../../src/game/index.ts'
+import { productionPlanApplySnapshot } from '../../src/game/production-plans.ts'
 import type { GameCommand, GameState, PlayerView } from '../../src/game/types.ts'
 import { assertTestDatabase } from '../../tools/database-guard.ts'
 import { FIXTURE_PASSWORD, progressedFixture } from '../../tools/fixtures.ts'
@@ -62,7 +63,7 @@ describe('saved production plans through authenticated transactional commands', 
     expect((await player(cookie)).activities).toEqual({})
 
     const id = randomUUID()
-    const apply = { type: 'applyProductionPlan', slot: 0 } as const
+    const apply = { type: 'applyProductionPlan', slot: 0, expected: productionPlanApplySnapshot(await player(cookie), 0, 'tender') } as const
     const responses = await Promise.all([send(cookie, apply, id), send(cookie, apply, id)])
     responses.forEach((response) => expect(response.statusCode, response.body).toBe(200))
     expect(responses[0].json()).toEqual(responses[1].json())
@@ -97,7 +98,7 @@ describe('saved production plans through authenticated transactional commands', 
     const before = await player(owner)
     const requestId = randomUUID()
     expect((await send('', { type: 'applyProductionPlan', slot: 0 }, requestId)).statusCode).toBe(401)
-    const foreignPlan = await send(other, { type: 'applyProductionPlan', slot: 0 }, requestId)
+    const foreignPlan = await send(other, { type: 'applyProductionPlan', slot: 0, expected: productionPlanApplySnapshot(await player(other), 0, 'tender') }, requestId)
     expect(foreignPlan.statusCode).toBe(409)
     expect(foreignPlan.json<Response>().message).toBe('This production plan slot is empty.')
     const foreignWorker = await send(other, { type: 'saveProductionPlan', slot: 0, name: 'Stolen', workerId: fixture.buds[0].id })
@@ -117,7 +118,7 @@ describe('saved production plans through authenticated transactional commands', 
     await ok(cookie, { type: 'startActivity', order: { kind: 'gather', nodeId: 'earth-scrap', count: 4 } })
     await ok(cookie, { type: 'queueActivity', order: { kind: 'gather', nodeId: 'earth-fiber', count: 3 } })
     const before = await player(cookie)
-    const command = { type: 'applyProductionPlan', slot: 0 } as const
+    const command = { type: 'applyProductionPlan', slot: 0, expected: productionPlanApplySnapshot(before, 0, 'tender') } as const
     const id = randomUUID()
     const failed = await send(cookie, command, id)
     expect(failed.statusCode).toBe(409)
@@ -138,7 +139,7 @@ describe('saved production plans through authenticated transactional commands', 
     fixture = applyCommand(fixture, { type: 'startActivity', order: { kind: 'gather', nodeId: 'earth-fiber', count: 5 } }, now).state
     fixture.inventory = {}
     const cookie = await register('helper', fixture)
-    const applied = await ok(cookie, { type: 'applyProductionPlan', slot: 1, workerId: worker })
+    const applied = await ok(cookie, { type: 'applyProductionPlan', slot: 1, workerId: worker, expected: productionPlanApplySnapshot(fixture, 1, worker) })
     expect(applied.state.activities.tender).toEqual(fixture.activities.tender)
     expect(applied.state.activities[worker]).toMatchObject({ workerId: worker, status: 'blocked', stopReason: 'Missing required inputs.', order: { kind: 'craft', recipeId: 'capture-kit', count: 2 } })
     expect(applied.state.buds).toEqual(fixture.buds)

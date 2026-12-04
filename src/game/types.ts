@@ -314,11 +314,13 @@ export type GameCommand =
   | { type: 'setMealPlan'; itemId: string | null; reserve?: number }
   | { type: 'savePreset' | 'renamePreset'; slot: number; name: string }
   | { type: 'authorPreset'; slot: number; preset: FormationPreset; expected: string }
-  | { type: 'applyPreset' | 'clearPreset'; slot: number }
+  // Confirmation is optional only so historical exact-payload receipts remain decodable.
+  | { type: 'applyPreset'; slot: number; expected?: string }
+  | { type: 'clearPreset'; slot: number }
   | { type: 'saveProductionPlan'; slot: number; name: string; workerId?: string }
   | { type: 'authorProductionPlan'; slot: number; plan: ProductionPlan; expected: string }
   | { type: 'renameProductionPlan'; slot: number; name: string }
-  | { type: 'applyProductionPlan'; slot: number; workerId?: string }
+  | { type: 'applyProductionPlan'; slot: number; workerId?: string; expected?: string }
   | { type: 'queueProductionPlan'; slot: number; workerId: string; expected: string }
   | { type: 'applyProductionChain'; workerId: string; root: FiniteCraftOrder; choices: Readonly<Record<string, string | null>>; expected: string }
   | { type: 'queueProductionChain'; workerId: string; root: FiniteCraftOrder; choices: Readonly<Record<string, string | null>>; expected: string }
@@ -327,7 +329,7 @@ export type GameCommand =
   | { type: 'saveProductionSetup'; slot: number; name: string; workerIds: string[] }
   | { type: 'authorProductionSetup'; slot: number; setup: ProductionSetup; expected: string }
   | { type: 'renameProductionSetup'; slot: number; name: string }
-  | { type: 'applyProductionSetup'; slot: number; workerIds: string[] }
+  | { type: 'applyProductionSetup'; slot: number; workerIds: string[]; expected?: string }
   | { type: 'queueProductionSetup'; slot: number; workerIds: string[]; expected: string }
   | { type: 'clearProductionSetup'; slot: number }
   | { type: 'replenishProduction'; recipeId: string; workerId: string; desiredStock: number; expectedCycles: number; expectedWork: string }

@@ -24,6 +24,12 @@ The preview names current work and its tail, normal replacement loss of unfinish
 
 Combat displays remaining encounters and the ordinary ordered queue, including production before a queued patrol. Completed finite patrols do not offer Resume. If a completed order is explicitly paused while its tail waits for pending-output storage, Resume continues the existing completion transition instead of replaying the earned encounter. Existing authoritative start/queue validation, transaction receipts and scheduler remain the execution path. [F50 #164](https://github.com/silveralcid/Idle-Buds/issues/164) owns this newly selected connection and source-bound acceptance, without a new command, saved shape, content or balance policy.
 
+## Confirm the displayed preset on application (#182)
+
+Apply carries a bounded snapshot of the card's displayed saved preset: command type, slot, name, ordered Bud IDs and weapon/armor instance IDs. After ordinary reconciliation, existing whole-preset eligibility and this source confirmation must both pass before any formation or gear assignment. A slot edit, rename, clear or different recreation cannot silently substitute another lineup or loadout for the reviewed one. The current live formation, elapsed work and inventory are not bound to that saved-source identity; normal current eligibility still decides whether application is possible.
+
+The existing Apply action and original-request recovery remain. A lost response retries the same UUID and exact snapshot, allowing its immutable receipt to recover even if the source later changes. Old payloads without confirmation remain decodable for historical exact-payload receipt replay; every new eligible execution requires confirmation. Identical reconstructed presets remain indistinguishable within this bounded comparison. No new command, saved field, migration, combat formula or balance policy is introduced.
+
 ## Independently authored formation presets (F49)
 
 Players may create or edit any of the three saved formation presets while their live patrol or production continues. A local draft names zero to five explicitly owned Buds in frontline order and selects actual owned weapon/armor instances or unequipped. Add, remove, reorder and explicit remapping operate on that draft only. Capture-current, rename, clear and separate Apply remain available. Inspection and Cancel issue no gameplay commands, and ordinary polling does not replace local edits.

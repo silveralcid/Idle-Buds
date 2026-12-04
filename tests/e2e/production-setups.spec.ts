@@ -1,6 +1,7 @@
 import { Pool } from 'pg'
 import { expect, test, type Page } from '@playwright/test'
 import { applyCommand, inventoryCapacity } from '../../src/game/index.ts'
+import { productionSetupApplySnapshot } from '../../src/game/production-setups.ts'
 import type { GameState, PlayerView } from '../../src/game/types.ts'
 import { progressedFixture } from '../../tools/fixtures.ts'
 import { assertTestDatabase } from '../../tools/database-guard.ts'
@@ -52,7 +53,7 @@ test('players save selected work, rename, reload, inspect mappings, confirm and 
   await seed(username, fixture)
   await page.reload()
   await crafting(page)
-  const commands: { command: { type: string; workerIds?: string[] } }[] = []
+  const commands: { command: { type: string; workerIds?: string[]; expected?: string } }[] = []
   page.on('request', request => {
     if (request.method() === 'POST' && new URL(request.url()).pathname === '/api/command') commands.push(request.postDataJSON())
   })
@@ -83,11 +84,14 @@ test('players save selected work, rename, reload, inspect mappings, confirm and 
   const dialog = page.getByRole('dialog', { name: 'Apply setup: Supply team', exact: true })
   await expect(dialog).toContainText('Every selected entry must be valid before any work is replaced.')
   await dialog.getByRole('combobox', { name: 'Worker for entry 2', exact: true }).selectOption(unrelated)
+  await dialog.getByRole('button', { name: 'Refresh review', exact: true }).click()
   await expect(dialog).toContainText('Worker 2: This Bud lacks the required work aptitude.')
   await expect(dialog.getByRole('button', { name: 'Confirm setup application' })).toBeDisabled()
   await dialog.getByRole('combobox', { name: 'Worker for entry 2', exact: true }).selectOption(fixture.buds[4].id)
+  await dialog.getByRole('button', { name: 'Refresh review', exact: true }).click()
   await expect(dialog).toContainText('Another Bud outside this setup is assigned to this skill.')
   await dialog.getByRole('combobox', { name: 'Worker for entry 2', exact: true }).selectOption(worker)
+  await dialog.getByRole('button', { name: 'Refresh review', exact: true }).click()
   await expect(dialog).toContainText('Will wait: Missing required inputs.')
   await dialog.getByRole('button', { name: 'Cancel', exact: true }).click()
   expect(commands).toHaveLength(2)
@@ -99,7 +103,7 @@ test('players save selected work, rename, reload, inspect mappings, confirm and 
   await page.getByRole('dialog').getByRole('button', { name: 'Confirm setup application' }).click()
   await expect(page.getByRole('dialog')).toHaveCount(0)
   const applied = await state(page)
-  expect(commands[2].command).toEqual({ type: 'applyProductionSetup', slot: 0, workerIds: ['tender', worker] })
+  expect(commands[2].command).toEqual({ type: 'applyProductionSetup', slot: 0, workerIds: ['tender', worker], expected: productionSetupApplySnapshot(cancelled, 0, ['tender', worker]) })
   expect(applied.activities.tender).toMatchObject({ order: { kind: 'craft', recipeId: 'capture-kit', count: 2 }, status: 'blocked' })
   expect(applied.activities[worker]).toMatchObject({ order: { kind: 'craft', recipeId: 'capture-kit', count: 3 }, status: 'blocked' })
   expect(applied.activities[unrelated]).toEqual(before.activities[unrelated])
@@ -180,8 +184,10 @@ test('an unavailable saved worker requires explicit remapping and cannot fall ba
   await expect(dialog.getByRole('button', { name: 'Confirm setup application' })).toBeDisabled()
   expect((await state(page)).activities).toEqual({})
   await choice.selectOption('tender')
+  await dialog.getByRole('button', { name: 'Refresh review', exact: true }).click()
   await expect(dialog).toContainText('Each setup entry needs a different worker.')
   await choice.selectOption(fixture.buds[4].id)
+  await dialog.getByRole('button', { name: 'Refresh review', exact: true }).click()
   await expect(dialog.getByRole('button', { name: 'Confirm setup application' })).toBeEnabled()
   await dialog.getByRole('button', { name: 'Confirm setup application' }).click()
   await expect(page.getByRole('dialog')).toHaveCount(0)

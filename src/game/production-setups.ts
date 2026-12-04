@@ -1,6 +1,6 @@
 import { getBud, orderSkill, queueActivity, startActivity } from './activities.ts'
 import { MAX_PRODUCTION_SETUPS, MAX_SETUP_WORKERS, PRODUCTION_INTENT_SNAPSHOT_MAX, PRODUCTION_PLAN_NAME_MAX, requireRule, RuleError, TENDER_ID } from './limits.ts'
-import { assertProductionIntentUnchanged, captureProductionPlan, productionIntentSnapshot, validateAuthoredProductionPlan, validateProductionPlan } from './production-plans.ts'
+import { assertProductionApplicationUnchanged, assertProductionIntentUnchanged, captureProductionPlan, productionIntentSnapshot, validateAuthoredProductionPlan, validateProductionPlan } from './production-plans.ts'
 import type { Activity, GameState, PlayerView, ProductionSetup } from './types.ts'
 
 const identifier = (value: unknown): value is string => typeof value === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(value)
@@ -192,6 +192,15 @@ export function productionSetupQueueSnapshot(state: PlayerView, slot: number, wo
     }) })
 }
 
+/** Preserve source-entry order and explicit mapping while ignoring ordinary progress and holds. */
+export function productionSetupApplySnapshot(state: PlayerView, slot: number, workerIds: readonly string[]): string {
+  return productionIntentSnapshot({ type: 'applyProductionSetup', slot, workerIds, setup: state.productionSetups?.[slot] ?? null,
+    work: workerIds.map(workerId => {
+      const activity = state.activities[workerId]
+      return activity ? { order: activity.order, queue: activity.queue } : null
+    }) })
+}
+
 /** Source and mapping are already validated. Rehearse all additions before exposing any result. */
 function prepareQueuedSetup(state: PlayerView, setup: ProductionSetup, workerIds: readonly string[]): Record<string, Activity> {
   const candidate = structuredClone(state)
@@ -237,10 +246,12 @@ export function queueProductionSetup(state: GameState, slot: number, workerIds: 
 }
 
 /** No live assignments, inventory or pending output change until the entire configuration passes. */
-export function applyProductionSetup(state: GameState, slot: number, workerIds: string[], at: number): string {
-  const next = prepare(state, saved(state, slot), workerIds, at)
+export function applyProductionSetup(state: GameState, slot: number, workerIds: string[], at: number, expected?: string): string {
+  assertProductionApplicationUnchanged(productionSetupApplySnapshot(state, slot, workerIds), expected, 'setup')
+  const setup = saved(state, slot)
+  const next = prepare(state, setup, workerIds, at)
   Object.assign(state.activities, next.activities)
   state.zoneId = next.zoneId
   const waiting = Object.values(next.activities).filter(activity => activity.status === 'blocked').length
-  return `Production setup ${state.productionSetups![slot]!.name} applied.${waiting ? ` ${waiting} ${waiting === 1 ? 'worker is' : 'workers are'} waiting for inputs or space.` : ''}`
+  return `Production setup ${setup.name} applied.${waiting ? ` ${waiting} ${waiting === 1 ? 'worker is' : 'workers are'} waiting for inputs or space.` : ''}`
 }

@@ -4,6 +4,7 @@ import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { buildApp } from '../../server/app.ts'
 import type { WorldCommand } from '../../server/world-types.ts'
 import { advance, applyCommand, inventoryCapacity, inventorySlotsUsed, publicState } from '../../src/game/index.ts'
+import { presetApplySnapshot } from '../../src/game/presets.ts'
 import type { FormationPreset, GameCommand, GameState, PlayerView } from '../../src/game/types.ts'
 import { assertTestDatabase } from '../../tools/database-guard.ts'
 import { FIXTURE_PASSWORD, progressedFixture } from '../../tools/fixtures.ts'
@@ -83,7 +84,7 @@ describe('preset authoring through authenticated PostgreSQL transactions', () =>
     expect(saved.state.presets).toEqual([{ ...draft, name: 'Tomorrow' }, before.presets![1]])
     expect({ ...saved.state, presets: before.presets }).toEqual(before)
     expect(saved.state.activities.tender).toMatchObject({ order: { kind: 'battle', zoneId: 'earth' }, status: 'running', nextAt: before.activities.tender.nextAt })
-    expect((await send(owner, { type: 'applyPreset', slot: 0 })).statusCode).toBe(409)
+    expect((await send(owner, { type: 'applyPreset', slot: 0, expected: presetApplySnapshot(saved.state, 0) })).statusCode).toBe(409)
     expect(await player(other)).toEqual(otherBefore)
     const foreign = await send(other, command, id)
     expect(foreign.statusCode).toBe(409)
@@ -144,7 +145,7 @@ describe('preset authoring through authenticated PostgreSQL transactions', () =>
     expect(await player(owner)).toEqual(saved.state)
     expect((await pool.query('SELECT asset_kind,remaining FROM market_listings WHERE owner_id=(SELECT id FROM accounts WHERE username=$1) ORDER BY asset_kind', ['preset_draft_escrow'])).rows).toEqual([{ asset_kind: 'bud', remaining: 1 }, { asset_kind: 'gear', remaining: 1 }])
     await ok(owner, { type: 'stopActivity' })
-    const applied = await ok(owner, { type: 'applyPreset', slot: 0 })
+    const applied = await ok(owner, { type: 'applyPreset', slot: 0, expected: presetApplySnapshot(saved.state, 0) })
     expect(applied.state.formation).toEqual(remapped.budIds)
     expect(applied.state.loadout).toEqual({ weapon: remapped.weapon, armor: remapped.armor })
   })

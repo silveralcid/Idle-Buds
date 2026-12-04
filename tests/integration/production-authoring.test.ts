@@ -3,6 +3,8 @@ import { Pool } from 'pg'
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { buildApp } from '../../server/app.ts'
 import { applyCommand, inventoryCapacity } from '../../src/game/index.ts'
+import { productionPlanApplySnapshot } from '../../src/game/production-plans.ts'
+import { productionSetupApplySnapshot } from '../../src/game/production-setups.ts'
 import type { GameCommand, GameState, PlayerView, ProductionPlan, ProductionSetup } from '../../src/game/types.ts'
 import { assertTestDatabase } from '../../tools/database-guard.ts'
 import { FIXTURE_PASSWORD, progressedFixture } from '../../tools/fixtures.ts'
@@ -191,8 +193,8 @@ describe('independent production authoring through authenticated PostgreSQL comm
     expect((await send(other, authorSetup(setup))).statusCode).toBe(409)
     expect((await send('', authorPlan(initialPlan))).statusCode).toBe(401)
     expect((await send(other, { ...authorPlan(initialPlan), accountId: 'author_owner' } as unknown as GameCommand)).statusCode).toBe(400)
-    expect((await send(owner, { type: 'applyProductionPlan', slot: 0 })).statusCode).toBe(409)
-    expect((await send(owner, { type: 'applyProductionSetup', slot: 0, workerIds: [fixture.buds[0].id] })).statusCode).toBe(409)
+    expect((await send(owner, { type: 'applyProductionPlan', slot: 0, expected: productionPlanApplySnapshot(saved.state, 0, 'tender') })).statusCode).toBe(409)
+    expect((await send(owner, { type: 'applyProductionSetup', slot: 0, workerIds: [fixture.buds[0].id], expected: productionSetupApplySnapshot(saved.state, 0, [fixture.buds[0].id]) })).statusCode).toBe(409)
     expect(await player(owner)).toEqual(saved.state)
     const isolated = await player(other)
     expect(isolated.productionPlans).toEqual([initialPlan])
@@ -208,7 +210,7 @@ describe('independent production authoring through authenticated PostgreSQL comm
     expect(saved.state.activities).toEqual({})
     await app.close()
     app = await buildApp({ pool, clock: () => now, allowedOrigin: origin })
-    const applied = await ok(cookie, { type: 'applyProductionPlan', slot: 0 })
+    const applied = await ok(cookie, { type: 'applyProductionPlan', slot: 0, expected: productionPlanApplySnapshot(saved.state, 0, 'tender') })
     expect(applied.state.activities.tender).toMatchObject({ order: initialPlan.orders[0], queue: [initialPlan.orders[1]], remainingCount: 2 })
     expect(applied.state.inventory).toEqual({ scrap: 10, fiber: 1 })
     now += 17_000

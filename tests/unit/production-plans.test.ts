@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { advance, applyCommand, createPlayer, inventoryCapacity, inventorySlotsUsed, publicState, RuleError, SAVE_VERSION } from '../../src/game/index.ts'
 import { executeCommand } from '../../src/game/commands.ts'
-import { applyProductionPlan, productionPlanPreview, productionPlanSaveReason } from '../../src/game/production-plans.ts'
+import { productionPlanApplySnapshot, applyProductionPlan, productionPlanPreview, productionPlanSaveReason } from '../../src/game/production-plans.ts'
 import type { GameCommand, GameState, ProductionOrder } from '../../src/game/types.ts'
 import { commandSchema } from '../../tools/mcp-schemas.ts'
 import { progressedFixture } from '../../tools/fixtures.ts'
@@ -9,7 +9,10 @@ import { progressedFixture } from '../../tools/fixtures.ts'
 const kit: ProductionOrder = { kind: 'craft', recipeId: 'capture-kit', count: 2 }
 const blade: ProductionOrder = { kind: 'craft', recipeId: 'scrap-blade', count: 1, markMaker: true }
 const scrap: ProductionOrder = { kind: 'gather', nodeId: 'earth-scrap', count: 2 }
-const run = (state: GameState, command: GameCommand, at = state.lastAt) => applyCommand(state, command, at).state
+// Existing immediate-application cases now review current intent; stale/missing payloads have their own independent suite.
+const reviewed = (state: GameState, command: GameCommand): GameCommand => command.type === 'applyProductionPlan'
+  ? { ...command, expected: productionPlanApplySnapshot(state, command.slot, command.workerId ?? 'tender') } : command
+const run = (state: GameState, command: GameCommand, at = state.lastAt) => applyCommand(state, reviewed(state, command), at).state
 const base = () => progressedFixture('Planner', 0)
 const withPlan = (state = base(), orders: ProductionOrder[] = [kit, blade]) => {
   state.productionPlans = [{ name: 'Supply batch', orders: structuredClone(orders) }]
@@ -18,6 +21,7 @@ const withPlan = (state = base(), orders: ProductionOrder[] = [kit, blade]) => {
 
 /** Exercise the mutating dispatcher itself as well as the functional wrapper: a failed plan must not partially replace work. */
 function rejects(state: GameState, command: GameCommand, message: string) {
+  command = reviewed(state, command)
   const before = structuredClone(state)
   expect(() => applyCommand(state, command, state.lastAt)).toThrow(new RuleError(message))
   expect(state).toEqual(before)
@@ -128,7 +132,7 @@ describe('production plan application reuses manual scheduling', () => {
       const bad = structuredClone(state)
       bad.productionPlans![0]!.orders = orders as ProductionOrder[]
       const before = structuredClone(bad)
-      expect(() => applyProductionPlan(bad, 0, 'tender', 0)).toThrow(RuleError)
+      expect(() => applyProductionPlan(bad, 0, 'tender', 0, productionPlanApplySnapshot(bad, 0, 'tender'))).toThrow(RuleError)
       expect(bad).toEqual(before)
       expect(productionPlanPreview(publicState(bad), 0, 'tender').error).toBeTruthy()
     }
@@ -180,7 +184,7 @@ describe('production plan application reuses manual scheduling', () => {
     expect(inventorySlotsUsed(state)).toBe(24)
     state.pendingRewards.tender = { items: { fiber: 2 }, gear: [] }
     const before = structuredClone(state)
-    applyProductionPlan(state, 0, 'tender', 0)
+    applyProductionPlan(state, 0, 'tender', 0, productionPlanApplySnapshot(state, 0, 'tender'))
     expect(state.activities.tender).toMatchObject({ status: 'blocked', stopReason: 'Inventory full. Completed output is waiting.' })
     expect(state.pendingRewards).toEqual(before.pendingRewards)
     expect(state.equipment).toEqual(before.equipment)

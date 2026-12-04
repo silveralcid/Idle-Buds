@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { advance, applyCommand, assertGameCommand, buildFormation, inventoryCapacity, inventorySlotsUsed, publicState } from '../../src/game/index.ts'
 import { executeCommand } from '../../src/game/commands.ts'
 import { PRESET_INTENT_SNAPSHOT_MAX } from '../../src/game/limits.ts'
-import { authorPresetReason, presetIntentSnapshot } from '../../src/game/presets.ts'
+import { authorPresetReason, presetApplySnapshot, presetIntentSnapshot } from '../../src/game/presets.ts'
 import { BATTLE_IDLE_MESSAGE, draftPresetRequirements, presetRequirements, unmet, UNEQUIP_STORAGE_MESSAGE } from '../../src/game/requirements.ts'
 import type { FormationPreset, GameCommand, GameState } from '../../src/game/types.ts'
 import { commandSchema } from '../../tools/mcp-schemas.ts'
@@ -62,7 +62,7 @@ describe('independently authored formation presets', () => {
     expect(result.message).toBe('Preset Tomorrow saved. Live formation and equipment continue unchanged.')
     expect(result.state.presets).toEqual([{ ...draft, name: 'Tomorrow' }, before.presets![1]])
     expect({ ...result.state, presets: before.presets }).toEqual(before)
-    expect(() => applyCommand(result.state, { type: 'applyPreset', slot: 0 }, state.lastAt)).toThrow(BATTLE_IDLE_MESSAGE)
+    expect(() => applyCommand(result.state, { type: 'applyPreset', slot: 0, expected: presetApplySnapshot(result.state, 0) }, state.lastAt)).toThrow(BATTLE_IDLE_MESSAGE)
     expect(result.state.version).toBe(4)
   })
 
@@ -171,14 +171,14 @@ describe('independently authored formation presets', () => {
     const saved = run(original, authored(draft))
     expect(draftPresetRequirements(saved, draft)).toEqual(presetRequirements(saved, 0))
     expect(unmet(draftPresetRequirements(saved, draft))).toBeUndefined()
-    const applied = run(saved, { type: 'applyPreset', slot: 0 })
+    const applied = run(saved, { type: 'applyPreset', slot: 0, expected: presetApplySnapshot(saved, 0) })
     const manual = run(run(run(saved, { type: 'setFormation', budIds: draft.budIds }), { type: 'equip', slot: 'weapon', gearId: draft.weapon }), { type: 'equip', slot: 'armor', gearId: null })
     expect(applied).toEqual(manual)
     expect(buildFormation(publicState(applied))).toEqual(buildFormation(publicState(manual)))
     const blocked = base()
     fillBag(blocked)
     const savedSolo = run(blocked, authored(solo))
-    expect(() => applyCommand(savedSolo, { type: 'applyPreset', slot: 0 }, savedSolo.lastAt)).toThrow(UNEQUIP_STORAGE_MESSAGE)
+    expect(() => applyCommand(savedSolo, { type: 'applyPreset', slot: 0, expected: presetApplySnapshot(savedSolo, 0) }, savedSolo.lastAt)).toThrow(UNEQUIP_STORAGE_MESSAGE)
     expect(savedSolo.formation).toEqual(blocked.formation)
     expect(savedSolo.loadout).toEqual(blocked.loadout)
   })

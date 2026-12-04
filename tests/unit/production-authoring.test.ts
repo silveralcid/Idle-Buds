@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { advance, applyCommand, assertGameCommand, createPlayer, inventoryCapacity, publicState, RuleError, SAVE_VERSION } from '../../src/game/index.ts'
 import { executeCommand } from '../../src/game/commands.ts'
-import { draftProductionPlanPreview } from '../../src/game/production-plans.ts'
-import { draftProductionSetupPreview } from '../../src/game/production-setups.ts'
+import { productionPlanApplySnapshot, draftProductionPlanPreview } from '../../src/game/production-plans.ts'
+import { productionSetupApplySnapshot, draftProductionSetupPreview } from '../../src/game/production-setups.ts'
 import type { GameCommand, GameState, ProductionOrder, ProductionPlan, ProductionSetup } from '../../src/game/types.ts'
 import { commandSchema } from '../../tools/mcp-schemas.ts'
 import { progressedFixture } from '../../tools/fixtures.ts'
@@ -11,7 +11,13 @@ const scrap: ProductionOrder = { kind: 'gather', nodeId: 'earth-scrap', count: 6
 const kit: ProductionOrder = { kind: 'craft', recipeId: 'capture-kit', count: 2 }
 const blade: ProductionOrder = { kind: 'craft', recipeId: 'scrap-blade', count: 1, markMaker: true }
 const plan: ProductionPlan = { name: 'Tomorrow', orders: [kit, blade] }
-const run = (state: GameState, command: GameCommand, at = state.lastAt) => applyCommand(state, command, at).state
+// These existing authoring cases deliberately apply newly reviewed saved intent.
+function reviewed(state: GameState, command: GameCommand): GameCommand {
+  if (command.type === 'applyProductionPlan') return { ...command, expected: productionPlanApplySnapshot(state, command.slot, command.workerId ?? 'tender') }
+  if (command.type === 'applyProductionSetup') return { ...command, expected: productionSetupApplySnapshot(state, command.slot, command.workerIds) }
+  return command
+}
+const run = (state: GameState, command: GameCommand, at = state.lastAt) => applyCommand(state, reviewed(state, command), at).state
 const planCommand = (state: GameState, value = plan, slot = 0): GameCommand => ({
   type: 'authorProductionPlan', slot, plan: structuredClone(value), expected: JSON.stringify(state.productionPlans?.[slot] ?? null),
 })
@@ -28,6 +34,7 @@ function base() {
 }
 
 function rejectAtomically(state: GameState, command: GameCommand, message?: RegExp) {
+  command = reviewed(state, command)
   const before = structuredClone(state)
   expect(() => applyCommand(state, command, state.lastAt)).toThrow(message ?? RuleError)
   expect(state).toEqual(before)

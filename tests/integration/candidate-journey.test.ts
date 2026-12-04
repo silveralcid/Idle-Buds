@@ -8,6 +8,7 @@ import { fillTax } from '../../server/market.ts'
 import type { WorldCommand, WorldView } from '../../server/world-types.ts'
 import { CHALLENGE_COOLDOWN_MS, CHALLENGES } from '../../src/data/catalog.ts'
 import { activityAssigned, isBudCommitted } from '../../src/game/breeding.ts'
+import { presetApplySnapshot } from '../../src/game/presets.ts'
 import type { AdvanceSummary, Bud, GameCommand, PlayerView } from '../../src/game/types.ts'
 import { journeyActions } from '../../tools/lab/journey-policy.ts'
 
@@ -253,7 +254,7 @@ describe('combined multiplayer candidate journey', () => {
     const stripped = await smith.state()
     expect(stripped.formation).toEqual([])
     expect(stripped.loadout).toEqual({})
-    await smith.send({ type: 'applyPreset', slot: 0 })
+    await smith.send({ type: 'applyPreset', slot: 0, expected: presetApplySnapshot(withPreset, 0) })
     const restored = await smith.state()
     expect(restored.formation).toEqual(smithView.formation)
     expect(restored.loadout).toEqual(smithView.loadout)
