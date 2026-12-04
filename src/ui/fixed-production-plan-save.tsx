@@ -55,7 +55,7 @@ export function FixedProductionPlanSave({ state, disabled, run, source, orders, 
     <div className="row">
       <button type="submit" className="primary" disabled={disabled || Boolean(reason) || changed}>{wording.save}</button>
       <button type="button" disabled={disabled} onClick={back}>{wording.back}</button>
-      <button type="button" disabled={disabled} onClick={close}>Cancel</button>
+      <button type="button" onClick={close}>Cancel</button>
     </div>
   </form>
 }

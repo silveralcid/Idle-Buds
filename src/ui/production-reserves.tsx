@@ -52,7 +52,7 @@ export function ProductionReserves({ state, disabled, run }: Pick<GamePanelProps
       {!valid && <p className="shortfall">Choose a whole number from 0 through 10,000.</p>}
       {overLimit && <p className="shortfall">Remove an existing floor before adding a ninth.</p>}
       <div className="row"><button type="submit" className="primary" disabled={disabled || !valid || Boolean(overLimit)}>Save production floor</button>
-        <button type="button" disabled={disabled} onClick={() => setEditing(null)}>Cancel</button></div>
+        <button type="button" onClick={() => setEditing(null)}>Cancel</button></div>
     </form></Modal>}
   </section>
 }
