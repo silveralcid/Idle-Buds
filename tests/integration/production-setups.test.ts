@@ -3,7 +3,7 @@ import { Pool } from 'pg'
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { buildApp } from '../../server/app.ts'
 import { applyCommand, inventoryCapacity } from '../../src/game/index.ts'
-import { productionSetupApplySnapshot } from '../../src/game/production-setups.ts'
+import { productionSetupApplySnapshot, productionSetupDeletionSnapshot } from '../../src/game/production-setups.ts'
 import type { GameCommand, GameState, PlayerView } from '../../src/game/types.ts'
 import { assertTestDatabase } from '../../tools/database-guard.ts'
 import { FIXTURE_PASSWORD, progressedFixture } from '../../tools/fixtures.ts'
@@ -91,8 +91,9 @@ describe('production setups through authenticated PostgreSQL commands', () => {
     expect(await player(cookie)).toEqual(completed)
 
     await ok(cookie, { type: 'renameProductionSetup', slot: 0, name: 'Use again' })
-    expect((await player(cookie)).productionSetups![0]!.name).toBe('Use again')
-    await ok(cookie, { type: 'clearProductionSetup', slot: 0 })
+    const renamed = await player(cookie)
+    expect(renamed.productionSetups![0]!.name).toBe('Use again')
+    await ok(cookie, { type: 'clearProductionSetup', slot: 0, expected: productionSetupDeletionSnapshot(renamed, 0) })
     const deleted = await player(cookie)
     expect(deleted.productionSetups).toBeUndefined()
     expect(deleted.activities).toEqual(completed.activities)

@@ -179,7 +179,7 @@ for (const conflict of ['renamed', 'cleared', 'recreated'] as const) {
     await page.route('**/api/command', async route => {
       if (conflict === 'renamed') changed = await post(page, { type: 'renamePreset', slot: 0, name: 'Renamed elsewhere' })
       else {
-        changed = await post(page, { type: 'clearPreset', slot: 0 })
+        changed = await post(page, { type: 'clearPreset', slot: 0, expected: JSON.stringify({ type: 'clearPreset', slot: 0, source: reviewed }) })
         if (conflict === 'recreated') changed = await post(page, {
           type: 'authorPreset', slot: 0, preset: { ...reviewed, budIds: [...reviewed.budIds].reverse() }, expected: 'null',
         })

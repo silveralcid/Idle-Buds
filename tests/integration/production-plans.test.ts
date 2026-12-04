@@ -3,7 +3,7 @@ import { Pool } from 'pg'
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { buildApp } from '../../server/app.ts'
 import { applyCommand } from '../../src/game/index.ts'
-import { productionPlanApplySnapshot } from '../../src/game/production-plans.ts'
+import { productionPlanApplySnapshot, productionPlanDeletionSnapshot } from '../../src/game/production-plans.ts'
 import type { GameCommand, GameState, PlayerView } from '../../src/game/types.ts'
 import { assertTestDatabase } from '../../tools/database-guard.ts'
 import { FIXTURE_PASSWORD, progressedFixture } from '../../tools/fixtures.ts'
@@ -83,7 +83,7 @@ describe('saved production plans through authenticated transactional commands', 
     await ok(cookie, { type: 'renameProductionPlan', slot: 0, name: 'Ready again' })
     const renamed = await player(cookie)
     expect(renamed.productionPlans?.[0]?.name).toBe('Ready again')
-    await ok(cookie, { type: 'clearProductionPlan', slot: 0 })
+    await ok(cookie, { type: 'clearProductionPlan', slot: 0, expected: productionPlanDeletionSnapshot(renamed, 0) })
     const deleted = await player(cookie)
     expect(deleted.productionPlans).toBeUndefined()
     expect(deleted.activities).toEqual(renamed.activities)

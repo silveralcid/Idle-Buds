@@ -316,7 +316,7 @@ export type GameCommand =
   | { type: 'authorPreset'; slot: number; preset: FormationPreset; expected: string }
   // Confirmation is optional only so historical exact-payload receipts remain decodable.
   | { type: 'applyPreset'; slot: number; expected?: string }
-  | { type: 'clearPreset'; slot: number }
+  | { type: 'clearPreset'; slot: number; expected?: string }
   | { type: 'saveProductionPlan'; slot: number; name: string; workerId?: string }
   | { type: 'authorProductionPlan'; slot: number; plan: ProductionPlan; expected: string }
   | { type: 'renameProductionPlan'; slot: number; name: string }
@@ -324,14 +324,14 @@ export type GameCommand =
   | { type: 'queueProductionPlan'; slot: number; workerId: string; expected: string }
   | { type: 'applyProductionChain'; workerId: string; root: FiniteCraftOrder; choices: Readonly<Record<string, string | null>>; expected: string }
   | { type: 'queueProductionChain'; workerId: string; root: FiniteCraftOrder; choices: Readonly<Record<string, string | null>>; expected: string }
-  | { type: 'clearProductionPlan'; slot: number }
+  | { type: 'clearProductionPlan'; slot: number; expected?: string }
   | { type: 'setProductionReserve'; itemId: string; floor: number }
   | { type: 'saveProductionSetup'; slot: number; name: string; workerIds: string[] }
   | { type: 'authorProductionSetup'; slot: number; setup: ProductionSetup; expected: string }
   | { type: 'renameProductionSetup'; slot: number; name: string }
   | { type: 'applyProductionSetup'; slot: number; workerIds: string[]; expected?: string }
   | { type: 'queueProductionSetup'; slot: number; workerIds: string[]; expected: string }
-  | { type: 'clearProductionSetup'; slot: number }
+  | { type: 'clearProductionSetup'; slot: number; expected?: string }
   | { type: 'replenishProduction'; recipeId: string; workerId: string; desiredStock: number; expectedCycles: number; expectedWork: string }
   | { type: 'queueReplenishment'; recipeId: string; workerId: string; desiredStock: number; expectedCycles: number; expectedWork: string }
   | { type: 'attemptChallenge'; challengeId: string }

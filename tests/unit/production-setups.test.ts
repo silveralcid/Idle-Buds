@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { advance, applyCommand, assertGameCommand, createPlayer, inventoryCapacity, publicState, RuleError, SAVE_VERSION } from '../../src/game/index.ts'
 import { executeCommand } from '../../src/game/commands.ts'
-import { productionSetupApplySnapshot, applyProductionSetup, inspectProductionSetup, productionSetupPreview, productionSetupSaveReason } from '../../src/game/production-setups.ts'
+import { productionSetupApplySnapshot, productionSetupDeletionSnapshot, applyProductionSetup, inspectProductionSetup, productionSetupPreview, productionSetupSaveReason } from '../../src/game/production-setups.ts'
 import type { GameCommand, GameState, ProductionOrder, ProductionSetup } from '../../src/game/types.ts'
 import { commandSchema } from '../../tools/mcp-schemas.ts'
 import { progressedFixture } from '../../tools/fixtures.ts'
@@ -11,7 +11,9 @@ const kit: ProductionOrder = { kind: 'craft', recipeId: 'capture-kit', count: 2 
 const blade: ProductionOrder = { kind: 'craft', recipeId: 'scrap-blade', count: 1, markMaker: true }
 // Existing immediate-application cases now review current intent; stale/missing payloads have their own independent suite.
 const reviewed = (state: GameState, command: GameCommand): GameCommand => command.type === 'applyProductionSetup'
-  ? { ...command, expected: productionSetupApplySnapshot(state, command.slot, command.workerIds) } : command
+  ? { ...command, expected: productionSetupApplySnapshot(state, command.slot, command.workerIds) }
+  : command.type === 'clearProductionSetup' && Number.isInteger(command.slot) && command.slot >= 0 && command.slot < 3
+    ? { ...command, expected: productionSetupDeletionSnapshot(state, command.slot) } : command
 const run = (state: GameState, command: GameCommand, at = state.lastAt) => applyCommand(state, reviewed(state, command), at).state
 function base() { const state = progressedFixture('Setups', 0); state.formation = []; state.inventory = {}; return state }
 function withSetup(state = base(), orders: ProductionOrder[][] = [[scrap], [kit, blade]]): GameState {

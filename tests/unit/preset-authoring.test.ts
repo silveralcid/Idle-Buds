@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { advance, applyCommand, assertGameCommand, buildFormation, inventoryCapacity, inventorySlotsUsed, publicState } from '../../src/game/index.ts'
 import { executeCommand } from '../../src/game/commands.ts'
 import { PRESET_INTENT_SNAPSHOT_MAX } from '../../src/game/limits.ts'
-import { authorPresetReason, presetApplySnapshot, presetIntentSnapshot } from '../../src/game/presets.ts'
+import { authorPresetReason, presetApplySnapshot, presetDeletionSnapshot, presetIntentSnapshot } from '../../src/game/presets.ts'
 import { BATTLE_IDLE_MESSAGE, draftPresetRequirements, presetRequirements, unmet, UNEQUIP_STORAGE_MESSAGE } from '../../src/game/requirements.ts'
 import type { FormationPreset, GameCommand, GameState } from '../../src/game/types.ts'
 import { commandSchema } from '../../tools/mcp-schemas.ts'
@@ -103,7 +103,7 @@ describe('independently authored formation presets', () => {
     for (const competing of [
       { type: 'savePreset', slot: 0, name: 'Captured' },
       { type: 'renamePreset', slot: 0, name: 'Renamed' },
-      { type: 'clearPreset', slot: 0 },
+      { type: 'clearPreset', slot: 0, expected: presetDeletionSnapshot(state, 0) },
       authored({ ...solo, name: 'Other edit' }, 0, expected),
     ] as GameCommand[]) reject(run(state, competing), command, conflict)
     reject(run(base(), authored(solo)), authored({ ...solo, name: 'Empty edit' }), conflict)

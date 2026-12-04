@@ -173,7 +173,8 @@ function command(value: Record<string, unknown>): boolean {
     // Preserve legacy decoding for receipt lookup; every new execution requires confirmation.
     case 'applyPreset': return matches('slot', 'expected') && presetSlot(value.slot)
       && (value.expected === undefined || (typeof value.expected === 'string' && value.expected.length >= 1 && value.expected.length <= PRESET_INTENT_SNAPSHOT_MAX))
-    case 'clearPreset': return matches('slot') && presetSlot(value.slot)
+    case 'clearPreset': return matches('slot', 'expected') && presetSlot(value.slot)
+      && (value.expected === undefined || (typeof value.expected === 'string' && value.expected.length >= 1 && value.expected.length <= PRESET_INTENT_SNAPSHOT_MAX))
     case 'saveProductionPlan': return matches('slot', 'name', 'workerId') && worker && productionPlanSlot(value.slot)
       && typeof value.name === 'string' && value.name.length >= 1 && value.name.length <= PRODUCTION_PLAN_NAME_MAX
     case 'authorProductionPlan': return matches('slot', 'plan', 'expected') && productionPlanSlot(value.slot)
@@ -188,7 +189,8 @@ function command(value: Record<string, unknown>): boolean {
     case 'applyProductionChain': return matches('workerId', 'root', 'choices', 'expected') && id(value.workerId)
       && record(value.root) && value.root.kind === 'craft' && typeof value.root.count === 'number' && order(value.root)
       && chainChoices(value.choices) && intentSnapshot(value.expected)
-    case 'clearProductionPlan': return matches('slot') && productionPlanSlot(value.slot)
+    case 'clearProductionPlan': return matches('slot', 'expected') && productionPlanSlot(value.slot)
+      && (value.expected === undefined || intentSnapshot(value.expected))
     case 'setProductionReserve': return matches('itemId', 'floor') && id(value.itemId)
       && typeof value.floor === 'number' && Number.isSafeInteger(value.floor) && value.floor >= 0 && value.floor <= 10_000
     case 'saveProductionSetup': return matches('slot', 'name', 'workerIds') && setupWorkers(value.workerIds) && productionSetupSlot(value.slot)
@@ -201,7 +203,8 @@ function command(value: Record<string, unknown>): boolean {
       && (value.expected === undefined || intentSnapshot(value.expected))
     case 'queueProductionSetup': return matches('slot', 'workerIds', 'expected') && setupWorkers(value.workerIds)
       && productionSetupSlot(value.slot) && intentSnapshot(value.expected)
-    case 'clearProductionSetup': return matches('slot') && productionSetupSlot(value.slot)
+    case 'clearProductionSetup': return matches('slot', 'expected') && productionSetupSlot(value.slot)
+      && (value.expected === undefined || intentSnapshot(value.expected))
     default: return false
   }
 }

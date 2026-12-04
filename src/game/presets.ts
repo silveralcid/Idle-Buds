@@ -1,6 +1,7 @@
 import { GEAR_DEFINITIONS } from '../data/catalog.ts'
 import { MAX_PRESETS, PRESET_INTENT_SNAPSHOT_MAX, PRESET_NAME_MAX, requireRule, RuleError } from './limits.ts'
 import { presetRequirements, requireMet } from './requirements.ts'
+import { assertSavedDeletionUnchanged, savedDeletionSnapshot } from './saved-deletion.ts'
 import type { FormationPreset, GameState, PlayerView } from './types.ts'
 
 const EMPTY_SLOT = 'This preset slot is empty.'
@@ -142,7 +143,13 @@ export function renamePreset(state: GameState, slot: number, name: string): stri
   return `Preset renamed to ${entry.name}.`
 }
 
-export function clearPreset(state: GameState, slot: number): string {
+export function presetDeletionSnapshot(state: PlayerView, slot: number): string {
+  return savedDeletionSnapshot('clearPreset', slotIndex(slot), state.presets?.[slot])
+}
+
+export function clearPreset(state: GameState, slot: number, expected?: string): string {
+  slotIndex(slot)
+  assertSavedDeletionUnchanged('clearPreset', slot, state.presets?.[slot], expected)
   const entry = saved(state, slot)
   store(state, slot, null)
   return `Preset ${entry.name} cleared.`

@@ -1,7 +1,10 @@
 import { getBud, queueActivity, startActivity } from './activities.ts'
 import { MAX_PRODUCTION_PLANS, MAX_QUEUE, PRODUCTION_PLAN_NAME_MAX, PRODUCTION_INTENT_SNAPSHOT_MAX, requireRule, RuleError, TENDER_ID } from './limits.ts'
 import { assertGameCommand } from './validate.ts'
+import { assertSavedDeletionUnchanged, savedDeletionSnapshot, savedIntentSnapshot as productionIntentSnapshot } from './saved-deletion.ts'
 import type { Activity, GameState, PlayerView, ProductionPlan, ProductionOrder } from './types.ts'
+
+export { productionIntentSnapshot }
 
 function slotIndex(slot: number): number {
   requireRule(Number.isInteger(slot) && slot >= 0 && slot < MAX_PRODUCTION_PLANS, 'Choose a production plan slot from 1 to 3.')
@@ -79,12 +82,6 @@ export function authorProductionPlanReason(plan: ProductionPlan): string | undef
   }
 }
 
-/** JSONB may reorder object keys; arrays and all configured values remain significant. */
-export function productionIntentSnapshot(value: unknown): string {
-  return JSON.stringify(value ?? null, (_key, entry: unknown) => entry && typeof entry === 'object' && !Array.isArray(entry)
-    ? Object.fromEntries(Object.entries(entry).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0)) : entry)
-}
-
 export function assertProductionIntentUnchanged(current: unknown, expected: string): void {
   requireRule(typeof expected === 'string' && expected.length >= 1 && expected.length <= PRODUCTION_INTENT_SNAPSHOT_MAX,
     'Invalid saved production snapshot.')
@@ -124,7 +121,13 @@ export function renameProductionPlan(state: GameState, slot: number, name: strin
   return `Production plan renamed to ${plan.name}.`
 }
 
-export function clearProductionPlan(state: GameState, slot: number): string {
+export function productionPlanDeletionSnapshot(state: PlayerView, slot: number): string {
+  return savedDeletionSnapshot('clearProductionPlan', slotIndex(slot), state.productionPlans?.[slot])
+}
+
+export function clearProductionPlan(state: GameState, slot: number, expected?: string): string {
+  slotIndex(slot)
+  assertSavedDeletionUnchanged('clearProductionPlan', slot, state.productionPlans?.[slot], expected)
   const plan = saved(state, slot)
   store(state, slot, null)
   return `Production plan ${plan.name} deleted.`
