@@ -1,8 +1,9 @@
 # Queue safety and compared-pair breeding, December 3, 2026
 
-**Status:** #176 qualified, publication pending; F55 developed, actual-base qualification pending.
+**Status:** Selected implementation and qualification complete; #176 integrated. #177/#6 own final F55 exact-tree delivery confirmation.
 **Owner:** root, sole GitHub/integration and runtime-wrapper writer.
-**Base:** `e87cb580c8e74079ef838213d117a5e2db37817e`.
+**Starting base:** `e87cb580c8e74079ef838213d117a5e2db37817e`.
+**Actual F55 integration base:** `2494cce7043d131bab83a4f932aee4f883970214` after #176 PR #178.
 **Issues:** [queue correction #176](https://github.com/silveralcid/Idle-Buds/issues/176), then [F55 #177](https://github.com/silveralcid/Idle-Buds/issues/177).
 
 ## Selected outcomes and limits
@@ -31,6 +32,14 @@ Use focused checks during edits, affected real PostgreSQL and actual desktop/nar
 
 Fresh genuine interface enumeration still fails with `uv_interface_addresses`. #120 remains open; no fabricated interface or altered assertion. Human/physical observations remain separate. No Actions, deployment or spending. Rollback is a normal revert preserving saved data and historical receipts, never history rewriting.
 
-## Current position and next action
+## Qualification and final delivery
 
-Main remains the base above with no competing PR or writer. #176 clean candidate `4759041cbd5f1a67fcc3dd46620182622933271e`, tree `d0845204bf32d6563a65e37baf8dba6e390be48e`, passed 185 affected automated and 52 desktop/narrow browser cases, selected registered lint/types/build/Lab/content and independent review. Its [receipt](../../evidence/tests/queue-action-confirmation-2026-12-03.md) retains the four baseline browser failures, existing market-test rounding correction, type-only fixture correction and 79 helper passes on development source. Final edits are documentation only. Next: exact-tree normal #176 publication/integration. F55 development `cf0ebc446fc0984f3a7f7800e3d1408439ba8ce6` has independent source/test review but no runtime acceptance yet. Reconcile actual integrated #176 main, then affected and combined verification plus restore. No F56 is selected.
+#176 integrated through [PR #178](https://github.com/silveralcid/Idle-Buds/pull/178), published `09143a122eeedcf870d6f278dc3356ffe069726f`, reaching main `2494cce7043d131bab83a4f932aee4f883970214`. Reviewed local `3cb9978091d8ba2f0de5df3cc2e113cf26b5f544`, published head and merged main have identical tree `ed0ae3d3eb4d75c0a83e2b362f42aac14aa59eb2`. Its [receipt](../../evidence/tests/queue-action-confirmation-2026-12-03.md) retains 185 affected automated/52 browser passes, selected checks, four baseline browser failures and the existing test-fixture corrections.
+
+F55 development `cf0ebc446fc0984f3a7f7800e3d1408439ba8ce6` normally reconciled that actual main as `3c8f25eb8ffb6584426550ef667074208c1bc010`, tree `c1e0c8dd0c73bc292aa82999ec111a480aaa6760`, without conflict. Independent review verified exactly the three F55 source/test/owner changes and retained #176 contracts. This actual-base candidate passed 65 affected automated and 32 browser cases.
+
+The initial combined gate retained a narrow queue-test read-pressure failure. Root reproduced it on unchanged starting-main application code with 200 real state reads preloaded under the unchanged 240/minute quota; the observation correction passed the same pressure in both viewports. Second full candidate `23df2478854942a9e543138dfe79ee96c1f4d458` passed 1,024 automated/360 ordinary browser cases. Its registered `20261203T232953Z-e860089d` remains FAIL_OR_BLOCKED with two genuine LAN failures and a cleanup lint failure. No gameplay, assertion, quota or timeout was weakened.
+
+Final candidate `64389a16c1c05201949ebf7b06391cdc8a6999e5`, tree `144577ce477bdde7b6be30216c23cdffa8a0e8cd`, moves only the observer-error check outside finally and passed 80 affected automated cases. Final-source checks passed: 48 affected browser cases (24 per viewport), selected registered lint/types/build/Lab/content, 79 helpers and a separate three-account cold restore. Lab completed four cases/34 assertions; content reported no errors/warnings. The [combined F55 receipt](../../evidence/tests/compared-breeding-f55-2026-12-03.md) separates exact-source results, both failed full gates, controlled correction and final qualification. Documentation-only completion preserves qualified runtime, tests, tools and configuration.
+
+Root is the sole final publication/integration writer. #177 and [master #6](https://github.com/silveralcid/Idle-Buds/issues/6) own exact reviewed/published/merged identities and normal-parent/tree equality confirmation. If delivery is still pending, resume that exact-tree step. Otherwise the next work is genuine LAN on an independently authorized capable host and separate human/device observations in the existing packet. No F56, current-finite-count extension or broader adaptive policy is selected; C05 remains deferred.

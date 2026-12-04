@@ -1,6 +1,6 @@
 import { Pool } from 'pg'
 import { expect, test } from '@playwright/test'
-import type { Page } from '@playwright/test'
+import type { Page, Request } from '@playwright/test'
 import type { PlayerView } from '../../src/game/types.ts'
 import { progressedFixture } from '../../tools/fixtures.ts'
 import { assertTestDatabase } from '../../tools/database-guard.ts'
@@ -18,7 +18,11 @@ async function register(page: Page) {
 }
 
 async function state(page: Page): Promise<PlayerView> {
-  return (await (await page.request.get('/api/state')).json() as { state: PlayerView }).state
+  const reply = await page.request.get('/api/state')
+  expect(reply.status(), await reply.text()).toBe(200)
+  const body = await reply.json() as { state: PlayerView }
+  expect(body.state, 'The successful state response must contain the player state.').toBeDefined()
+  return body.state
 }
 
 async function expectNoOverflow(page: Page) {
@@ -78,29 +82,59 @@ test('a crafting queue can be built, reordered, trimmed, survive a reload and co
   await expect.poll(() => queued(page)).toEqual(['fiber-vest', 'scrap-blade'])
   await expectNoOverflow(page)
 
-  await page.reload()
-  await page.evaluate(() => { window.location.hash = '#crafting' })
-  await expect(page.getByRole('list', { name: 'Tender queue' }).locator(':scope > li')).toHaveCount(2)
-  await expect(page.getByRole('list', { name: 'Tender queue' }).locator(':scope > li').first()).toContainText('Fiber Vest × 1')
-  await expectNoOverflow(page)
-
   const seen: string[] = []
-  await expect.poll(async () => {
-    const tender = (await state(page)).activities.tender
-    const order = tender?.order
-    const id = order?.kind === 'craft' ? order.recipeId : ''
-    if (id && seen.at(-1) !== id) seen.push(id)
-    return tender === undefined || (tender.queue.length === 0 && tender.remainingCount === 0) || tender.status === 'complete'
-  }, { timeout: 120_000, intervals: [500] }).toBe(true)
-  await expect.poll(async () => (await state(page)).stats.crafted, { timeout: 30_000 }).toBe(before.stats.crafted + 4)
-  const after = await state(page)
-  expect(seen).toEqual(['capture-kit', 'fiber-vest', 'scrap-blade'])
-  expect(after.inventory['capture-kit']).toBe(2)
-  expect(after.inventory.scrap).toBe(1)
-  expect(after.inventory.fiber).toBe(2)
-  expect(after.equipment.length).toBe(gear + 2)
-  expect(after.equipment.map((piece) => piece.definitionId)).toEqual(expect.arrayContaining(['fiber-vest', 'scrap-blade']))
-  await expectNoOverflow(page)
+  let latest: PlayerView | undefined
+  let observationError: Error | undefined
+  let reading = Promise.resolve()
+  // Observe the app's own completed reads, including the reload's first state. Normal navigation
+  // aborts are not completed responses; HTTP errors such as 429 still finish and must fail this test.
+  const observe = (request: Request) => {
+    if (request.method() !== 'GET' || new URL(request.url()).pathname !== '/api/state') return
+    reading = reading.then(async () => {
+      const reply = await request.response()
+      expect(reply, 'The completed state request must have an HTTP response.').not.toBeNull()
+      expect(reply!.status(), await reply!.text()).toBe(200)
+      const body = await reply!.json() as { state: PlayerView }
+      expect(body.state, 'The successful state response must contain the player state.').toBeDefined()
+      latest = body.state
+      const order = latest.activities.tender?.order
+      const id = order?.kind === 'craft' ? order.recipeId : ''
+      if (id && seen.at(-1) !== id) seen.push(id)
+    }).catch(error => { observationError ??= error instanceof Error ? error : new Error(String(error)) })
+  }
+  const observed = async () => {
+    await reading
+    if (observationError) throw observationError
+    return latest
+  }
+  page.on('requestfinished', observe)
+  try {
+    await page.reload()
+    await page.evaluate(() => { window.location.hash = '#crafting' })
+    await expect(page.getByRole('list', { name: 'Tender queue' }).locator(':scope > li')).toHaveCount(2)
+    await expect(page.getByRole('list', { name: 'Tender queue' }).locator(':scope > li').first()).toContainText('Fiber Vest × 1')
+    await expectNoOverflow(page)
+
+    await expect.poll(async () => {
+      const current = await observed()
+      if (!current) return false
+      const tender = current.activities.tender
+      return tender === undefined || (tender.queue.length === 0 && tender.remainingCount === 0) || tender.status === 'complete'
+    }, { timeout: 120_000, intervals: [500] }).toBe(true)
+    await expect.poll(async () => (await observed())?.stats.crafted, { timeout: 30_000 }).toBe(before.stats.crafted + 4)
+    const after = await state(page)
+    expect(seen).toEqual(['capture-kit', 'fiber-vest', 'scrap-blade'])
+    expect(after.inventory['capture-kit']).toBe(2)
+    expect(after.inventory.scrap).toBe(1)
+    expect(after.inventory.fiber).toBe(2)
+    expect(after.equipment.length).toBe(gear + 2)
+    expect(after.equipment.map((piece) => piece.definitionId)).toEqual(expect.arrayContaining(['fiber-vest', 'scrap-blade']))
+    await expectNoOverflow(page)
+  } finally {
+    page.off('requestfinished', observe)
+    await reading
+  }
+  if (observationError) throw observationError
 })
 
 test('a continuous order cannot be queued and says why', async ({ page }) => {

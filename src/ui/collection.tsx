@@ -86,7 +86,7 @@ export function CollectionPanel(props: GamePanelProps) {
       {state.buds.length === 0 ? <Empty>Craft a Capture Kit and win an Earth patrol to earn your first Bud. <a href="#combat">Go to Combat</a></Empty> : collection.length === 0 && <Empty>No owned Buds match these filters. Clear filters to see your roster.</Empty>}
       {selection.length > 0 && <output className="surface spread"><span>Compare: {selection.map((id) => budName(state, id)).join(' vs ')}{selection.length < 2 && ' · choose one more Bud'}</span><span className="row"><button className="primary" disabled={selection.length < 2} onClick={() => setComparing(true)}>Compare Buds</button><button onClick={() => setSelected([])}>Clear</button></span></output>}
       <div className="grid">{collection.map((bud) => <BudCard key={bud.id} bud={bud} compared={selection.includes(bud.id)} toggleCompare={() => toggle(bud.id)} openCondensation={setCondensation} {...props} />)}</div>
-      {comparing && selection.length === 2 && <ComparePanel state={state} aId={selection[0]} bId={selection[1]} close={() => setComparing(false)} />}
+      {comparing && selection.length === 2 && <ComparePanel key={`${selection[0]}:${selection[1]}`} state={state} aId={selection[0]} bId={selection[1]} breedingActions={props} close={() => setComparing(false)} />}
     </> : <>
       <small>Never discovered means no recorded discovery. Species removed before discovery tracking began have unknown history; selling or releasing a recorded species keeps its discovery.</small>
       {fieldGuide.length === 0 && <Empty>No species match these filters.</Empty>}
@@ -113,13 +113,21 @@ function recordText(record: SpeciesRecord) {
 const STATUS_TEXT = { formation: 'In formation', working: 'Working', breeding: 'Breeding', protected: 'Protected', free: 'Free' } as const
 const percent = (value: number) => `${Math.round(value * 100)} %`
 
-function ComparePanel({ state, aId, bId, close }: { state: GamePanelProps['state']; aId: string; bId: string; close: () => void }) {
+function ComparePanel({ state, aId, bId, close, breedingActions }: {
+  state: GamePanelProps['state']; aId: string; bId: string; close: () => void
+  breedingActions?: Pick<GamePanelProps, 'disabled' | 'run'>
+}) {
   const first = state.buds.find((bud) => bud.id === aId)!
   const second = state.buds.find((bud) => bud.id === bId)!
   const [skill, setSkill] = useState<ProductionSkill>(defaultCompareSkill(first, second))
+  const [useTonic, setTonic] = useState(false)
+  const [attempted, setAttempted] = useState(false)
+  const [unconfirmed, setUnconfirmed] = useState(false)
   const result = compareBuds(state, aId, bId, skill)
   if (!result) return null
   const { a, b } = result
+  const tonic = itemCount(state, 'brood-tonic')
+  const blocker = result.pair.reason ?? (useTonic && tonic < 1 ? TONIC_REQUIRED : null)
   const statusText = (side: typeof a) => side.order ? `Working · ${activityName(side.order)}` : STATUS_TEXT[side.status]
   const techniqueText = (side: typeof a) => side.learned ? `Learned: ${side.learned}` : `Not learned (species: ${side.technique})`
   const workText = (side: typeof a) => !side.work.aptitude ? 'No aptitude' : side.work.cycleMs === undefined ? 'Aptitude · no open order' : `Aptitude · ${duration(side.work.cycleMs)} per cycle`
@@ -141,6 +149,22 @@ function ComparePanel({ state, aId, bId, close }: { state: GamePanelProps['state
     <p><strong>Breeding</strong> · {result.pair.canBreed ? `These Buds can breed (${speciesName(result.pair.offspringSpeciesId!)}).` : result.pair.reason}</p>
     <ul className="list">{result.inheritance.map((line) => <li key={line.key}>{line.label}: {percent(line.parent)} {line.a} (A) · {percent(line.parent)} {line.b} (B) · {percent(line.random)} random{line.max === undefined ? '' : ` 0–${line.max}`}</li>)}</ul>
     <small>With a Brood Tonic each IV share rises to {percent(result.inheritance[0].enhancedParent)} per parent, leaving {percent(result.inheritance[0].enhancedRandom)} random.</small>
+    {breedingActions && <section className="surface subtle stack tight" aria-label="Breed compared pair">
+      <h3>Breed this pair</h3>
+      <p>A · {budName(state, aId)} ({aId}) is the primary parent. B · {budName(state, bId)} ({bId}) is the partner.</p>
+      {result.pair.offspringSpeciesId && <p>Offspring species · <strong>{speciesName(result.pair.offspringSpeciesId)}</strong></p>}
+      <small>Both parents stay in your collection and are committed until they produce an egg in {duration(BREEDING_MS)}. The egg then incubates separately.</small>
+      <label className="check"><input type="checkbox" checked={useTonic} disabled={breedingActions.disabled || attempted} onChange={(event) => setTonic(event.target.checked)} /> Use one Brood Tonic ({tonic} available)</label>
+      <small>{useTonic ? 'Consumes 1 Brood Tonic when breeding begins.' : 'No materials required.'}</small>
+      {blocker && <p className="attention">{blocker}</p>}
+      {unconfirmed && <p role="alert">Breeding was not confirmed. Close this comparison to review the server message or retry the original request.</p>}
+      <button className="primary" disabled={breedingActions.disabled || attempted || Boolean(blocker)} onClick={async () => {
+        if (breedingActions.disabled || attempted || blocker) return
+        setAttempted(true)
+        if (await breedingActions.run({ type: 'breed', primaryId: aId, secondaryId: bId, enhanced: useTonic })) close()
+        else setUnconfirmed(true)
+      }}>Begin breeding this pair</button>
+    </section>}
     <div className="row"><button onClick={close}>Close</button></div>
   </div></Modal>
 }
