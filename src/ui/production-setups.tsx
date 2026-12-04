@@ -147,7 +147,7 @@ export function ProductionSetups({ state, disabled, run }: Pick<GamePanelProps, 
         <div className="row">
           <button className="primary" type="submit" disabled={disabled || (editing && !dialog.name.trim()) || Boolean(dialogSaveReason)
             || (dialog.kind === 'rename' && !saved)}>Save setup</button>
-          <button type="button" disabled={disabled} onClick={() => setDialog(null)}>Cancel</button>
+          <button type="button" onClick={() => setDialog(null)}>Cancel</button>
         </div>
       </form>
     </Modal>}
@@ -429,7 +429,7 @@ function SetupAuthoringDialog({ state, disabled, run, slot, close }: Pick<GamePa
       {changed && <p className="shortfall" role="alert">This saved setup changed since the editor opened. Your draft is still here. Cancel and reopen the slot to edit the current version.</p>}
       <div className="row">
         <button type="submit" className="primary" disabled={disabled || Boolean(reason) || changed}>Save setup</button>
-        <button type="button" disabled={disabled} onClick={close}>Cancel</button>
+        <button type="button" onClick={close}>Cancel</button>
       </div>
     </form>
   </Modal>

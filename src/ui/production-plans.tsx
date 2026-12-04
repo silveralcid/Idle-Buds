@@ -89,7 +89,7 @@ export function ProductionPlans({ state, disabled, run }: Pick<GamePanelProps, '
         </>}
         <div className="row">
           <button className="primary" type="submit" disabled={disabled || (editing && dialog.name.trim() === '') || Boolean(dialogSaveReason)}>Save plan</button>
-          <button type="button" disabled={disabled} onClick={() => setDialog(null)}>Cancel</button>
+          <button type="button" onClick={() => setDialog(null)}>Cancel</button>
         </div>
       </form>
     </Modal>}
@@ -278,7 +278,7 @@ function PlanAuthoringDialog({ state, disabled, run, slot, initialWorkerId, clos
       {changed && <p className="shortfall" role="alert">This saved plan changed since the editor opened. Your draft is still here. Cancel and reopen the slot to edit the current version.</p>}
       <div className="row">
         <button type="submit" className="primary" disabled={disabled || Boolean(reason) || changed}>Save plan</button>
-        <button type="button" disabled={disabled} onClick={close}>Cancel</button>
+        <button type="button" onClick={close}>Cancel</button>
       </div>
     </form>
   </Modal>
