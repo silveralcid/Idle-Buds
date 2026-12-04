@@ -1,6 +1,6 @@
 # Fixed-plan recovery and acquisition handoff, December 4, 2026
 
-**Status:** #192 implementation, affected qualification and source review complete; exact-tree delivery next. F59 implementation/acceptance authored, awaiting actual-base qualification.
+**Status:** implementation, applicable qualification and source review complete. #192 is integrated; #193/#6 own final F59 publication/integration identities.
 **Base:** `baa2c2666d0f67ba66a9f85c6786e4b94cdd82a4`.
 **Order:** [recovery #192](https://github.com/silveralcid/Idle-Buds/issues/192), then [F59 #193](https://github.com/silveralcid/Idle-Buds/issues/193).
 **Integrator:** root alone owns Git/GitHub, docs/evidence and serialized runtime wrappers.
@@ -38,3 +38,11 @@ Failed attempts retain their source labels. No unexecuted full-suite, LAN or phy
 ## #192 qualification checkpoint
 
 Clean unchanged-application `c456fec` reproduced six disabled-Cancel failures with four passing Escape controls. Corrected `198d597` changes only two Cancel bindings and passed 50 affected browser cases, 25 per viewport, plus registered lint/typecheck/build. Tests remain identical. Independent source/fixture review found no blocker; six corrected pending-dialog screenshots were inspected. The [receipt](../../evidence/tests/fixed-plan-reserve-recovery-2026-12-04.md) owns commands, source boundaries, failed baseline, preservation claims and 16 artifact hashes including three native logs. #192/#6 own final reviewed/published/merged identities.
+
+#192 published/fetched `b43306f21a0ab9b8cf75f5e0cf352a2e3aceeab6` merged through PR #194 at main `b2120e7e264424fa04bbe82bb06d5137b92ff2cb`. Local reviewed `ee311d80c6cbfe0b3827b4b525f848b57819cfb9`, publication and merge share tree `7cae9cd84278532584330721cd44d0a9d2c14a98`, with verified normal parents and clean primary main. F59 normally merges that base; only this shared plan required conflict resolution, retaining the completed evidence.
+
+## F59 qualification checkpoint
+
+Independent review corrected one wrapped-select label lookup before execution. Clean actual-base `e19afed` passed 35 unit cases across four files, 40 affected browser cases (20 per viewport, five files) and registered lint/typecheck/build/Lab/content. Lab passed four cases/34 assertions; content reported no errors/warnings. The [F59 receipt](../../evidence/tests/acquisition-production-handoff-f59-2026-12-04.md) owns exact sources, commands, 19 artifact hashes including five native logs, preservation claims and screenshot limitations. No F59 runtime verification failure occurred. Final edits after qualification are documentation only.
+
+All six dedicated images were inspected. Prepared-material captures retain header/toast overlap; assertions establish the chosen Worker and real action behavior separately. Independent source/unit/browser review found no blocker after the selector correction. Final exact-tree publication/integration is recorded in #193/#6 without a self-referential commit identity. Remaining acceptance is capable-host LAN and separate human/device play. No F60 or broader policy is selected.

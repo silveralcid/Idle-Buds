@@ -1,9 +1,32 @@
 import { NODES, RECIPES } from '../data/index.ts'
 import { isRedundantNode } from '../data/item-index.ts'
-import { MAX_QUEUE } from '../game/limits.ts'
+import { MAX_ORDER_COUNT, MAX_QUEUE } from '../game/limits.ts'
 import { unmet, workRequirements, zoneRequirements } from '../game/requirements.ts'
 import type { ActivityOrder, PlayerView, ProductionOrder, ProductionSkill } from '../game/types.ts'
 import { itemName } from './view-model.ts'
+
+export type ProductionPreparation = { status: 'legacy' } | { status: 'unavailable' }
+  | { status: 'ready'; recipeId: string; count: number }
+
+function finitePreparationCount(count: number): boolean {
+  return Number.isSafeInteger(count) && count >= 1 && count <= MAX_ORDER_COUNT
+}
+
+/** A local recipe/count handoff, with no worker, execution mode or gameplay command. */
+export function productionPreparationHref(recipeId: string, count: number): string | null {
+  if (!Object.hasOwn(RECIPES, recipeId) || !finitePreparationCount(count)) return null
+  return `#${RECIPES[recipeId].skill.toLowerCase()}/${recipeId}/cycles/${count}`
+}
+
+/** Recipe-only links keep their existing behavior; an explicit extended intent must be exact. */
+export function productionPreparation(skill: ProductionSkill, focus: string | null): ProductionPreparation {
+  if (focus === null || !focus.includes('/')) return { status: 'legacy' }
+  const parts = focus.split('/')
+  const recipeId = parts[0], count = Number(parts[2])
+  if (parts.length !== 3 || parts[1] !== 'cycles' || parts[2] !== String(count) || !finitePreparationCount(count)
+    || !Object.hasOwn(RECIPES, recipeId) || RECIPES[recipeId].skill !== skill) return { status: 'unavailable' }
+  return { status: 'ready', recipeId, count }
+}
 
 export function newProductionOrder(): ProductionOrder {
   return { kind: 'gather', nodeId: Object.keys(NODES)[0], count: 1 }

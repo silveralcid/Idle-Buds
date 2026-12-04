@@ -56,7 +56,7 @@ Back, Save, draft restrictions, authoring conflicts, modal behavior, commands an
 
 Fresh genuine interface enumeration on starting main returned `ERR_SYSTEM_ERROR` at `uv_interface_addresses`. No targeted LAN suite was run after that prerequisite failure, and no interface mock/bypass was used. [LAN #120](https://github.com/silveralcid/Idle-Buds/issues/120), separate [physical-play acceptance](../manual-qa/physical-play-packet-2026-12-01.md), broad #135/#136 semantics and deferred C05 retain their status. No new full unit/browser suite, Lab/content, helper test, security audit or cold restore result is claimed for this correction.
 
-Complete exact-tree publication/integration, then normally reconcile the separately selected [F59 #193](https://github.com/silveralcid/Idle-Buds/issues/193) to actual main before its qualification. The [shared plan](../../plans/active/fixed-recovery-acquisition-handoff-2026-12-04.md) owns lanes and order.
+#192 subsequently integrated through [PR #194](https://github.com/silveralcid/Idle-Buds/pull/194) at main `b2120e7e264424fa04bbe82bb06d5137b92ff2cb`. Reviewed local `ee311d80c6cbfe0b3827b4b525f848b57819cfb9`, published/fetched `b43306f21a0ab9b8cf75f5e0cf352a2e3aceeab6` and merge share tree `7cae9cd84278532584330721cd44d0a9d2c14a98`; complete equality, normal parents and clean primary main were verified. [F59 #193](https://github.com/silveralcid/Idle-Buds/issues/193) normally reconciled that actual base before its separate qualification. The [completed plan](../../plans/completed/fixed-recovery-acquisition-handoff-2026-12-04.md) owns lanes and order.
 
 ## Artifact integrity
 

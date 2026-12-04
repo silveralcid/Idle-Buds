@@ -5,6 +5,7 @@ import type { PlayerView } from '../game/types.ts'
 import type { WorldView } from '../../server/world-types.ts'
 import { acquisitionMarket, equipmentAcquisition, marketTarget, MAX_EQUIPMENT_WISHES, MAX_MARKET_WATCHES, toggleEquipmentWish, toggleMarketWatch } from './acquisition-model.ts'
 import { MaterialPlanner } from './material-plan.tsx'
+import { productionPreparationHref } from './production-model.ts'
 import { itemName, number } from './view-model.ts'
 
 export interface WishControls { equipmentWishes: string[]; setEquipmentWishes: (ids: string[]) => void }
@@ -64,6 +65,7 @@ export function EquipmentAcquisition({ state, id, ...controls }: WishControls & 
   const recipe = view.recipes.find(entry => entry.id === recipeId)
   const count = Number(cycles)
   const validCount = Number.isSafeInteger(count) && count >= 1 && count <= MAX_ORDER_COUNT
+  const preparationHref = recipe && validCount ? productionPreparationHref(recipe.id, count) : null
   return <section className="stack tight" aria-label="Equipment acquisition">
     <h3>Plan this equipment</h3>
     <WishButton {...controls} id={id} />
@@ -75,7 +77,10 @@ export function EquipmentAcquisition({ state, id, ...controls }: WishControls & 
         {recipe.requirements.map(requirement => <small className={requirement.met ? 'muted' : 'attention'} key={requirement.label}>Craft: {requirement.label} · {requirement.met ? 'Met' : 'Not met'}</small>)}
         <label>Acquisition cycles<input type="number" min="1" max={MAX_ORDER_COUNT} step="1" value={cycles} onChange={event => setCycles(event.target.value)} /></label>
         {validCount ? <MaterialPlanner key={recipe.id} state={state} order={{ kind: 'craft', recipeId: recipe.id, count }} /> : <small className="attention">Choose a whole cycle count from 1 to {number(MAX_ORDER_COUNT)}.</small>}
-        <a href={`#${recipe.recipe.skill.toLowerCase()}/${recipe.id}`}>Open {recipe.recipe.name} production</a>
+        {preparationHref && <>
+          <a href={preparationHref}>Open {recipe.recipe.name} production</a>
+          <small className="muted">Prepares {number(count)} {count === 1 ? 'cycle' : 'cycles'}. Choose Make or Queue in production.</small>
+        </>}
       </>}
     </> : <small>No crafting recipe is known for this definition. Check its sources below.</small>}
   </section>

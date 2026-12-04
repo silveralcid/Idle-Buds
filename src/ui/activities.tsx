@@ -13,7 +13,7 @@ import { Amounts, BudMark, Empty } from './shared.tsx'
 import { activityName, budName, budOptionLabel, duration, itemName, number } from './view-model.ts'
 import { GetLinks, UsedIn } from './item-links.tsx'
 import { ItemMark } from './production-elements.tsx'
-import { productionOptions, sameOrder } from './production-model.ts'
+import { productionOptions, productionPreparation, sameOrder } from './production-model.ts'
 import { ProductionPlans } from './production-plans.tsx'
 import { ProductionReplenishment } from './production-replenishment.tsx'
 import { MaterialPlanner } from './material-plan.tsx'
@@ -100,11 +100,11 @@ function QueueButton({ state, disabled, run, workerId, order }: Pick<GamePanelPr
   </>
 }
 
-export function OrderControls({ state, disabled, run, order, startLabel, locked, startBlocked, workers, maker }: GamePanelProps & {
-  order: ActivityOrder; startLabel: string; locked?: string; startBlocked?: string; workers?: PlayerView['buds']; maker?: boolean
+export function OrderControls({ state, disabled, run, order, startLabel, locked, startBlocked, workers, maker, initialCount = 1 }: GamePanelProps & {
+  order: ActivityOrder; startLabel: string; locked?: string; startBlocked?: string; workers?: PlayerView['buds']; maker?: boolean; initialCount?: number
 }) {
   const [worker, setWorker] = useState(TENDER_ID)
-  const [count, setCount] = useState(1)
+  const [count, setCount] = useState(initialCount)
   const [continuous, setContinuous] = useState(false)
   const [markMaker, setMarkMaker] = useState(false)
   const candidates = workers ?? state.buds
@@ -136,11 +136,23 @@ export function ProductionPanel({ skill, focus, ...props }: GamePanelProps & { s
   const options = productionOptions(state, skill)
   const tender = state.activities[TENDER_ID]
   const tenderHere = tender && orderSkill(tender.order) === skill
-  const [selection, setSelection] = useState(() => focus ?? options.find(option => sameOrder(tender?.order, option.order))?.key ?? options[0]?.key ?? '')
+  const preparation = productionPreparation(skill, focus)
+  // App remounts changed routes; manual selection consumes this visit's count seed.
+  const [seeded, setSeeded] = useState(preparation.status === 'ready')
+  const [selection, setSelection] = useState(() => preparation.status === 'ready' ? preparation.recipeId
+    : focus ?? options.find(option => sameOrder(tender?.order, option.order))?.key ?? options[0]?.key ?? '')
   const selected = options.find((option) => option.key === selection) ?? options.find((option) => sameOrder(tender?.order, option.order)) ?? options[0]
   const level = levelForXp(state.xp[skill])
   const gather = selected?.order.kind === 'gather'
   const output = gather ? 1 + state.upgrades.tool + Number(state.foodUntil > now) : selected?.quantity ?? 1
+  if (preparation.status === 'unavailable') return <div className="production-page stack">
+    <header className="section-heading"><h1 tabIndex={-1}>{skill}</h1></header>
+    <section className="surface stack" aria-label="Unavailable production preparation">
+      <h2>Production preparation unavailable</h2>
+      <p>This recipe and cycle count cannot be prepared for {skill}. Open {skill} to choose an activity.</p>
+      <a href={`#${skill.toLowerCase()}`}>Open {skill}</a>
+    </section>
+  </div>
   return <div className="production-page stack">
     <header className="section-heading production-heading"><h1 tabIndex={-1}>{skill}</h1><div className="row"><span className="tag live">Lv {level}</span><small>{number(state.xp[skill])} XP</small></div></header>
     <div className="production-layout">
@@ -157,7 +169,8 @@ export function ProductionPanel({ skill, focus, ...props }: GamePanelProps & { s
           {selected.gear && <GearQuality state={state} gearId={selected.itemId} level={level} />}
           <div className="stack tight"><h3>Used in</h3><UsedIn state={state} itemId={selected.itemId} /></div>
           {gather ? <div className="bonus-drop"><ItemMark id={GATHER_BONUS_DROP.itemId} /><span>{itemName(GATHER_BONUS_DROP.itemId)}<small>{GATHER_BONUS_DROP.chance * 100}% chance · +{GATHER_BONUS_DROP.quantity}</small></span></div>
-            : <OrderControls {...props} key={selected.key} order={selected.order} startLabel={`Make ${selected.label}`} locked={selected.requirement} maker={selected.gear} />}
+            : <OrderControls {...props} key={`${selected.key}/${seeded ? 'prepared' : 'manual'}`} order={selected.order} startLabel={`Make ${selected.label}`} locked={selected.requirement} maker={selected.gear}
+              initialCount={seeded && preparation.status === 'ready' && selected.key === preparation.recipeId ? preparation.count : 1} />}
         </section>}
         <SkillBudPanel {...props} skill={skill} options={options} />
       </div>
@@ -167,6 +180,7 @@ export function ProductionPanel({ skill, focus, ...props }: GamePanelProps & { s
         <div className="resource-options">{options.map((option) => {
           const running = tender?.nextAt !== null && sameOrder(tender?.order, option.order)
           return <button key={option.key} className="resource-option" data-selected={selected?.key === option.key} data-active={running} aria-label={`${option.order.kind === 'gather' ? 'Gather' : 'Select'} ${option.label}`} aria-pressed={running} disabled={disabled || (option.order.kind === 'gather' && Boolean(option.requirement))} onClick={() => {
+            setSeeded(false)
             setSelection(option.key)
             if (option.order.kind === 'gather' && !running) void run({ type: 'startActivity', workerId: TENDER_ID, order: option.order })
           }}>
